@@ -5,8 +5,16 @@ const production = env.NODE_ENV === 'production';
 
 if (production && !env.JWT_SECRET) throw new Error('JWT_SECRET is required in production');
 
-const provider = (name, baseUrl, apiKey, models) =>
-  apiKey ? { name, baseUrl: baseUrl.replace(/\/$/, ''), apiKey, models } : null;
+function provider(name, baseUrl, apiKey, models) {
+  if (!apiKey) return null;
+  // Guard against a key for another service (xAI's "Grok" is easily taken for Groq): sending
+  // it to Groq would hand a secret to the wrong company. The value is never logged.
+  if (new URL(baseUrl).hostname === 'api.groq.com' && !apiKey.startsWith('gsk_')) {
+    console.warn('LLM disabled: the key set for api.groq.com is not a Groq key (they start "gsk_"). It has not been sent.');
+    return null;
+  }
+  return { name, baseUrl: baseUrl.replace(/\/$/, ''), apiKey, models };
+}
 
 export const config = {
   port: Number(env.PORT || 3000),
@@ -17,6 +25,8 @@ export const config = {
   adminPassword: env.ADMIN_PASSWORD || null,
   tickMs: Math.min(Number(env.TICK_MS || 2000), 2900),
   simEnabled: env.SIM_ENABLED !== 'false',
+  // The header your proxy sets with the caller's address, e.g. cf-connecting-ip on Render.
+  clientIpHeader: env.CLIENT_IP_HEADER?.toLowerCase() || null,
   // Only for tests, which build the client elsewhere so a running app keeps its own copy.
   clientDist: env.CLIENT_DIST || null,
   commentaryWarmup: env.COMMENTARY_WARMUP !== 'false',

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { buildState } from '../../../shared/scorecard.js';
 import { HttpError } from '../http.js';
+import { clientIp } from '../client-ip.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { getMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
@@ -129,7 +130,7 @@ matchRoutes.post('/:id/chat', requireAuth, async (req, res) => {
 matchRoutes.post('/:id/ask', async (req, res) => {
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
   if (!question || question.length > 300) throw new HttpError(400, 'Question must be 1-300 characters');
-  if (await askLimit(req.ip)) throw new HttpError(429, 'Too many questions, try again shortly');
+  if (await askLimit(clientIp(req))) throw new HttpError(429, 'Too many questions, try again shortly');
   const { state } = req.match;
   res.json(await ask(question, { state, balls: state ? runBalls(req.match) : [] }));
 });

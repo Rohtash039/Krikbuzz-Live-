@@ -86,7 +86,6 @@ onMessage(async (message) => {
 
 const app = express();
 app.disable('x-powered-by');
-app.set('trust proxy', 1);
 app.use((_req, res, next) => {
   res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
   next();

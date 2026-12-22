@@ -30,6 +30,12 @@ export const config = {
       moderation: env.LLM_FALLBACK_MODEL,
     }),
   ].filter(Boolean),
+  // LLM calls allowed per UTC day, counted in the database.
+  caps: {
+    template: Number(env.LLM_TEMPLATE_DAILY_CAP ?? 40),
+    wicket: Number(env.LLM_WICKET_DAILY_CAP ?? 30),
+    summary: Number(env.LLM_SUMMARY_DAILY_CAP ?? 20),
+  },
   vapid: env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
     ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY }
     : null,

@@ -12,13 +12,22 @@ const limitFor = (key) => {
 
 export const llmEnabled = () => config.llmProviders.length > 0;
 
+/** Says once per model what the account is really allowed, from the provider's own headers. */
+function reportLimits(limit, label, headers) {
+  const [perDay, perMinute] = ['requests', 'tokens'].map((k) => headers.get(`x-ratelimit-limit-${k}`));
+  if (limit.reported || !perDay) return;
+  limit.reported = true;
+  console.log(`llm: ${label} allows ${perDay} requests/day and ${perMinute} tokens/minute`);
+}
+
 function extraParams(model) {
   if (model.includes('gpt-oss')) return { reasoning_effort: 'low' };
   if (model.includes('qwen')) return { reasoning_effort: 'none' };
   return {};
 }
 
-export async function complete(task, { system, user, maxTokens = 400, timeoutMs = 8000 }) {
+/** `meter` (see budget.js) is charged for every HTTP attempt, retries and fallbacks included. */
+export async function complete(task, { system, user, maxTokens = 400, timeoutMs = 8000, meter }) {
   const deadline = Date.now() + timeoutMs;
   for (const provider of config.llmProviders) {
     const model = provider.models[task];
@@ -32,6 +41,7 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
     for (let attempt = 0; attempt < 2; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining <= 50) return null;
+      if (meter && !(await meter.reserve())) return null; // today's budget is spent
       limit.calls.push(Date.now());
       try {
         const res = await fetch(`${provider.baseUrl}/chat/completions`, {
@@ -46,10 +56,12 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
             messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
           }),
         });
+        reportLimits(limit, `${provider.name}/${model}`, res.headers);
         if (res.status === 400 && !limit.plain) {
           limit.plain = true;
           continue;
         }
+        if (!res.ok) await meter?.fail();
         if (res.status === 429) {
           const wait = Number(res.headers.get('retry-after')) || 60;
           limit.blockedUntil = Date.now() + wait * 1000;
@@ -66,6 +78,7 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
         if (text) return text;
         break;
       } catch (err) {
+        await meter?.fail().catch(() => {});
         console.warn(`llm: ${provider.name}/${model} ${err.name}`);
         break;
       }

@@ -1,19 +1,21 @@
-// Pure ball generator. The next ball depends only on the match state and a seed derived
-// from the fixture, innings and delivery number, so the demo replays identically and
-// resumes correctly after a restart.
+// Pure ball generator. The next ball depends only on the match state and the run's secret,
+// so it resumes correctly after a restart, and public history says nothing about the future.
+import crypto from 'node:crypto';
 import { newMatchState, currentInnings } from '../../../shared/scorecard.js';
-import { TEAMS, FIXTURES, fixtureFor } from './players.js';
+import { TEAMS, fixtureFor } from './players.js';
 
-function seeded(key) {
-  let h = 2166136261;
-  for (const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
-  return () => {
-    h = (h + 0x6d2b79f5) | 0;
-    let t = Math.imul(h ^ (h >>> 15), 1 | h);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+/**
+ * Random numbers for one delivery: HMAC-SHA256(secret, run:innings:delivery). A small seeded
+ * generator would not do, since its few bytes of state can be brute-forced from public balls.
+ */
+function randomFor(secret, label) {
+  const bytes = crypto.createHmac('sha256', secret).update(label).digest();
+  let i = 0;
+  return () => bytes.readUInt32BE((i++ % 8) * 4) / 2 ** 32;
 }
+
+/** The run the next ball belongs to. */
+export const runFor = (state, fallback = 1) => (!state ? fallback : state.complete ? state.run + 1 : state.run);
 
 const OUTCOMES = [
   [0.33, { runs: 0 }],
@@ -40,10 +42,10 @@ function pickOutcome(rng) {
 const DISMISSALS = ['caught', 'caught', 'caught', 'bowled', 'bowled', 'lbw', 'runout', 'stumped'];
 
 /** Returns the next ball (without seq/ts) given the current match state. */
-export function nextBall(state, override = {}) {
-  if (!state || state.complete) state = newMatchState(state ? state.run + 1 : override.run ?? 1);
+export function nextBall(state, override = {}, secret) {
+  if (!secret?.length) throw new Error('nextBall needs the match secret');
+  if (!state || state.complete) state = newMatchState(runFor(state, override.run ?? 1));
   const run = state.run;
-  const variant = (run - 1) % FIXTURES.length;
 
   let inn = currentInnings(state);
   const newInnings = !inn || inn.complete;
@@ -54,7 +56,7 @@ export function nextBall(state, override = {}) {
   const target = number === 2 ? state.innings[0].runs + 1 : null;
   if (newInnings) inn = null;
 
-  const rng = seeded(`${variant}:${number}:${inn?.deliveries ?? 0}`);
+  const rng = randomFor(secret, `${run}:${number}:${inn?.deliveries ?? 0}`);
   const lineup = TEAMS[battingTeam];
   const fielders = TEAMS[bowlingTeam];
   const unused = lineup.filter((n) => !inn?.batters[n]);

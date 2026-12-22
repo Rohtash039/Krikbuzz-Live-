@@ -194,7 +194,7 @@ export function scriptedBalls() {
   for (let run = 1; run <= FIXTURES.length; run++) {
     let state = newMatchState(run);
     while (!state.complete) {
-      const ball = nextBall(state);
+      const ball = nextBall(state, {}, Buffer.from('warm-up preview'));
       balls.push(ball);
       state = applyBall(state, ball);
     }

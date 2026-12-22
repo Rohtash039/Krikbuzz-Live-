@@ -1,11 +1,12 @@
 // The single write path for balls: the ticking loop and admin /simulate both use it.
+import crypto from 'node:crypto';
 import { applyBall } from '../../../shared/scorecard.js';
 import { transaction } from '../db/pool.js';
 import { settle } from '../core/predictions.js';
 import { getMatch, ingest, RETAINED_RUNS } from '../core/store.js';
 import { publish } from '../realtime/bus.js';
 import { decorate } from '../ai/commentary.js';
-import { nextBall } from './simulator.js';
+import { nextBall, runFor } from './simulator.js';
 
 const chains = new Map();
 
@@ -21,15 +22,24 @@ async function write(matchId, override) {
   await match.queue;
 
   const { ball, scored } = await transaction(async (client) => {
-    const { rows: [row] } = await client.query('SELECT last_seq FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
+    const { rows: [row] } = await client.query(
+      'SELECT last_seq, seed, seed_run FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
     // Another instance wrote since we last looked; drop out and catch up first.
     if (row.last_seq !== match.lastSeq) throw new StaleStateError();
+
+    // A new run gets its own secret, created under the row lock. A new leader reads it back.
+    const run = runFor(match.state);
+    let secret = row.seed;
+    if (!secret || row.seed_run !== run) {
+      secret = crypto.randomBytes(32);
+      await client.query('UPDATE matches SET seed = $2, seed_run = $3 WHERE id = $1', [matchId, secret, run]);
+    }
 
     const ball = {
       type: 'ball',
       matchId,
       seq: match.lastSeq + 1,
-      ...nextBall(match.state, override),
+      ...nextBall(match.state, override, secret),
       ts: Date.now(),
     };
     await decorate(ball);

@@ -9,6 +9,8 @@ import { validLine, template } from '../../server/src/ai/commentary.js';
 import { buildState } from '../../shared/scorecard.js';
 import { nextBall } from '../../server/src/sim/simulator.js';
 
+const SECRET = Buffer.alloc(32, 7);
+
 test('bucket boundaries and points', () => {
   assert.deepEqual([0, 5, 6, 10, 11].map(bucketFor), ['0-5', '0-5', '6-10', '6-10', '11+']);
   assert.equal(pointsFor('6-10', 8), 10);
@@ -51,7 +53,7 @@ test('ask maps questions to fixed queries and refuses the rest', () => {
 });
 
 test('ask does not answer a different question from the one asked', async () => {
-  const state = buildState([nextBall(null, { run: 1 })]);
+  const state = buildState([nextBall(null, { run: 1 }, SECRET)]);
   for (const question of [
     'Who won the toss?', 'Who won the 2011 World Cup?', 'How many runs did Virat Kohli score?',
     'How many wickets did Bumrah take?', 'Score after 10 overs?', 'Runs in the powerplay?',
@@ -79,7 +81,7 @@ test('ask answers only with numbers from the scorecard', async () => {
   let state = null;
   const balls = [];
   for (let i = 0; i < 30; i++) {
-    balls.push(nextBall(state, { run: 1 }));
+    balls.push(nextBall(state, { run: 1 }, SECRET));
     state = buildState([balls.at(-1)], state);
   }
   const inn = state.innings[0];

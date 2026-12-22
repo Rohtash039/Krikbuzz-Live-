@@ -72,7 +72,7 @@ test('the simulator plays valid, repeatable matches', () => {
     const balls = [];
     let state = null;
     while (!state?.complete) {
-      const next = nextBall(state, { run });
+      const next = nextBall(state, { run }, Buffer.alloc(32, 7));
       balls.push(next);
       state = applyBall(state, next);
     }
@@ -88,4 +88,22 @@ test('the simulator plays valid, repeatable matches', () => {
       assert.ok(Math.max(...overs) <= 24, 'no bowler exceeds four overs');
     }
   }
+});
+
+test('a match cannot be predicted from an earlier one: only its own secret reproduces it', () => {
+  const play = (run, secret) => {
+    const balls = [];
+    let state = null;
+    while (!state?.complete) {
+      const next = nextBall(state, { run }, secret);
+      balls.push(next);
+      state = applyBall(state, next);
+    }
+    return balls.map(({ run: _, ...rest }) => rest);
+  };
+  const [a, b] = [Buffer.alloc(32, 1), Buffer.alloc(32, 2)];
+  assert.notDeepEqual(play(4, b), play(1, a), 'same fixture, different runs');
+  assert.notDeepEqual(play(1, b), play(1, a), 'the secret decides the match');
+  assert.notDeepEqual(play(4, a), play(1, a), 'the run number is mixed in, so a stale secret never replays');
+  assert.deepEqual(play(1, a), play(1, a));
 });

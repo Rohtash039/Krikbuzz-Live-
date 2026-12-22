@@ -16,7 +16,7 @@ const llm = await mockLlm(({ system, user }) => {
     const wicket = facts.outcome.startsWith('wicket');
     return JSON.stringify([
       wicket ? '{batter} is out, a wicket for {bowler}.' : 'Fine work from {bowler} to {batter}.',
-      wicket ? `A big wicket for {bowler}${' now'.repeat(n % 3)}.` : `{bowler} and {batter} keep things ticking${' again'.repeat(n % 3)}.`,
+      wicket ? `A big wicket for {bowler}${' now'.repeat(n % 3)}.` : `{bowler} and {batter} in a steady contest${' again'.repeat(n % 3)}.`,
       NAMES(system) ?? 'Virat Kohli applauds {batter}.',
       '{batter} flicks it to fine leg.',
     ]);

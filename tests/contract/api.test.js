@@ -52,6 +52,7 @@ test('signup, login, and roles that cannot be self-assigned', async () => {
   assert.equal(login.status, 200);
   assert.equal(login.body.user.email, user.email);
   assert.equal((await call('/api/auth/login', { body: { email: user.email, password: 'wrong-one' } })).status, 401);
+  assert.equal((await call('/api/auth/login', { body: { email: user.email, password: 'no' } })).status, 401);
   assert.equal((await call('/api/auth/signup', { body: { email: user.email, password: 'secret123', name: 'x' } })).status, 409);
 });
 
@@ -92,8 +93,8 @@ test('a reconnecting socket gets every missed ball in order, then live ones', as
 test('predictions lock and cannot be repeated', async () => {
   const { token } = await fan('predict');
   const { body } = await call('/api/matches/demo');
-  const { innings, over } = body.match.openPrediction;
-  const target = over <= 17 ? { innings, over: over + 2 } : { innings, over };
+  const { run, innings, over } = body.match.openPrediction;
+  const target = { run, innings, over: over <= 17 ? over + 2 : over };
   const send = (payload) => call('/api/matches/demo/predictions', { token, body: payload });
   assert.equal((await send({ ...target, bucket: '6-10' })).status, 201);
   assert.equal((await send({ ...target, bucket: '0-5' })).status, 409);
@@ -101,6 +102,8 @@ test('predictions lock and cannot be repeated', async () => {
   assert.equal((await call('/api/matches/demo/predictions', { body: { ...target, bucket: '6-10' } })).status, 401);
   const live = (await call('/api/matches/demo/balls?since=0')).body.balls.at(-1);
   assert.equal((await send({ innings: live.innings, over: live.over, bucket: '6-10' })).status, 409);
+  // The following match is open too.
+  assert.equal((await send({ run: live.run + 1, innings: 1, over: 2, bucket: '11+' })).status, 201);
   const board = await call('/api/matches/demo/leaderboard');
   assert.ok(Array.isArray(board.body.leaderboard));
 });

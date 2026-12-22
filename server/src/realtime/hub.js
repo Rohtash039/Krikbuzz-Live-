@@ -1,7 +1,7 @@
 import { WebSocketServer } from 'ws';
-import { getMatch, ballsSince } from '../core/store.js';
+import { getMatch, ballsSince, wire } from '../core/store.js';
 
-const MAX_BUFFERED = 1_000_000; // bytes queued before a client counts as too slow
+const MAX_BUFFERED = 4_000_000; // a full replay is under 1 MB // bytes queued before a client counts as too slow
 const rooms = new Map(); // matchId -> Set<ws>
 
 export const viewers = () => [...rooms.values()].reduce((n, set) => n + set.size, 0);
@@ -18,7 +18,7 @@ export function broadcast(matchId, message) {
 }
 
 export function broadcastBall(matchId, ball) {
-  const data = JSON.stringify(ball);
+  const data = wire(ball);
   for (const ws of rooms.get(matchId) ?? []) {
     if (ball.seq <= ws.lastSeq) continue;
     ws.lastSeq = ball.seq;
@@ -56,7 +56,7 @@ export function attachHub(server) {
       ws.lastSeq = since ?? match.lastSeq;
       if (since !== null) {
         for (const ball of ballsSince(match, since)) {
-          ws.send(JSON.stringify(ball));
+          ws.send(wire(ball));
           ws.lastSeq = ball.seq;
         }
       }

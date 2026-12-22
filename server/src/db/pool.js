@@ -12,7 +12,7 @@ export const connectionOptions = {
     : { rejectUnauthorized: false },
 };
 
-export const pool = new pg.Pool({ ...connectionOptions, max: 10 });
+export const pool = new pg.Pool({ ...connectionOptions, max: 5 });
 pool.on('error', (err) => console.error('postgres pool error:', err.message));
 
 export const query = (text, params) => pool.query(text, params);

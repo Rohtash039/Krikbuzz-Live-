@@ -61,12 +61,14 @@ export async function predict(userId, matchId, body = {}) {
     );
     if (!match) throw new HttpError(404, 'Match not found');
 
-    let run = match.run;
-    if (match.complete) {
-      run += 1;
-    } else if (innings < match.cur_innings || (innings === match.cur_innings && over <= match.cur_over)) {
-      throw new HttpError(409, 'Predictions for that over are locked');
-    }
+    const started = match.complete || innings < match.cur_innings ||
+      (innings === match.cur_innings && over <= match.cur_over);
+    // Without a run, honour the advertised open over, which may belong to the next match.
+    const rollsOver = match.complete ||
+      (match.cur_innings === 2 && match.cur_over >= MAX_OVERS && innings === 1 && over === 1);
+    const run = body.run == null ? match.run + (rollsOver ? 1 : 0) : Number(body.run);
+    if (![match.run, match.run + 1].includes(run)) throw new HttpError(409, 'Predictions for that match are closed');
+    if (run === match.run && started) throw new HttpError(409, 'Predictions for that over are locked');
 
     const { rows } = await client.query(
       `INSERT INTO predictions (user_id, match_id, run, innings, over, bucket)

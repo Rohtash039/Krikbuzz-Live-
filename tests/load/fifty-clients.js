@@ -14,9 +14,11 @@ let running = true;
 function client(id) {
   const self = { id, last: null, gaps: 0, received: 0, replayed: new Set() };
   self.connect = () => new Promise((resolve, reject) => {
-    const since = self.last === null ? '' : `&since=${self.last}`;
+    // SINCE=0 makes every client replay the whole retained history on connect.
+    const from = self.last ?? process.env.SINCE ?? null;
+    const since = from === null ? '' : `&since=${from}`;
     self.ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws?matchId=demo${since}`);
-    let replaying = self.last !== null;
+    let replaying = from !== null;
     self.ws.on('error', reject);
     self.ws.on('message', (raw) => {
       const msg = JSON.parse(raw);
@@ -46,8 +48,9 @@ async function signups() {
 }
 
 const clients = Array.from({ length: CLIENTS }, (_, i) => client(i));
+const began = Date.now();
 await Promise.all(clients.map((c) => c.connect()));
-console.log(`${CLIENTS} clients connected to ${BASE}; running for ${SECONDS}s`);
+console.log(`${CLIENTS} clients connected to ${BASE} in ${Date.now() - began}ms; running for ${SECONDS}s`);
 const load = signups();
 
 await sleep((SECONDS * 1000) / 3);
@@ -68,6 +71,7 @@ const delays = [...arrivals.values()].flatMap((a) => a.times.map((t) => t - a.se
 const gaps = clients.reduce((n, c) => n + c.gaps, 0);
 const lasts = new Set(clients.map((c) => c.last));
 const counts = clients.map((c) => c.received);
+if (!full.length) console.log('no ball reached every client');
 
 console.log({
   balls: arrivals.size,

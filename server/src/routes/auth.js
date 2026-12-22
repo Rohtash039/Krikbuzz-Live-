@@ -10,18 +10,18 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Keyed by email, not IP: many fans (and load tests) share one address.
 const loginLimit = limiter('login', 10, 60_000);
 
-function credentials(body = {}) {
+function credentials(body = {}, minLength = 1) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
   const { password } = body;
   if (!EMAIL.test(email) || email.length > 200) throw new HttpError(400, 'A valid email is required');
-  if (typeof password !== 'string' || password.length < 6 || password.length > 200) {
-    throw new HttpError(400, 'Password must be at least 6 characters');
+  if (typeof password !== 'string' || password.length < minLength || password.length > 200) {
+    throw new HttpError(400, minLength > 1 ? `Password must be at least ${minLength} characters` : 'Password is required');
   }
   return { email, password };
 }
 
 authRoutes.post('/signup', async (req, res) => {
-  const { email, password } = credentials(req.body);
+  const { email, password } = credentials(req.body, 6);
   const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
   if (!name || name.length > 40) throw new HttpError(400, 'Name is required (up to 40 characters)');
   // The role is never read from the request: everyone who signs up is a fan.

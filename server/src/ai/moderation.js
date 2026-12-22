@@ -9,10 +9,16 @@ const BLOCKED = [
   'bhenchod', 'bhanchod', 'gandu', 'gaandu', 'harami', 'haramzada', 'kamina', 'kamine', 'randi', 'lodu', 'lavde',
   'mc', 'bc', 'bsdk',
 ];
-const PHRASES = [/\bkill (yourself|urself|you)\b/, /\bgo (and )?die\b/, /\bhope (you|he|she|they) dies?\b/];
+// Any word starting with one of these is abuse, which catches plurals and suffixes.
+const STEMS = ['fuck', 'motherfuck', 'bullshit', 'shit', 'bitch', 'asshole', 'arsehole', 'bastard', 'slut', 'whore',
+  'retard', 'faggot', 'nigger', 'chutiy', 'chutia', 'bhosd', 'madarchod', 'maderchod', 'behenchod', 'bhenchod', 'bhanchod'];
+const PHRASES = [
+  // Insults aimed at a person; "stupid shot" stays allowed.
+  /\b(you|u|ur|you'?re)\s+(?:(?:are|r|re|such|an|a|so|total|complete|bloody)\s+){0,4}(idiot|moron|stupid|dumb|loser)s?\b/,/\bkill (yourself|urself|you)\b/, /\bgo (and )?die\b/, /\bhope (you|he|she|they) dies?\b/];
 
 const squash = (word) => word.replace(/(.)\1+/g, '$1');
-const blocked = new Set(BLOCKED);
+const blocked = new Set([...BLOCKED, ...BLOCKED.map((w) => `${w}s`)]);
+const stemmed = (word) => STEMS.some((stem) => word.startsWith(stem));
 const squashed = new Set(BLOCKED.filter((w) => w.length > 3).map(squash));
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', '@': 'a', $: 's', '!': 'i' };
 
@@ -23,7 +29,8 @@ export function blocklisted(text) {
   // Re-join spelled-out words such as "f u c k" or "f.u.c.k".
   const joined = unleet.replace(/\b([a-z])(?:[\s.*_-]+(?=[a-z]\b))/g, '$1');
   const words = joined.split(/[^a-z]+/).filter(Boolean);
-  if (words.some((w) => blocked.has(w) || (w !== squash(w) && squashed.has(squash(w))))) return true;
+  if (words.some((w) => blocked.has(w) || stemmed(w) ||
+    (w !== squash(w) && (squashed.has(squash(w)) || stemmed(squash(w)))))) return true;
   return PHRASES.some((p) => p.test(joined));
 }
 

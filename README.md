@@ -62,7 +62,7 @@ To check the live deployment: `BASE_URL=https://your-app.onrender.com npm run te
 | `GET /api/matches`, `/:id`, `/:id/scorecard` | | Includes `openPrediction` |
 | `GET /api/matches/:id/balls?since=<seq>` | | Every retained ball after `seq` |
 | `WS /ws?matchId=<id>&since=<seq>` | | `type`: `ball`, `ready`, `commentary`, `chat`, `leaderboard`, `summary` |
-| `POST /api/matches/:id/predictions` | fan | `{innings, over, bucket}`; 409 if locked or repeated |
+| `POST /api/matches/:id/predictions` | fan | `{innings, over, bucket, run?}`; 409 if locked or repeated. `run` (from `openPrediction`) targets the next match |
 | `GET /api/matches/:id/predictions` | fan | Your own |
 | `GET /api/matches/:id/leaderboard` | | |
 | `GET`, `POST /api/matches/:id/chat` | POST: fan | 429 over 5 per 10s, 422 if abusive |

@@ -6,6 +6,14 @@ import { MATCH, matchApi } from './api.js';
 
 const FEED = 60;
 const CHAT = 100;
+const SAVED = 'last-match';
+
+const save = (state, balls) => {
+  try { localStorage.setItem(SAVED, JSON.stringify({ state, balls })); } catch { /* storage full or blocked */ }
+};
+const restore = () => {
+  try { return JSON.parse(localStorage.getItem(SAVED)); } catch { return null; }
+};
 
 export function useMatch() {
   const [data, setData] = useState({ state: null, balls: [], chat: [], leaderboard: [], summaries: [] });
@@ -26,6 +34,7 @@ export function useMatch() {
       const snap = await matchApi('/scorecard');
       state = snap.state;
       lastSeq = snap.lastSeq;
+      save(state, snap.recentBalls);
       patch(() => ({ state, balls: snap.recentBalls }));
     }
 
@@ -41,7 +50,11 @@ export function useMatch() {
         lastSeq = msg.seq;
         state = applyBall(state && structuredClone(state), msg);
         const next = state;
-        patch((d) => ({ state: next, balls: [...d.balls, msg].slice(-FEED) }));
+        patch((d) => {
+          const balls = [...d.balls, msg].slice(-FEED);
+          save(next, balls);
+          return { state: next, balls };
+        });
       } else if (msg.type === 'ready') {
         // The server is behind us (its data was reset): start over.
         if (msg.lastSeq < lastSeq) snapshot().catch(() => {});
@@ -81,6 +94,8 @@ export function useMatch() {
         connect();
       } catch {
         if (closed) return;
+        const saved = restore();
+        if (saved) patch(() => saved);
         extras(); // served from the offline cache when there is no network
         setStatus('error');
         timer = setTimeout(start, 5000);

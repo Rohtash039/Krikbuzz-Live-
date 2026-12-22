@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { HttpError } from '../http.js';
 import { requireAuth, requireRole } from '../auth.js';
-import { getMatch, listMatches, ballsSince } from '../core/store.js';
+import { getMatch, listMatches, ballsSince, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
 import { limiter } from '../core/ratelimit.js';
 import { query } from '../db/pool.js';
@@ -24,7 +24,7 @@ matchRoutes.param('id', (req, _res, next, id) => {
 
 function describe(match) {
   const { state } = match;
-  const { run, ...open } = openOver(state);
+  const open = openOver(state);
   return {
     id: match.id,
     name: match.name,
@@ -44,7 +44,7 @@ matchRoutes.get('/:id', (req, res) => res.json({ match: describe(req.match) }));
 matchRoutes.get('/:id/balls', (req, res) => {
   const since = Number(req.query.since ?? 0);
   if (!Number.isInteger(since) || since < 0) throw new HttpError(400, 'since must be a non-negative integer');
-  res.json({ balls: ballsSince(req.match, since) });
+  res.type('json').send(`{"balls":[${ballsSince(req.match, since).map(wire).join(',')}]}`);
 });
 
 matchRoutes.get('/:id/scorecard', (req, res) => {

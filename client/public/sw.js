@@ -1,5 +1,5 @@
-// Offline shell and scorecard, plus wicket notifications.
-const CACHE = 'krikbuzz-v1';
+// Offline app shell (the scorecard itself is saved by the page), plus wicket notifications.
+const CACHE = 'krikbuzz-v2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -47,7 +47,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== location.origin) return;
   if (request.mode === 'navigate') event.respondWith(networkFirst(request, '/'));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request));
-  else if (/^\/api\/matches\/[^/]+\/(scorecard|summaries|leaderboard)$/.test(url.pathname)) {
+  else if (/^\/api\/matches\/[^/]+\/(summaries|leaderboard)$/.test(url.pathname)) {
     event.respondWith(networkFirst(request));
   }
 });

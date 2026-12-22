@@ -11,6 +11,17 @@ const listeners = [];
 /** Called once for each newly seen ball, in seq order. */
 export const onBall = (fn) => listeners.push(fn);
 
+const serialised = new WeakMap();
+
+/** A ball's JSON, built once however many sockets replay it. */
+export function wire(ball) {
+  let json = serialised.get(ball);
+  if (!json) serialised.set(ball, (json = JSON.stringify(ball)));
+  return json;
+}
+
+export const changed = (ball) => serialised.delete(ball);
+
 export const getMatch = (id) => matches.get(id);
 export const listMatches = () => [...matches.values()];
 

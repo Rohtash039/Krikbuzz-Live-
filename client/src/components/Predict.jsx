@@ -43,7 +43,7 @@ export function Predict({ state, leaderboard, session, onLogin }) {
     if (!token) return onLogin();
     setError('');
     try {
-      await matchApi('/predictions', { token, body: { innings: target.innings, over: target.over, bucket } });
+      await matchApi('/predictions', { token, body: { ...target, bucket } });
     } catch (e) {
       setError(e.message);
     }

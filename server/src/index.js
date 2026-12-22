@@ -6,7 +6,7 @@ import { config } from './config.js';
 import { HttpError } from './http.js';
 import { migrate, pool, query } from './db/pool.js';
 import { seedAdmin } from './auth.js';
-import { loadMatches, onBall, ingest, getMatch } from './core/store.js';
+import { loadMatches, onBall, ingest, getMatch, changed } from './core/store.js';
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
 import { attachHub, broadcast, broadcastBall, viewers } from './realtime/hub.js';
 import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
@@ -59,6 +59,7 @@ onMessage(async (message) => {
       const ball = getMatch(matchId)?.balls.find((b) => b.seq === ballSeq);
       if (!ball) return;
       Object.assign(ball, { commentary: text, commentarySource: 'ai' });
+      changed(ball);
       broadcast(matchId, { type, ballSeq, text });
       if (isLeader()) {
         await query('UPDATE balls SET data = $3 WHERE match_id = $1 AND seq = $2', [matchId, ballSeq, ball]);

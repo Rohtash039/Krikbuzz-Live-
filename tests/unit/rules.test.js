@@ -50,6 +50,31 @@ test('ask maps questions to fixed queries and refuses the rest', () => {
   assert.equal(parseQuestion('how is Aarav doing').player, 'Aarav Mehta');
 });
 
+test('ask does not answer a different question from the one asked', async () => {
+  const state = buildState([nextBall(null, { run: 1 })]);
+  for (const question of [
+    'Who won the toss?', 'Who won the 2011 World Cup?', 'How many runs did Virat Kohli score?',
+    'How many wickets did Bumrah take?', 'Score after 10 overs?', 'Runs in the powerplay?',
+  ]) {
+    assert.equal((await ask(question, state)).answered, false, question);
+  }
+  for (const question of [
+    "What's the score?", 'who won', 'what is the Mumbai Monsoon score', 'how many runs do they need to win',
+    'Who took the last wicket?', 'How was the last over?', 'who is batting', 'how many overs are left',
+  ]) {
+    assert.equal((await ask(question, state)).answered, true, question);
+  }
+});
+
+test('abuse variants and direct insults are blocked without the LLM', () => {
+  for (const bad of ['fuckers', 'you bitches', 'assholes', 'chutiyas', 'you are such an idiot', "you're stupid"]) {
+    assert.equal(blocklisted(bad), true, bad);
+  }
+  for (const fine of ['that was a stupid shot', 'he has a niggle', 'you will love this over']) {
+    assert.equal(blocklisted(fine), false, fine);
+  }
+});
+
 test('ask answers only with numbers from the scorecard', async () => {
   let state = null;
   const balls = [];
@@ -72,5 +97,8 @@ test('commentary that invents facts is rejected', () => {
   assert.equal(validLine('Aarav Mehta moves to 50 with that.', ball), false);
   assert.equal(validLine('Kabir Rane watches from the other end.', ball), false);
   assert.equal(validLine('Aarav Mehta is clean bowled!', ball), false);
+  const out = { ...ball, runs: 0, total: 0, wicket: { kind: 'bowled', playerOut: 'Aarav Mehta', fielder: null } };
+  assert.equal(validLine('Aarav Mehta is caught off Sanjay Varma!', out), false);
+  assert.equal(validLine('Sanjay Varma has bowled him, Aarav Mehta must go.', out), true);
   assert.ok(template(ball).includes('Aarav Mehta'));
 });

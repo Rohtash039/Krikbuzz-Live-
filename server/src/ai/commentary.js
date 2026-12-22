@@ -62,6 +62,14 @@ export function decorate(ball) {
   return ball;
 }
 
+const DISMISSAL_WORDS = [
+  ['caught', /\b(caught|catch(es)?)\b/],
+  ['bowled', /\b(clean bowled|bowled him|castled)\b/],
+  ['lbw', /\b(lbw|leg before)\b/],
+  ['stumped', /\bstump(ed|ing)\b/],
+  ['runout', /\brun[- ]out\b/],
+];
+
 export function validLine(text, ball) {
   if (typeof text !== 'string') return false;
   const line = text.trim();
@@ -71,6 +79,7 @@ export function validLine(text, ball) {
   if (/\bfours?\b/.test(lower) && ball.runs !== 4) return false;
   if (/boundary/.test(lower) && ball.runs < 4) return false;
   if (!ball.wicket && /\b(wicket|dismiss\w*|lbw|stumped|caught|run out|is out|he's out|clean bowled|is gone)\b/.test(lower)) return false;
+  if (ball.wicket && DISMISSAL_WORDS.some(([kind, words]) => kind !== ball.wicket.kind && words.test(lower))) return false;
   return isGrounded(line, {
     numbers: [ball.runs, ball.extras, ball.total],
     names: [ball.striker, ball.bowler, ball.wicket?.playerOut, ball.wicket?.fielder],

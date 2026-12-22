@@ -55,7 +55,7 @@ export async function ask(question, { state, balls }) {
   if (!state?.innings.length) return no('No balls have been bowled in this match yet.');
 
   const { name } = chosen.intent;
-  const side = BOWLING.has(name) ? 'bowlingTeam' : 'battingTeam';
+  const side = BOWLING.has(name) || chosen.concepts.has('CONCEDED') ? 'bowlingTeam' : 'battingTeam';
   const [first] = state.innings;
   const absent = parsed.teams.find((t) => t !== first.battingTeam && t !== first.bowlingTeam);
   if (absent) return no(`${absent} are not playing in this match.`);

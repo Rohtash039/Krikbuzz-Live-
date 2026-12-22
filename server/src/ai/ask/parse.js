@@ -14,10 +14,10 @@ const table = (rows) => new Map(rows.flatMap(([concept, words]) =>
 /** Single words that carry meaning. */
 const SYNONYMS = table([
   ['RUNS', 'run runs रन'],
-  ['SCORE', 'score scores scored scoring total banaye banaya banae bana bane बनाए बनाया स्कोर'],
+  ['SCORE', 'score scores scored scoring total make made makes banaye banaya banae bana bane बनाए बनाया स्कोर'],
   ['WICKET', 'wicket wickets wkt विकेट'],
   ['TOP', 'top highest most best leading maximum max biggest expensive costliest sabse zyada jyada jyaada सबसे ज्यादा अधिक'],
-  ['LAST', 'last previous latest recent just aakhri akhri pichla pichhla आखिरी पिछला'],
+  ['LAST', 'last previous latest recent just aakhri akhri pichla pichhla pichle आखिरी पिछला पिछले'],
   ['CURRENT', 'current currently now present this abhi अभी इस'],
   ['PARTNERSHIP', 'partnership partnerships stand sajhedari साझेदारी'],
   ['ECONOMY', 'economy econ economical'],
@@ -26,9 +26,12 @@ const SYNONYMS = table([
   ['SIX', 'six sixes chhakka chhakke chakka chakke छक्का छक्के'],
   ['FOUR', 'four fours chauka chauke चौका चौके'],
   ['BOUNDARY', 'boundary boundaries'],
+  ['CONCEDED', 'concede conceded conceding leaked'],
+  ['FIFTY', 'fifty fifties'],
+  ['HUNDRED', 'hundred hundreds century centuries'],
   ['BOWLER', 'bowler bowlers bowled bowling bowls bowl gendbaaz गेंदबाज'],
   ['BATTER', 'batter batters batsman batsmen batting bat ballebaaz बल्लेबाज'],
-  ['SCORER', 'scorer scorers'],
+  ['SCORER', 'scorer scorers getter getters'],
   ['EXTRAS', 'extra extras'],
   ['WIDE', 'wide wides'],
   ['NEED', 'need needs needed required require target chase chasing chahiye चाहिए'],
@@ -37,23 +40,29 @@ const SYNONYMS = table([
   ['OVER', 'over overs ओवर'],
   ['LEFT', 'left remaining bache bacha बचे'],
   ['OUT', 'out dismissed dismissal आउट'],
-  ['FALL', 'fall fallen'],
+  ['FALL', 'fall fallen down gire gira गिरे गिरा'],
   ['COMPARE', 'compare comparison vs versus against khilaf खिलाफ'],
   ['RESULT', 'result'],
-  ['WHO', 'who whom kaun kisne कौन किसने'],
+  ['WHO', 'who whom anyone anybody kaun kisne कौन किसने'],
+  ['ONSTRIKE', 'facing'],
   ['CREASE', 'crease'],
 ]);
 
 const PHRASES = [
   ['strike rate', 'STRIKE_RATE'], ['run rate', 'RATE'], ['scoring rate', 'RATE'], ['dot ball', 'DOT'],
   ['dot balls', 'DOT'], ['no ball', 'NOBALL'], ['no balls', 'NOBALL'], ['leg byes', 'EXTRAS'], ['on strike', 'ONSTRIKE'],
-  ['head to head', 'COMPARE'], ['this match', null], ['this game', null], ['two teams', null], ['both teams', null],
+  ['head to head', 'COMPARE'],
+  ['run out', 'RUNOUT'], ['right now', 'CURRENT'], ['has the ball', 'HOLDING CURRENT'],
+  ['more runs to win', 'NEED'], ['runs to win', 'NEED'], ['more to win', 'NEED'],
+  ['gone for', 'CONCEDED'], ['went for', 'CONCEDED'], ['go for', 'CONCEDED'],
+  ['give away', 'CONCEDED'], ['gave away', 'CONCEDED'], ['given away', 'CONCEDED'],
+  ['this match', null], ['this game', null], ['two teams', null], ['both teams', null],
 ].map(([text, concept]) => [text.split(' '), concept]);
 
 /** Words that change nothing about which query is meant. */
 const STOP = new Set(fold(`a an the is are was were be been of in on at for to and or so far how many much me tell
   give show us please can you i we what which there here do does did has have had got get take taken took taker by from
-  with match game innings team teams side they them their it happened hit hits doing performance performing perform figures stats out of
+  with match game innings team teams side they them their it any playing going happened hit hits doing performance performing perform figures stats out of
   kya hai hain tha thi ka ke ki ne ko se mein me par tak kitna kitne kitni hua hue diya diye liya liye liye kiya kar
   raha rahe rahi batao bataye bata lage laga mara maara mare maare lagaye lagaya lad guy man player
   क्या है हैं था का के की ने को से में पर तक कितना कितने कितनी हुआ हुए दिया दिए लिया लिए रहा रहे बताओ बताएं मारे लगे`)
@@ -113,12 +122,19 @@ function takePattern(words, pattern) {
 const OVER = 'over|overs|ओवर';
 const INNINGS = fold('innings|inning|पारी');
 
+const SHORTHAND = {
+  rrr: 'required run rate', crr: 'run rate', wkt: 'wicket', wkts: 'wickets', sr: 'strike rate', econ: 'economy',
+  whats: 'what is', hows: 'how is', whos: 'who is',
+};
+
 export function parse(question) {
-  const text = fold(question).replace(/['’]s(?![\p{L}])/gu, '').trim();
+  const text = fold(question)
+    .replace(/(?<![\p{L}])(rrr|crr|wkts?|sr|econ|whats|hows|whos)(?![\p{L}])/gu, (w) => SHORTHAND[w])
+    .replace(/['’]s(?![\p{L}])/gu, '').trim();
   if (UNSUPPORTED.test(text)) return { refuse: true };
   const words = text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
   const concepts = new Set();
-  const found = { players: [], teams: [], innings: null, overNo: null, afterOvers: null };
+  const found = { players: [], teams: [], innings: null, overNo: null, afterOvers: null, lastOvers: null };
 
   for (const player of PLAYERS) if (take(words, player.parts)) found.players.push(player.name);
   // A first name or surname alone, if only one player has it.
@@ -142,8 +158,10 @@ export function parse(question) {
     const n = NUMBER_WORDS.indexOf(words[i]);
     if (n >= 0 && new RegExp(`^(${OVER})$`, 'u').test(words[i + 1] ?? '')) words[i] = String(n + 1);
   }
+  // "the last 5 overs": a stretch, not one over.
+  found.lastOvers = takePattern(words, [fold('last|previous|aakhri|akhri|pichle|आखिरी|पिछले'), 'NUMBER', fold(OVER)]);
   found.afterOvers =
-    takePattern(words, [fold('after|baad|बाद'), 'NUMBER', fold(OVER)])
+    takePattern(words, [fold('after|baad|बाद|at'), 'NUMBER', fold(OVER)])
     ?? takePattern(words, ['NUMBER', fold(OVER), fold('ke|के'), fold('baad|बाद')])
     ?? takePattern(words, [fold('first|pehle|pahle|पहले'), 'NUMBER', fold(OVER)])
     ?? takePattern(words, ['NUMBER', fold(OVER), fold('mein|me|में')]);
@@ -153,7 +171,9 @@ export function parse(question) {
     ?? takePattern(words, ['ORDINAL', fold(OVER)])
     ?? (takePattern(words, ['first', 'over']) ? 1 : null);
 
-  for (const [phrase, concept] of PHRASES) if (take(words, phrase) && concept) concepts.add(concept);
+  for (const [phrase, meaning] of PHRASES) {
+    if (take(words, phrase) && meaning) for (const concept of meaning.split(' ')) concepts.add(concept);
+  }
   const unknown = [];
   for (const word of words) {
     const concept = SYNONYMS.get(word);

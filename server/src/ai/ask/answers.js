@@ -229,13 +229,13 @@ export const ANSWERS = {
   highest_partnership(ctx) {
     const all = ctx.innings.flatMap((i) => partnerships(ballsOf(ctx, i), i));
     return leaders(all, (p) => p.runs)
-      .map((p) => `The highest partnership is ${plural(p.runs, 'run')} off ${plural(p.balls, 'ball')}, between ${list(p.pair)} (${label(p.inn)}).`)
+      .map((p) => `The highest partnership is ${plural(p.runs, 'run')} off ${plural(p.balls, 'ball')}, between ${list(p.pair)} (${p.inn.battingTeam}, ${nth(p.inn.innings)} innings).`)
       .join(' ');
   },
 
   partnership({ current }) {
     const at = [current.striker, current.nonStriker].filter(Boolean);
-    return `The current partnership${at.length === 2 ? ` between ${list(at)}` : ''} is ${plural(current.partnership.runs, 'run')} off ${plural(current.partnership.balls, 'ball')} (${label(current)}).`;
+    return `The current partnership${at.length === 2 ? ` between ${list(at)}` : ''} is ${plural(current.partnership.runs, 'run')} off ${plural(current.partnership.balls, 'ball')} (${current.battingTeam}, ${nth(current.innings)} innings).`;
   },
 
   required({ state }) {
@@ -257,7 +257,7 @@ export const ANSWERS = {
 
   on_strike({ current }) {
     const b = current.batters[current.striker];
-    return b ? `${b.name} is on strike with ${plural(b.runs, 'run')} off ${plural(b.balls, 'ball')} (${label(current)}).` : 'A new batter is on the way.';
+    return b ? `${b.name} is on strike with ${plural(b.runs, 'run')} off ${plural(b.balls, 'ball')} (${current.battingTeam}, ${nth(current.innings)} innings).` : 'A new batter is on the way.';
   },
 
   current_bowler({ current }) {
@@ -265,8 +265,53 @@ export const ANSWERS = {
     return `${b.name} is bowling for ${current.bowlingTeam}: ${b.overs} overs, ${plural(b.wickets, 'wicket')} for ${plural(b.runs, 'run')}.`;
   },
 
-  extras: ({ innings }) => each(innings, (i) => `${label(i)}: ${i.extras.total} extras (${i.extras.wide} wides, ${i.extras.noball} no balls, ${i.extras.bye} byes, ${i.extras.legbye} leg byes).`),
+  extras({ innings }, { concepts }) {
+    const detail = (e) => `(${e.wide} wides, ${e.noball} no balls, ${e.bye} byes, ${e.legbye} leg byes)`;
+    return each(innings, (i) => (concepts.has('CONCEDED')
+      ? `${i.bowlingTeam} conceded ${i.extras.total} extras in the ${nth(i.innings)} innings ${detail(i.extras)}.`
+      : `${label(i)}: ${i.extras.total} extras ${detail(i.extras)}.`));
+  },
+
+  last_overs(ctx, { lastOvers }) {
+    const { current } = ctx;
+    const overs = current.overRunsList.slice(-Math.max(lastOvers, 0));
+    if (!overs.length) return `No over has been completed in the ${nth(current.innings)} innings yet.`;
+    const [from, to] = [overs[0].over, overs.at(-1).over];
+    const { wickets } = tally(ballsOf(ctx, current).filter((b) => b.over >= from && b.over <= to));
+    const runs = overs.reduce((n, o) => n + o.runs, 0);
+    return `${label(current)}, last ${plural(overs.length, 'completed over')} (${from} to ${to}): ${plural(runs, 'run')}, ${plural(wickets, 'wicket')}.`;
+  },
+
+  most_conceded({ innings }) {
+    const top = leaders(bowlers(innings), (b) => b.runs);
+    if (!top.length) return 'Nobody has bowled yet.';
+    return `${list(top.map(who))} ${top.length > 1 ? 'have' : 'has'} conceded the most runs: ${top[0].runs} from ${top[0].overs} overs.`;
+  },
+
+  run_outs({ innings }) {
+    const out = batters(innings).filter((b) => b.howOut?.startsWith('run out'));
+    return out.length
+      ? `${out.map((b) => `${who(b)} was ${b.howOut.replace('(', 'by ').replace(')', '')}`).join('; ')}.`
+      : 'Nobody has been run out.';
+  },
+
+  fifties: (ctx) => reached(ctx, 50, 'fifty'),
+  hundreds: (ctx) => reached(ctx, 100, 'a hundred'),
+
+  most_boundaries({ innings }) {
+    const value = (b) => b.fours + b.sixes;
+    const top = leaders(batters(innings), value);
+    if (!top.length || !value(top[0])) return 'No boundaries have been hit yet.';
+    return `${list(top.map(who))} ${top.length > 1 ? 'have' : 'has'} the most boundaries: ${value(top[0])} (fours and sixes).`;
+  },
 };
+
+function reached({ innings }, mark, name) {
+  const got = batters(innings).filter((b) => b.runs >= mark);
+  return got.length
+    ? `${list(got.map((b) => `${who(b)} with ${b.runs} off ${b.balls}`))} reached ${name}.`
+    : `No batter has reached ${name} yet.`;
+}
 
 const sum = (inn, key) => Object.values(inn.batters).reduce((n, b) => n + b[key], 0);
 

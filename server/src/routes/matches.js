@@ -59,7 +59,7 @@ matchRoutes.get('/:id/scorecard', (req, res) => {
   });
 });
 
-matchRoutes.get('/:id/summaries', async (req, res) => res.json({ summaries: await summaries(req.match.id) }));
+matchRoutes.get('/:id/summaries', async (req, res) => res.json({ summaries: await summaries(req.match.id, req.match.state?.run) }));
 
 matchRoutes.post('/:id/simulate', requireAuth, requireRole('admin'), async (req, res) => {
   const body = req.body ?? {};

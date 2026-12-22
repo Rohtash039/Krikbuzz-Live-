@@ -9,10 +9,11 @@ import { migrate } from './db/migrate.js';
 import { seedAdmin } from './auth.js';
 import { loadMatches, onBall, ingest, getMatch, changed } from './core/store.js';
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
-import { attachHub, broadcast, broadcastBall, viewers } from './realtime/hub.js';
+import { attachHub, broadcast, broadcastBall } from './realtime/hub.js';
 import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
 import { loadCache, createQueue, warmUp, factsOf, hashOf, remember } from './ai/commentary.js';
 import { summarise } from './ai/summary.js';
+import { startPresence, notePresence, watched } from './realtime/presence.js';
 import { llmEnabled } from './ai/llm.js';
 import { leaderboard } from './core/predictions.js';
 import { initPush, notifyWicket } from './push.js';
@@ -26,12 +27,12 @@ await seedAdmin();
 await loadCache();
 await initPush();
 startBus();
+startPresence();
 await loadMatches();
 
 let warming = false;
 const commentary = createQueue({
-  // With Redis, the fans may be on another instance.
-  isActive: () => !warming && isLeader() && (viewers() > 0 || Boolean(config.redisUrl)),
+  isActive: () => !warming && isLeader() && watched(),
   onLine: (ball, text) => publish({
     type: 'commentary', matchId: ball.matchId, ballSeq: ball.seq, text, hash: hashOf(factsOf(ball)),
   }),
@@ -43,14 +44,15 @@ onBall((match, ball) => {
   if (!isLeader()) return;
   commentary.add(ball);
   const inn = match.state.innings[ball.innings - 1];
-  if (inn.complete) summarise(match.id, ball.run, structuredClone(inn)).catch(report('summary'));
+  if (inn.complete) summarise(match.id, ball.run, structuredClone(inn), { watched: watched() }).catch(report('summary'));
   if (ball.wicket) notifyWicket(match.id, ball, structuredClone(inn)).catch(report('push'));
 });
 
 onMessage(async (message) => {
   const { type, matchId } = message;
   try {
-    if (type === 'ball') await ingest(matchId, message.ball);
+    if (type === 'presence') notePresence(message);
+    else if (type === 'ball') await ingest(matchId, message.ball);
     else if (type === 'chat') broadcast(matchId, { type, ...message.message });
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
     else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await leaderboard(matchId) });

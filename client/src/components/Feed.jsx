@@ -25,7 +25,7 @@ const Ball = memo(function Ball({ ball, fresh }) {
         <p>{ball.commentary}</p>
         <small>
           {ball.bowler} to {ball.striker}
-          {ball.commentarySource === 'ai' && <span className="ai"><Sparkles size={11} aria-hidden="true" /> AI</span>}
+          {ball.commentarySource?.startsWith('ai') && <span className="ai"><Sparkles size={11} aria-hidden="true" /> AI</span>}
         </small>
       </div>
     </li>

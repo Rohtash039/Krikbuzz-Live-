@@ -66,7 +66,7 @@ export function useMatch() {
         const from = lastSeq;
         patch(() => ({ liveFrom: from }));
       } else if (msg.type === 'commentary') {
-        patch((d) => ({ balls: d.balls.map((b) => (b.seq === msg.ballSeq ? { ...b, commentary: msg.text, commentarySource: 'ai' } : b)) }));
+        patch((d) => ({ balls: d.balls.map((b) => (b.seq === msg.ballSeq ? { ...b, commentary: msg.text, commentarySource: msg.source ?? 'ai_live' } : b)) }));
       } else if (msg.type === 'chat') {
         patch((d) => (d.chat.some((m) => m.id === msg.id) ? {} : { chat: [...d.chat, msg].slice(-CHAT) }));
       } else if (msg.type === 'leaderboard') {

@@ -5,7 +5,6 @@ import { memoryLimiter } from '../../server/src/core/ratelimit.js';
 import { openOver } from '../../server/src/core/predictions.js';
 import { blocklisted } from '../../server/src/ai/moderation.js';
 import { parseQuestion, ask } from '../../server/src/ai/ask.js';
-import { validLine, template } from '../../server/src/ai/commentary.js';
 import { buildState } from '../../shared/scorecard.js';
 import { nextBall } from '../../server/src/sim/simulator.js';
 
@@ -90,17 +89,4 @@ test('ask answers only with numbers from the scorecard', async () => {
   assert.match(answer, new RegExp(`with ${best} runs?`));
   assert.match((await ask('score?', state)).answer, new RegExp(`${inn.runs}/${inn.wickets} in ${inn.overs}`));
   assert.equal((await ask('who is the top scorer?', null)).answered, false);
-});
-
-test('commentary that invents facts is rejected', () => {
-  const ball = { striker: 'Aarav Mehta', bowler: 'Sanjay Varma', runs: 1, extras: 0, total: 1, wicket: null };
-  assert.equal(validLine('Aarav Mehta nudges Sanjay Varma for a single.', ball), true);
-  assert.equal(validLine('SIX! Aarav Mehta goes big.', ball), false);
-  assert.equal(validLine('Aarav Mehta moves to 50 with that.', ball), false);
-  assert.equal(validLine('Kabir Rane watches from the other end.', ball), false);
-  assert.equal(validLine('Aarav Mehta is clean bowled!', ball), false);
-  const out = { ...ball, runs: 0, total: 0, wicket: { kind: 'bowled', playerOut: 'Aarav Mehta', fielder: null } };
-  assert.equal(validLine('Aarav Mehta is caught off Sanjay Varma!', out), false);
-  assert.equal(validLine('Sanjay Varma has bowled him, Aarav Mehta must go.', out), true);
-  assert.ok(template(ball).includes('Aarav Mehta'));
 });

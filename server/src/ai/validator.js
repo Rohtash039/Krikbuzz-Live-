@@ -10,7 +10,7 @@ const COMMON = words(`
   a an the and but or so as at by for from in into of to up with is are be been was it its it's this that that's
   these those there there's here now then again just only still yet also too very quite well he his him they their them
   batter bowler batting bowling bat side team delivery ball balls over score scoreboard total tally run runs
-  gets get got takes take taken makes make made gives give gave keeps keep kept adds add added finds find found
+  has have had down away worth gets get got takes take taken makes make made gives give gave keeps keep kept adds add added finds find found
   sends send sent puts put picks pick picked collects collect collected moves move comes come goes go
   good nicely fine neat tidy smart sharp steady solid calm careful firm confident simple quick easy lovely
   great superb brilliant excellent useful handy vital important big valuable welcome more another
@@ -23,7 +23,7 @@ const WICKET = 'out wicket gone departs departure dismissed dismissal breakthrou
 const EXTRA = 'extra extras free gift bonus';
 
 const BY_OUTCOME = {
-  dot: `${NEGATION} dot scoreless quiet quietly dry held holds builds building stays unchanged same away runless denied denies frustrating patience addition anything`,
+  dot: `${NEGATION} dot scoreless quiet quietly dry held holds builds building stays unchanged same runless denied denies frustrating patience addition anything`,
   'run:1': 'single one singles rotates rotate rotating strike swaps swap ends',
   'run:2': 'two couple twice pair running back return returns',
   'run:3': 'three running back return returns hard',
@@ -80,14 +80,13 @@ const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Puts the slots back into a finished line, so it can be held to the same rules. */
 export function unfill(line, values) {
   let text = line;
-  for (const slot of ['batter', 'bowler', 'fielder']) {
-    const name = values[slot];
-    if (!name) continue;
-    // Full name first, then a first name or surname used on its own.
-    for (const part of [name, ...name.split(' ')]) {
-      text = text.replace(new RegExp(`(?<![\\p{L}])${escape(part)}(?![\\p{L}])`, 'gu'), `{${slot}}`);
-    }
-  }
+  const named = ['batter', 'bowler', 'fielder'].filter((slot) => values[slot]);
+  const swap = (part, slot) => {
+    text = text.replace(new RegExp(`(?<![\\p{L}])${escape(part)}(?![\\p{L}])`, 'gu'), `{${slot}}`);
+  };
+  // Every full name first, then first names and surnames used on their own.
+  for (const slot of named) swap(values[slot], slot);
+  for (const slot of named) for (const part of values[slot].split(' ')) swap(part, slot);
   if (values.runs != null) text = text.replace(new RegExp(`(?<![\\p{N}.])${values.runs}(?![\\p{N}])`, 'gu'), '{runs}');
   return text;
 }

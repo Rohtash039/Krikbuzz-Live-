@@ -42,7 +42,7 @@ async function write(matchId, override) {
       ...nextBall(match.state, override, secret),
       ts: Date.now(),
     };
-    await decorate(ball);
+    decorate(ball, match.balls.slice(-19).map((b) => b.templateId));
 
     await client.query('INSERT INTO balls (match_id, seq, run, data) VALUES ($1, $2, $3, $4)',
       [matchId, ball.seq, ball.run, ball]);

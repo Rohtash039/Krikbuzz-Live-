@@ -1,227 +1,177 @@
-// Every ball gets a template line instantly. LLM lines are generated in batches, cached
-// by a hash of the ball's facts, and never block the feed.
-import crypto from 'node:crypto';
+// Commentary for every ball without an LLM call for every ball. The LLM writes templates for
+// each outcome once; code fills in the names. Live LLM lines are only for wickets. Every ball
+// records where its line came from: ai_live, ai_template or builtin.
+import { config } from '../config.js';
 import { query } from '../db/pool.js';
-import { newMatchState, applyBall } from '../../../shared/scorecard.js';
-import { nextBall } from '../sim/simulator.js';
-import { FIXTURES } from '../sim/players.js';
 import { complete, parseJson, llmEnabled } from './llm.js';
-import { isGrounded } from './grounding.js';
+import { meter } from './budget.js';
+import { templateProblem, unfill, vocabularyFor, slotsFor } from './validator.js';
+import { OUTCOMES, DESCRIPTIONS, outcomeKey, targetFor, valuesOf, fill } from './outcomes.js';
+import { BUILTIN } from './builtin.js';
 
-const BATCH = 10;
-const cache = new Map();
+const aiPool = new Map(); // outcome -> [{ id, text }]
 
-export async function loadCache() {
-  const { rows } = await query('SELECT hash, text FROM commentary');
-  for (const { hash, text } of rows) cache.set(hash, text);
+const poolSize = (key) => aiPool.get(key)?.length ?? 0;
+const addToPool = (key, id, text) => aiPool.set(key, [...(aiPool.get(key) ?? []), { id: `a:${id}`, text }]);
+
+const builtinFor = (key) =>
+  (BUILTIN[key] ?? BUILTIN[key.split(':')[0]]).map((text, i) => ({ id: `b:${key}:${i}`, text }));
+
+/** (Re)loads stored templates, dropping any that no longer pass the current rules. */
+export async function loadTemplates() {
+  const { rows } = await query('SELECT id, outcome, text FROM commentary_templates ORDER BY id');
+  aiPool.clear();
+  for (const { id, outcome, text } of rows) {
+    if (!templateProblem(text, outcome)) addToPool(outcome, id, text);
+  }
 }
 
-export async function remember(hash, text) {
-  cache.set(hash, text);
-  await query('INSERT INTO commentary (hash, text) VALUES ($1, $2) ON CONFLICT DO NOTHING', [hash, text]);
+/** Why a finished line may not be shown for this ball, or null. */
+export const lineProblem = (line, ball) => templateProblem(unfill(line, valuesOf(ball)), outcomeKey(ball));
+
+/**
+ * A template for this outcome that none of the recent balls used: LLM ones first, then
+ * built-ins. If all were used, the one used longest ago.
+ */
+export function choose(key, recent = []) {
+  const ai = aiPool.get(key) ?? [];
+  const unused = (pool) => pool.filter((t) => !recent.includes(t.id));
+  let options = unused(ai);
+  if (!options.length) options = unused(builtinFor(key));
+  if (!options.length) {
+    const pool = ai.length ? ai : builtinFor(key);
+    return [...pool].sort((a, b) => recent.lastIndexOf(a.id) - recent.lastIndexOf(b.id))[0];
+  }
+  return options[Math.floor(Math.random() * options.length)];
 }
 
-export const cached = (hash) => cache.get(hash);
-export const hashOf = (value) => crypto.createHash('sha1').update(JSON.stringify(value)).digest('hex');
-
-/** Only per-ball facts: no scores, so a line stays valid whenever this ball recurs. */
-export const factsOf = (ball) => ({
-  over: ball.over,
-  ball: ball.ball,
-  batter: ball.striker,
-  bowler: ball.bowler,
-  runsOffBat: ball.runs,
-  extraRuns: ball.extras,
-  extraType: ball.extraType,
-  wicket: ball.wicket,
-});
-
-/** Picks a phrasing from the ball's position, so consecutive balls read differently. */
-const pick = (ball, lines) => lines[((ball.over * 5 + ball.ball + ball.runs) || 0) % lines.length];
-
-/** Varied wording, but only facts the ball records: no invented shots, lines or fielding. */
-export function template(ball) {
-  const { striker: bat, bowler, runs, extras, extraType, wicket } = ball;
-  if (wicket) {
-    const out = wicket.playerOut;
-    return {
-      bowled: `${bowler} bowls ${out}. A big breakthrough.`,
-      lbw: `${out} is out lbw to ${bowler}.`,
-      caught: `${out} is caught by ${wicket.fielder} off ${bowler}.`,
-      stumped: `${out} is stumped by ${wicket.fielder} off ${bowler}.`,
-      runout: `${out} is run out by ${wicket.fielder}.`,
-    }[wicket.kind] ?? `${out} is out, ${bowler} bowling.`;
+/** Gives a new ball its line. `recent` holds the template ids of the previous 19 balls. */
+export function decorate(ball, recent = []) {
+  const key = outcomeKey(ball);
+  let template = choose(key, recent);
+  let line = fill(template.text, ball);
+  if (lineProblem(line, ball)) {
+    [template] = builtinFor(key);
+    line = fill(template.text, ball);
   }
-  if (extraType === 'wide') {
-    return pick(ball, [
-      `${bowler} sends down a wide to ${bat}.`,
-      `Wide from ${bowler}, and the batting side gets an extra.`,
-    ]);
-  }
-  if (extraType === 'noball') return `No ball from ${bowler}, worth ${ball.total} to the batting side.`;
-  if (extraType) {
-    return `${extraType === 'bye' ? 'Byes' : 'Leg byes'}: ${extras} off ${bowler}'s delivery to ${bat}.`;
-  }
-  if (runs === 6) {
-    return pick(ball, [
-      `${bat} clears the rope off ${bowler}.`,
-      `Maximum! ${bat} takes on ${bowler} and wins.`,
-      `That has gone all the way. ${bat} takes ${bowler} for six.`,
-    ]);
-  }
-  if (runs === 4) {
-    return pick(ball, [
-      `${bat} finds the boundary off ${bowler}.`,
-      `To the rope! ${bat} gets four off ${bowler}.`,
-      `Boundary for ${bat}, ${bowler} pays the price.`,
-    ]);
-  }
-  if (runs === 0) {
-    return pick(ball, [
-      `Dot ball. ${bowler} keeps ${bat} quiet.`,
-      `No run. ${bat} can't get ${bowler} away.`,
-      `Nothing off that one from ${bowler} to ${bat}.`,
-      `A dot ball from ${bowler}.`,
-      `${bat} is held scoreless this ball.`,
-      `${bowler} gives nothing away.`,
-      `No addition to the score as ${bowler} holds firm.`,
-    ]);
-  }
-  if (runs === 1) {
-    return pick(ball, [
-      `${bat} takes a single off ${bowler}.`,
-      `One run to ${bat}.`,
-      `Just the single for ${bat} this time.`,
-      `${bat} picks up one off ${bowler}.`,
-      `A single, and the score ticks along for ${bat}.`,
-    ]);
-  }
-  return pick(ball, [
-    `${bat} takes ${runs} runs off ${bowler}.`,
-    `${runs} more to ${bat}.`,
-    `${bat} comes back for ${runs} off ${bowler}.`,
-  ]);
-}
-
-export function decorate(ball) {
-  const hash = hashOf(factsOf(ball));
-  const ai = cache.get(hash);
-  ball.commentary = ai ?? template(ball);
-  ball.commentarySource = ai ? 'ai' : 'template';
+  ball.commentary = line;
+  ball.commentarySource = template.id.startsWith('a:') ? 'ai_template' : 'builtin';
+  ball.templateId = template.id;
   return ball;
 }
 
-const DISMISSAL_WORDS = [
-  ['caught', /\b(caught|catch(es)?)\b/],
-  ['bowled', /\b(clean bowled|bowled him|castled)\b/],
-  ['lbw', /\b(lbw|leg before)\b/],
-  ['stumped', /\bstump(ed|ing)\b/],
-  ['runout', /\brun[- ]out\b/],
-];
+const allowedWords = (key) => `Use only these words besides names and placeholders: ${[...vocabularyFor(key)].join(' ')}.
+Do not describe the shot, where the ball went, the crowd, the weather, injuries, records or milestones.`;
 
-export function validLine(text, ball) {
-  if (typeof text !== 'string') return false;
-  const line = text.trim();
-  if (!line || line.length > 200 || line.includes('\n')) return false;
-  const lower = line.toLowerCase();
-  if (/\bsix(es)?\b|maximum/.test(lower) && ball.runs !== 6) return false;
-  if (/\bfours?\b/.test(lower) && ball.runs !== 4) return false;
-  if (/boundary/.test(lower) && ball.runs < 4) return false;
-  if (!ball.wicket && /\b(wicket|dismiss\w*|lbw|stumped|caught|run out|is out|he's out|clean bowled|is gone)\b/.test(lower)) return false;
-  if (ball.wicket && DISMISSAL_WORDS.some(([kind, words]) => kind !== ball.wicket.kind && words.test(lower))) return false;
-  return isGrounded(line, {
-    numbers: [ball.runs, ball.extras, ball.total],
-    names: [ball.striker, ball.bowler, ball.wicket?.playerOut, ball.wicket?.fielder],
-  });
-}
+const templatePrompt = (key, count) => `You write cricket commentary templates for one outcome: ${DESCRIPTIONS[key]}.
+Write ${count} different lines, one short sentence or two, at most 20 words each.
+Put names in as the placeholders ${slotsFor(key).filter((s) => s !== 'runs').map((s) => `{${s}}`).join(', ')}. Never write digits.
+${allowedWords(key)}
+Reply with only a JSON array of strings.`;
 
-const SYSTEM = `You are a lively cricket commentator. You receive a JSON array of deliveries.
-Write exactly one sentence (max 25 words) for each, using only the facts in that item.
-Never mention scores, totals, over numbers, statistics, shot direction figures, or any player not named in the item.
-Reply with only a JSON array of strings, in the same order.`;
-
-/** Generates lines for the given balls; returns the ones that passed validation. */
-export async function generate(balls) {
-  const reply = await complete('commentary', {
-    system: SYSTEM,
-    user: JSON.stringify(balls.map((b) => ({ ...factsOf(b), over: undefined, ball: undefined }))),
-    maxTokens: 1500,
-    timeoutMs: 20_000,
-  });
-  const lines = parseJson(reply);
-  if (!Array.isArray(lines)) return null;
-  const accepted = [];
-  for (const [i, ball] of balls.entries()) {
-    if (!validLine(lines[i], ball)) continue;
-    const text = lines[i].trim();
-    await remember(hashOf(factsOf(ball)), text);
-    accepted.push({ ball, text });
+/**
+ * Fills each outcome up to its target. Safe to stop and rerun: it asks only for what is
+ * missing, within the daily cap.
+ */
+export async function generateTemplates({ pauseMs = 10_000, log = console.log } = {}) {
+  if (!llmEnabled()) return 0;
+  const budget = meter('template', config.caps.template);
+  let added = 0;
+  for (const key of OUTCOMES) {
+    let barren = 0; // requests in a row that added nothing
+    while (poolSize(key) < targetFor(key) && barren < 2) {
+      const count = Math.min(25, Math.ceil((targetFor(key) - poolSize(key)) * 1.3));
+      const reply = await complete('commentary', {
+        system: templatePrompt(key, count),
+        user: JSON.stringify({ outcome: key, count }),
+        maxTokens: 1500,
+        timeoutMs: 30_000,
+        meter: budget,
+      });
+      if (reply === null) {
+        log(`commentary templates: added ${added}; stopping (no reply or today's cap reached)`);
+        return added;
+      }
+      const lines = parseJson(reply);
+      let kept = 0;
+      const problems = [];
+      for (const raw of Array.isArray(lines) ? lines : []) {
+        const text = typeof raw === 'string' ? raw.trim() : raw;
+        const problem = templateProblem(text, key);
+        if (problem) {
+          problems.push(problem);
+          await budget.reject();
+          continue;
+        }
+        const { rows: [row] } = await query(
+          'INSERT INTO commentary_templates (outcome, text) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING id',
+          [key, text]);
+        if (row) {
+          addToPool(key, row.id, text);
+          kept++;
+        }
+      }
+      if (problems.length) {
+        log(`commentary templates ${key}: kept ${kept}, rejected ${problems.length} (${[...new Set(problems)].slice(0, 5).join('; ')})`);
+      }
+      added += kept;
+      barren = kept ? 0 : barren + 1;
+      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    }
   }
-  return accepted;
+  if (added) log(`commentary templates: added ${added}`);
+  return added;
 }
 
-/** Live path for cache misses (e.g. after an admin /simulate changes the script). */
-export function createQueue({ isActive, onLine }) {
-  let pending = [];
+/** One line written from this wicket's own facts, or null to keep the template line. */
+async function writeWicketLine(ball) {
+  const key = outcomeKey(ball);
+  const budget = meter('wicket', config.caps.wicket);
+  const { batter, bowler, fielder } = valuesOf(ball);
+  const reply = await complete('commentary', {
+    system: `You are a cricket commentator. Write one sentence, at most 20 words, about this wicket: ${DESCRIPTIONS[key] ?? key}.
+Use the player names exactly as given and no others. No digits.
+${allowedWords(key)}
+Reply with only the sentence.`,
+    user: JSON.stringify({ batter, bowler, ...(fielder && { fielder }) }),
+    maxTokens: 300,
+    timeoutMs: 15_000,
+    meter: budget,
+  });
+  if (reply === null) return null;
+  const line = reply.trim().replace(/^["']+|["']+$/g, '');
+  const problem = lineProblem(line, ball);
+  if (problem) {
+    console.warn(`wicket line rejected: ${problem}`);
+    await budget.reject();
+    return null;
+  }
+  return line;
+}
+
+/** Writes live lines for wickets in the background, only for an audience. The feed never waits. */
+export function createWicketWriter({ isWatched, onLine }) {
+  let queue = [];
   let busy = false;
   const timer = setInterval(async () => {
-    if (busy || !pending.length || !isActive()) return;
-    if (pending.length < BATCH && Date.now() - pending[0].ts < 12_000) return;
+    if (busy || !queue.length) return;
+    const ball = queue.shift();
+    if (!isWatched() || Date.now() - ball.ts > 60_000) return;
     busy = true;
     try {
-      const lines = await generate(pending.splice(0, BATCH));
-      for (const { ball, text } of lines ?? []) await onLine(ball, text);
+      const line = await writeWicketLine(ball);
+      if (line) await onLine(ball, line);
     } catch (err) {
-      console.error('commentary:', err.message);
+      console.error('wicket commentary:', err.message);
     } finally {
       busy = false;
     }
-  }, 2000);
+  }, 500);
   timer.unref();
   return {
     add(ball) {
-      if (ball.commentarySource === 'ai' || !llmEnabled()) return;
-      // Stale balls are not worth quota: keep only the newest.
-      pending = [...pending, ball].slice(-BATCH * 2);
+      if (ball.wicket && llmEnabled() && isWatched()) queue = [...queue, ball].slice(-3);
     },
     stop: () => clearInterval(timer),
   };
-}
-
-/** Every ball of one full demo match for each fixture, as the simulator will play them. */
-export function scriptedBalls() {
-  const balls = [];
-  for (let run = 1; run <= FIXTURES.length; run++) {
-    let state = newMatchState(run);
-    while (!state.complete) {
-      const ball = nextBall(state, {}, Buffer.from('warm-up preview'));
-      balls.push(ball);
-      state = applyBall(state, ball);
-    }
-  }
-  return balls;
-}
-
-/** Fills the cache for all scripted balls, slowly. Safe to stop and rerun. */
-export async function warmUp({ pauseMs = 15_000, backoffMs = 65_000, log = console.log } = {}) {
-  if (!llmEnabled()) return;
-  const unique = new Map(scriptedBalls().map((b) => [hashOf(factsOf(b)), b]));
-  const missing = () => [...unique].filter(([hash]) => !cache.has(hash)).map(([, ball]) => ball);
-  const todo = missing();
-  if (!todo.length) return;
-  log(`commentary warm-up: ${todo.length} balls to generate`);
-  // The pause keeps within tokens-per-minute. A failed batch is retried after a longer wait;
-  // several failures in a row mean the day's quota is gone. Rejected lines keep their template.
-  let failures = 0;
-  for (let i = 0; i < todo.length && failures < 5;) {
-    const lines = await generate(todo.slice(i, i + BATCH));
-    if (lines) {
-      failures = 0;
-      i += BATCH;
-    } else {
-      failures += 1;
-    }
-    await new Promise((resolve) => setTimeout(resolve, lines ? pauseMs : backoffMs));
-  }
-  log(`commentary warm-up: ${missing().length} balls still on templates`);
 }

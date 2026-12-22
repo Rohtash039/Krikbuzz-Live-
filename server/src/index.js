@@ -11,7 +11,7 @@ import { loadMatches, onBall, ingest, getMatch, changed } from './core/store.js'
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
 import { attachHub, broadcast, broadcastBall } from './realtime/hub.js';
 import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
-import { loadCache, createQueue, warmUp, factsOf, hashOf, remember } from './ai/commentary.js';
+import { loadTemplates, generateTemplates, createWicketWriter } from './ai/commentary.js';
 import { summarise } from './ai/summary.js';
 import { startPresence, notePresence, watched } from './realtime/presence.js';
 import { llmEnabled } from './ai/llm.js';
@@ -24,25 +24,26 @@ const report = (label) => (err) => console.error(`${label}:`, err.message);
 
 await migrate();
 await seedAdmin();
-await loadCache();
+await loadTemplates();
 await initPush();
 startBus();
 startPresence();
 await loadMatches();
 
-let warming = false;
-const commentary = createQueue({
-  isActive: () => !warming && isLeader() && watched(),
+const wickets = createWicketWriter({
+  isWatched: () => isLeader() && watched(),
   onLine: (ball, text) => publish({
-    type: 'commentary', matchId: ball.matchId, ballSeq: ball.seq, text, hash: hashOf(factsOf(ball)),
+    type: 'commentary', matchId: ball.matchId, ballSeq: ball.seq, text, source: 'ai_live',
   }),
 });
+// Picks up templates generated elsewhere (npm run warm, or an earlier leader).
+setInterval(() => loadTemplates().catch(report('templates')), 5 * 60_000).unref();
 
 // Side effects of a new ball. None of these are awaited by the feed.
 onBall((match, ball) => {
   broadcastBall(match.id, ball);
   if (!isLeader()) return;
-  commentary.add(ball);
+  wickets.add(ball);
   const inn = match.state.innings[ball.innings - 1];
   if (inn.complete) summarise(match.id, ball.run, structuredClone(inn), { watched: watched() }).catch(report('summary'));
   if (ball.wicket) notifyWicket(match.id, ball, structuredClone(inn)).catch(report('push'));
@@ -57,13 +58,12 @@ onMessage(async (message) => {
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
     else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await leaderboard(matchId) });
     else if (type === 'commentary') {
-      const { ballSeq, text, hash } = message;
-      await remember(hash, text);
+      const { ballSeq, text, source } = message;
       const ball = getMatch(matchId)?.balls.find((b) => b.seq === ballSeq);
       if (!ball) return;
-      Object.assign(ball, { commentary: text, commentarySource: 'ai' });
+      Object.assign(ball, { commentary: text, commentarySource: source });
       changed(ball);
-      broadcast(matchId, { type, ballSeq, text });
+      broadcast(matchId, { type, ballSeq, text, source });
       if (isLeader()) {
         await query('UPDATE balls SET data = $3 WHERE match_id = $1 AND seq = $2', [matchId, ballSeq, ball]);
       }
@@ -114,8 +114,7 @@ server.listen(config.port, () => {
   const waiting = setInterval(() => {
     if (!isLeader()) return;
     clearInterval(waiting);
-    warming = true;
-    warmUp().catch(report('warm-up')).finally(() => { warming = false; });
+    generateTemplates().catch(report('templates'));
   }, 10_000);
   waiting.unref();
 });
@@ -125,7 +124,7 @@ async function shutdown() {
   if (closing) return;
   closing = true;
   setTimeout(() => process.exit(0), 5000).unref();
-  commentary.stop();
+  wickets.stop();
   await stopSimulator(); // releases the leader lock so the next instance takes over
   closeHub();
   server.close();

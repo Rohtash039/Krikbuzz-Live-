@@ -1,7 +1,7 @@
-// Fills the LLM commentary cache for every scripted ball. Resumable: rerun until none are left.
+// Generates any missing commentary templates. Resumable: rerun on another day to finish.
 import { pool } from '../server/src/db/pool.js';
 import { migrate } from '../server/src/db/migrate.js';
-import { loadCache, warmUp } from '../server/src/ai/commentary.js';
+import { loadTemplates, generateTemplates } from '../server/src/ai/commentary.js';
 import { llmEnabled } from '../server/src/ai/llm.js';
 
 if (!llmEnabled()) {
@@ -9,6 +9,6 @@ if (!llmEnabled()) {
   process.exit(1);
 }
 await migrate();
-await loadCache();
-await warmUp();
+await loadTemplates();
+await generateTemplates({ pauseMs: 8000 });
 await pool.end();

@@ -11,12 +11,16 @@ const NAMES = (s) => (s.includes('{fielder}') ? '{fielder} holds it, {batter} is
 let batch = 0;
 const llm = await mockLlm(({ system, user }) => {
   const facts = JSON.parse(user);
+  // The proofreading pass: drop anything it is told is broken.
+  if (system.includes('sub-editor')) {
+    return JSON.stringify({ reject: JSON.parse(user).flatMap((line, i) => (line.includes('just now') ? [i] : [])) });
+  }
   if (system.includes('templates')) {
     const n = batch++;
     const wicket = facts.outcome.startsWith('wicket');
     return JSON.stringify([
       wicket ? '{batter} is out, a wicket for {bowler}.' : 'Fine work from {bowler} to {batter}.',
-      wicket ? `A big wicket for {bowler}${' now'.repeat(n % 3)}.` : `{bowler} and {batter} in a steady contest${' again'.repeat(n % 3)}.`,
+      wicket ? `A big wicket for {bowler}${' now'.repeat(n % 3)}.` : `{bowler} and {batter} in a steady contest${' here'.repeat(n % 3)}.`,
       NAMES(system) ?? 'Virat Kohli applauds {batter}.',
       '{batter} flicks it to fine leg.',
     ]);
@@ -44,7 +48,7 @@ const usage = async (task) => (await sql(url, 'SELECT calls, rejected FROM llm_u
 test('generation stores only valid templates and stops at the daily cap', async () => {
   await generateTemplates({ pauseMs: 0, log: () => {} });
   const stored = (await sql(url, 'SELECT text FROM commentary_templates')).map((r) => r.text);
-  assert.ok(stored.length >= 4);
+  assert.ok(stored.length >= 2); // three calls: write, proofread, write; the last batch is not stored
   assert.ok(stored.every((t) => !/Kohli|fine leg/.test(t)));
   const { calls, rejected } = await usage('template');
   assert.equal(calls, 3);
@@ -79,6 +83,21 @@ test('a rate limit pauses generation instead of ending it, and stats add up', as
   assert.ok(stats.rejected.length >= 2);
   assert.ok(stats.rejected.every((r) => r.key && r.text && r.problem));
   assert.match(stats.stopped, /cap/);
+});
+
+test('a second look drops lines the rules cannot judge', async () => {
+  await sql(url, 'DELETE FROM commentary_templates');
+  await sql(url, 'DELETE FROM llm_usage');
+  await loadTemplates();
+  const original = llm.reply;
+  // The cap is 3 calls, so only the first batch can be proofread and stored.
+  llm.reply = (request) => (request.system.includes('sub-editor') ? original(request)
+    : JSON.stringify(['{batter} is quiet from {bowler} just now.', 'No run from {bowler} to {batter}.']));
+  const stats = await generateTemplates({ pauseMs: 0, log: () => {}, outcomes: ['dot'] });
+  llm.reply = original;
+  const stored = (await sql(url, 'SELECT text FROM commentary_templates')).map((r) => r.text);
+  assert.deepEqual(stored, ['No run from {bowler} to {batter}.']);
+  assert.ok(stats.rejected.some((r) => r.problem === 'proofreader'));
 });
 
 test('wickets get a live line while watched, and only wickets', async () => {

@@ -64,19 +64,59 @@ const allowedWords = (key) => `Use only these words besides names and placeholde
 Do not describe the shot, where the ball went, the crowd, the weather, injuries, records or milestones.`;
 
 const templatePrompt = (key, count, written) => `You write cricket commentary templates for one outcome: ${DESCRIPTIONS[key]}.
-Write ${count} different lines, one short sentence or two, at most 20 words each.
+Write up to ${count} different lines, at most 20 words each, in the natural English a TV commentator speaks.
 Put names in as the placeholders ${slotsFor(key).filter((s) => s !== 'runs').map((s) => `{${s}}`).join(', ')}. Never write digits.
-${allowedWords(key)}${written.length ? `
+Examples of the style (do not copy them): ${JSON.stringify(builtinFor(key).slice(0, 6).map((t) => t.text))}
+${allowedWords(key)}
+Number words that fit the outcome ("one", "single", "four") are welcome; only digits are not.
+Every line must be a correct sentence. If you cannot write more natural lines with these words, write fewer.${written.length ? `
 Already written, so make yours clearly different: ${JSON.stringify(written.slice(-25))}` : ''}
 Reply with only a JSON array of strings.`;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
+ * A second look by the model at lines that passed the rules, for what rules can't see: broken
+ * English and claims a single ball doesn't support. Returns the rejected positions, or null
+ * if it could not be done, in which case nothing is stored.
+ */
+async function proofread(key, lines, budget, backoffMs) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let cause;
+    const reply = await complete('commentary', {
+      system: `You are a strict sub-editor of cricket commentary templates for one outcome: ${DESCRIPTIONS[key]}.
+List the numbers, counting from 0, of the lines that are not natural, correct English, or that claim anything this one
+ball does not show: who has the strike afterwards, what happened on other balls, how the shot was played.
+Reply with only JSON: {"reject": [numbers]}`,
+      user: JSON.stringify(lines),
+      maxTokens: 1500,
+      timeoutMs: 30_000,
+      meter: budget,
+      trace: (t) => { cause = t.cause; },
+    });
+    const rejected = parseJson(reply)?.reject;
+    if (Array.isArray(rejected)) return new Set(rejected);
+    if (cause === 'budget') return null;
+    if (attempt < 2) await sleep(backoffMs);
+  }
+  return null;
+}
+
+/** The list in a reply; if it was cut off part-way, the items that arrived whole. */
+export function parseList(reply) {
+  const parsed = parseJson(reply);
+  if (Array.isArray(parsed)) return parsed;
+  const open = reply?.indexOf('[') ?? -1;
+  if (open < 0) return null;
+  const items = [...reply.slice(open).matchAll(/"(?:[^"\\]|\\.)*"(?=\s*[,\]])/g)].map((m) => JSON.parse(m[0]));
+  return items.length ? items : null;
+}
+
+/**
  * Fills each outcome up to its target. Safe to stop and rerun: it asks only for what is
  * missing, within the daily cap. A rate limit means wait and try again, not give up.
  */
-export async function generateTemplates({ pauseMs = 10_000, backoffMs = 65_000, log = console.log, onReply } = {}) {
+export async function generateTemplates({ pauseMs = 20_000, backoffMs = 65_000, log = console.log, onReply, outcomes = OUTCOMES } = {}) {
   const stats = { added: 0, duplicates: 0, calls: 0, rejected: [], stopped: 'every outcome is filled' };
   if (!llmEnabled()) return { ...stats, stopped: 'no LLM key' };
   const budget = meter('template', config.caps.template);
@@ -86,16 +126,16 @@ export async function generateTemplates({ pauseMs = 10_000, backoffMs = 65_000, 
     return stats;
   };
 
-  for (const key of OUTCOMES) {
+  for (const key of outcomes) {
     let barren = 0; // replies in a row that added nothing
     let failures = 0; // requests in a row with no reply
     while (poolSize(key) < targetFor(key) && barren < 2) {
-      const count = Math.min(25, Math.ceil((targetFor(key) - poolSize(key)) * 1.3));
+      const count = Math.min(15, Math.ceil((targetFor(key) - poolSize(key)) * 1.3));
       let cause;
       const reply = await complete('commentary', {
         system: templatePrompt(key, count, (aiPool.get(key) ?? []).map((t) => t.text)),
         user: JSON.stringify({ outcome: key, count }),
-        maxTokens: 1500,
+        maxTokens: 2000, // the model's reasoning comes out of this too
         timeoutMs: 30_000,
         meter: budget,
         trace: (t) => { cause = t.cause; },
@@ -109,17 +149,28 @@ export async function generateTemplates({ pauseMs = 10_000, backoffMs = 65_000, 
       failures = 0;
       stats.calls++;
       onReply?.(key, reply);
-      const lines = parseJson(reply);
-      if (!Array.isArray(lines)) log(`commentary templates ${key}: the reply was not a JSON list`);
+      const lines = parseList(reply);
+      if (!lines) log(`commentary templates ${key}: the reply was not a JSON list`);
       let kept = 0;
       const problems = [];
-      for (const raw of Array.isArray(lines) ? lines : []) {
+      const refuse = async (text, problem) => {
+        problems.push(problem);
+        stats.rejected.push({ key, text, problem });
+        await budget.reject();
+      };
+      const candidates = [];
+      for (const raw of lines ?? []) {
         const text = typeof raw === 'string' ? raw.trim() : raw;
         const problem = templateProblem(text, key);
-        if (problem) {
-          problems.push(problem);
-          stats.rejected.push({ key, text, problem });
-          await budget.reject();
+        if (problem) await refuse(text, problem);
+        else if (builtinFor(key).some((t) => t.text === text)) stats.duplicates++; // copied an example
+        else candidates.push(text);
+      }
+      const poor = candidates.length ? await proofread(key, candidates, budget, backoffMs) : new Set();
+      if (!poor) return finish('stopped: could not proofread, so those lines were not stored');
+      for (const [i, text] of candidates.entries()) {
+        if (poor.has(i)) {
+          await refuse(text, 'proofreader');
           continue;
         }
         const { rows: [row] } = await query(

@@ -8,13 +8,14 @@ const words = (text) => new Set(text.trim().split(/\s+/));
 // Words that claim nothing about what happened.
 const COMMON = words(`
   a an the and but or so as at by for from in into of to up with is are be been was it its it's this that that's
-  these those there there's here now then again just only still yet also too very quite well he his him they their them
+  these those there there's here now then just only also too very quite well he his him they their them
   batter bowler batting bowling bat side team delivery ball balls over score scoreboard total tally run runs
   has have had down away worth gets get got takes take taken makes make made gives give gave keeps keep kept adds add added finds find found
   sends send sent puts put picks pick picked collects collect collected moves move comes come goes go
   good nicely fine neat tidy smart sharp steady solid calm careful firm confident simple quick easy lovely
   great superb brilliant excellent useful handy vital important big valuable welcome more another
-  moment chance pressure contest match innings crease what how way time once off on onto
+  moment pressure contest match innings crease
+  faces facing meets sees receives delivers confronts continues bowls nice moving what how way time once off on onto
   things ticking deal deals with work job business count counts matters play plays
 `);
 
@@ -56,7 +57,7 @@ export const slotsFor = (key) => [
 ];
 
 // Ordinary words that, in the wrong place, claim runs were scored.
-const SCORING = new Set(['run', 'runs', 'add', 'adds', 'added', 'total', 'move', 'moves', 'ticking']);
+const SCORING = new Set(['run', 'runs', 'add', 'adds', 'added', 'total', 'move', 'moves', 'moving', 'ticking']);
 const COLLECTING = new Set(['pick', 'picks', 'picked', 'collect', 'collects', 'collected']); // fine for a wicket
 const NEGATED = /(?<![\p{L}])(no|not|nothing|none|without|cannot|can't|couldn't|unchanged|same|scoreless|runless)(?![\p{L}])/iu;
 
@@ -66,7 +67,11 @@ function scoringProblem(bare, key) {
     const said = tokens(bare.replace(/\bruns? ?out\b/gi, ' '));
     return said.some((w) => SCORING.has(w)) ? 'claims runs on a wicket' : null;
   }
+  // A single or a three hands the strike over (bar the last ball of an over), so nobody "keeps" it.
+  if (/^run:[13]$/.test(key) && /\bkeeps?\b[^.!?]*\bstrike\b/i.test(bare)) return 'wrong about the strike';
   if (key === 'dot') {
+    // "Scoreless" alone says they have no runs at all.
+    if (/\bscoreless\b(?! (ball|delivery|this))/i.test(bare)) return 'claims more than this ball';
     const claims = tokens(bare).some((w) => SCORING.has(w) || COLLECTING.has(w));
     return claims && !NEGATED.test(bare) ? 'claims a run on a dot ball' : null;
   }
@@ -86,12 +91,17 @@ export function templateProblem(text, key) {
   for (const [, slot] of line.matchAll(/\{([^}]*)\}/g)) {
     if (!allowed.includes(slot)) return `unknown slot {${slot}}`;
   }
-  const bare = line.replace(/\{[a-z]+\}/g, ' ');
+  const bare = line.replace(/\{[a-z]+\}(?:['’]s)?/g, ' '); // "{bowler}'s" is fine
   if (/[{}]/.test(bare)) return 'broken slot';
   if (/\p{N}/u.test(bare)) return 'contains a number';
   if (/[^\p{L}\s.,!?;:'’\-–—]/u.test(bare)) return 'unexpected characters';
   // Roles the wrong way round: nobody scores off the batter or bowls to the bowler.
   if (!key.startsWith('wicket') && /\boff \{batter\}|\bto \{bowler\}/i.test(line)) return 'roles swapped';
+  if (/\{batter\} (bowls|delivers)\b|\{bowler\} receives\b/i.test(line)) return 'roles swapped';
+  // "rotates the strike" and "on strike" are facts; "a calm strike" describes a shot.
+  if (/(?<!\b(?:the|on) )\bstrike\b/i.test(line)) return 'describes a shot';
+  // Seen from the model when short of words: "gets a ball from X had dot".
+  if (/(?<!\ba )\bdot\b(?! ball)/i.test(line)) return 'broken sentence';
   if (key.startsWith('run') && /\{bowler\} (takes|hits|picks|collects|gets|smashes|launches)\b/i.test(line)) return 'roles swapped';
   const vocabulary = vocabularyFor(key);
   const unknown = tokens(bare).find((w) => !vocabulary.has(w));

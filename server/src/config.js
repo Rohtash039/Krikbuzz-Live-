@@ -45,7 +45,7 @@ export const config = {
   ].filter(Boolean),
   // LLM calls allowed per UTC day, counted in the database.
   caps: {
-    template: Number(env.LLM_TEMPLATE_DAILY_CAP ?? 40),
+    template: Number(env.LLM_TEMPLATE_DAILY_CAP ?? 40), // writing and proofreading
     wicket: Number(env.LLM_WICKET_DAILY_CAP ?? 30),
     summary: Number(env.LLM_SUMMARY_DAILY_CAP ?? 20),
   },

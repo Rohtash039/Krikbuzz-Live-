@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SINGLE, BOWLED, HOSTILE_SINGLE, HOSTILE_BOWLED } from '../data/hostile-lines.js';
-import { lineProblem, decorate, choose } from '../../server/src/ai/commentary.js';
+import { lineProblem, decorate, choose, parseList } from '../../server/src/ai/commentary.js';
 import { templateProblem, vocabularyFor } from '../../server/src/ai/validator.js';
 import { OUTCOMES, outcomeKey, targetFor, fill } from '../../server/src/ai/outcomes.js';
 import { BUILTIN } from '../../server/src/ai/builtin.js';
@@ -51,6 +51,45 @@ test('a template cannot contradict the ball it is used for', () => {
     ['{batter} adds to the total.', 'run:4'],
     ['A couple of runs for {batter}.', 'run:2'],
   ]) assert.equal(templateProblem(line, key), null, `${key}: ${line}`);
+});
+
+test('plain words the model needs are allowed, without opening the door to new claims', () => {
+  for (const [line, key] of [
+    ['{batter} faces {bowler} and gets no run.', 'dot'],
+    ['{bowler} delivers, and no run for {batter}.', 'dot'],
+    ['{batter} takes a single from {bowler}\'s delivery.', 'run:1'],
+  ]) assert.equal(templateProblem(line, key), null, `${key}: ${line}`);
+  for (const [line, key] of [
+    ['{batter} bowls to {bowler}, no run.', 'dot'], // roles swapped
+    ['{batter} delivers, no run.', 'dot'],
+    ['{bowler} receives it, no run.', 'dot'],
+    ['{batter} is bowled by {bowler}, no run.', 'dot'], // a dismissal
+    ['A chance for {bowler}, no run.', 'dot'], // an invented dropped catch
+    ['{batter} takes a single with a calm strike.', 'run:1'], // a described shot
+  ]) assert.notEqual(templateProblem(line, key), null, `${key}: ${line}`);
+});
+
+test('lines from the pilot that claim things one ball cannot show are rejected', () => {
+  for (const [line, key] of [
+    ['A run keeps the strike for {batter}.', 'run:1'], // a single hands the strike over
+    ['{batter} finds a run and keeps the strike.', 'run:1'],
+    ['Dot ball again, {bowler} holds {batter}.', 'dot'],
+    ['{batter} is still quiet.', 'dot'],
+    ['{bowler} gives a dot ball, {batter} stays scoreless.', 'dot'],
+  ]) assert.notEqual(templateProblem(line, key), null, `${key}: ${line}`);
+  assert.equal(templateProblem('{batter} is held scoreless this ball.', 'dot'), null);
+});
+
+test('word-salad around "dot" is rejected', () => {
+  for (const line of ['{batter} gets a ball from {bowler} had dot.', '{batter} takes a delivery from {bowler} – dot.',
+    '{batter} meets {bowler} and the delivery is dot.']) assert.notEqual(templateProblem(line, 'dot'), null, line);
+  for (const line of ['Dot ball from {bowler}.', 'A dot from {bowler} to {batter}.']) assert.equal(templateProblem(line, 'dot'), null, line);
+});
+
+test('a cut-off reply still yields its complete lines', () => {
+  assert.deepEqual(parseList('["One.", "Two \\"b\\".", "Thr'), ['One.', 'Two "b".']);
+  assert.deepEqual(parseList('```json\n["a"]\n```'), ['a']);
+  assert.equal(parseList('no list here'), null);
 });
 
 test('each delivery maps to an exact outcome', () => {

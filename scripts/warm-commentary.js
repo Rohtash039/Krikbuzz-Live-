@@ -16,7 +16,9 @@ console.log(`Writing templates to ${target.host}${target.pathname}`);
 await migrate();
 await loadTemplates();
 const stats = await generateTemplates({
-  pauseMs: Number(process.env.PAUSE_MS ?? 9000),
+  pauseMs: Number(process.env.PAUSE_MS ?? 20000), // 8,000 tokens a minute on the free plan
+  // OUTCOMES=dot,run:1 tries a few before spending quota on all of them.
+  ...(process.env.OUTCOMES && { outcomes: process.env.OUTCOMES.split(',') }),
   onReply: (key, reply) => process.env.RAW_REPLIES
     && fs.appendFileSync(process.env.RAW_REPLIES, `${JSON.stringify({ key, reply })}\n`),
 });

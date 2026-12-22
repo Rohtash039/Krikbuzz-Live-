@@ -56,6 +56,7 @@ export function Header({ status, matchNumber, session, onLogin, onLogout, onAcco
                 <strong>{session.user.name}</strong>
                 <span>{session.user.email}</span>
                 {session.user.role === 'admin' && <span className="badge">Admin</span>}
+                {session.user.role === 'moderator' && <span className="badge">Moderator</span>}
                 <button type="button" onClick={() => { setMenu(false); onAccount(); }}>
                   <Settings size={16} aria-hidden="true" /> Account settings
                 </button>

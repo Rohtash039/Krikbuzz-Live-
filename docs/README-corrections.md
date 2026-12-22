@@ -26,3 +26,5 @@ Things the current README says that are no longer true (branch `production`, Pha
   `PATCH|DELETE /api/me`, `GET /api/me/export`.
 - **Email:** development logs the link; production needs `BREVO_API_KEY`, `EMAIL_FROM` and a public
   URL. Real delivery has not been tried.
+- **Roles:** `moderator` added (can remove chat messages). Admin-only API to list users, set roles,
+  ban and unban, and read the audit log: `/api/admin/*`. No screens for those yet.

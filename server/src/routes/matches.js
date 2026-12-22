@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { buildState } from '../../../shared/scorecard.js';
 import { HttpError } from '../http.js';
-import { requireAuth, requireRole } from '../auth.js';
+import { requireAuth } from '../auth.js';
+import { staffRoute } from '../staff.js';
+import { idFrom } from './admin.js';
 import { getMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
 import { limiter } from '../core/ratelimit.js';
@@ -64,7 +66,7 @@ matchRoutes.get('/:id/scorecard', (req, res) => {
 
 matchRoutes.get('/:id/summaries', async (req, res) => res.json({ summaries: await summaries(req.match.id, req.match.state?.run) }));
 
-matchRoutes.post('/:id/simulate', requireAuth, requireRole('admin'), async (req, res) => {
+staffRoute(matchRoutes, 'post', '/:id/simulate', { action: 'match.simulate' }, async (req) => {
   const body = req.body ?? {};
   const count = Number(body.count ?? 1);
   if (!Number.isInteger(count) || count < 1 || count > 36) throw new HttpError(400, 'count must be 1-36');
@@ -80,7 +82,7 @@ matchRoutes.post('/:id/simulate', requireAuth, requireRole('admin'), async (req,
   if (body.wicket) override.wicket = true;
   const balls = [];
   for (let i = 0; i < count; i++) balls.push(await bowl(req.match.id, override));
-  res.json({ balls });
+  return { body: { balls }, target: `match:${req.match.id}`, detail: { count, ...override } };
 });
 
 matchRoutes.post('/:id/predictions', requireAuth, async (req, res) => {
@@ -127,6 +129,19 @@ matchRoutes.post('/:id/chat', requireAuth, async (req, res) => {
   await publish({ type: 'chat', matchId: req.match.id, message });
   res.status(201).json({ message });
 });
+
+staffRoute(matchRoutes, 'delete', '/:id/chat/:messageId', { action: 'chat.remove', roles: ['admin', 'moderator'] },
+  async (req) => {
+    const id = idFrom(req.params.messageId);
+    // Hidden, not destroyed: what was said stays on record.
+    const { rowCount } = await query(
+      `UPDATE chat SET removed_at = now(), removed_reason = 'moderator'
+        WHERE id = $1 AND match_id = $2 AND removed_at IS NULL`,
+      [id, req.match.id]);
+    if (!rowCount) throw new HttpError(404, 'Message not found');
+    await publish({ type: 'chat_removed', matchId: req.match.id, id });
+    return { body: { ok: true }, target: `message:${id}`, detail: { match: req.match.id } };
+  });
 
 matchRoutes.post('/:id/ask', askByAddress, async (req, res) => {
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';

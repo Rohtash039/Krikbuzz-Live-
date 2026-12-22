@@ -103,9 +103,6 @@ export async function requireAuth(req, _res, next) {
   return next();
 }
 
-export const requireRole = (role) => (req, _res, next) =>
-  next(req.user?.role === role ? undefined : new HttpError(403, 'You do not have permission to do that'));
-
 /**
  * Creates the admin from env on first boot only. An existing account is never changed, so a
  * redeploy cannot undo a password change; `npm run admin:reset` is the deliberate way.

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowDown, MessagesSquare, Send } from 'lucide-react';
+import { ArrowDown, MessagesSquare, Send, Trash2 } from 'lucide-react';
 import { matchApi } from '../api.js';
 import { Avatar, Empty } from './ui.jsx';
 
@@ -12,6 +12,7 @@ export function Chat({ messages, session, onLogin, onSent }) {
   const [busy, setBusy] = useState(false);
   const [wait, setWait] = useState(0);
   const [unread, setUnread] = useState(false);
+  const staff = ['moderator', 'admin'].includes(session?.user.role);
   const list = useRef(null);
   const pinned = useRef(true); // the reader is at the bottom, so follow new messages
 
@@ -63,6 +64,16 @@ export function Chat({ messages, session, onLogin, onSent }) {
     }
   }
 
+  // The message leaves the list when the server says so, as it does for everyone.
+  async function remove(id) {
+    setError('');
+    try {
+      await matchApi(`/chat/${id}`, { method: 'DELETE' });
+    } catch (e) {
+      setError(e.message);
+    }
+  }
+
   return (
     <div className="chat">
       <div className="chat-scroll">
@@ -81,6 +92,12 @@ export function Chat({ messages, session, onLogin, onSent }) {
                   {follows && <span className="sr-only">{m.name}:</span>}
                   <p>{m.text}</p>
                 </div>
+                {staff && (
+                  <button type="button" className="msg-remove" onClick={() => remove(m.id)}
+                    aria-label={`Remove message from ${m.name}: ${m.text}`}>
+                    <Trash2 size={15} aria-hidden="true" />
+                  </button>
+                )}
               </li>
             );
           })}

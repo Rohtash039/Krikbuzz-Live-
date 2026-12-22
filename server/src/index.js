@@ -24,6 +24,7 @@ import { initPush, notifyWicket } from './push.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 import { meRoutes } from './routes/me.js';
+import { adminRoutes } from './routes/admin.js';
 import { deliverEmails, mailAvailable } from './core/mail.js';
 
 const report = (label) => (err) => console.error(`${label}:`, err.message);
@@ -110,6 +111,7 @@ app.use(express.json({ limit: '10kb' }));
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/me', meRoutes);
+app.use('/api/admin', adminRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 

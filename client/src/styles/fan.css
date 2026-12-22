@@ -56,6 +56,8 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .ask > ul { flex: 1; min-height: 0; }
 .msg { display: flex; gap: .5rem; margin-top: .7rem; }
 .msg.follows { margin-top: .2rem; }
+.msg-remove { flex: none; align-self: flex-end; width: 44px; height: 36px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+.msg-remove:hover { color: var(--bad); background: var(--hover); }
 .msg > div { min-width: 0; max-width: 85%; }
 .msg .gap { flex: none; width: 30px; }
 .msg .meta { display: block; margin: 0 .2rem .15rem; font-size: .75rem; color: var(--muted); }

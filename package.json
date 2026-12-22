@@ -17,7 +17,8 @@
     "test:load": "node --env-file-if-exists=.env tests/load/fifty-clients.js",
     "test:scale": "node tests/load/two-instances.js",
     "warm": "node --env-file-if-exists=.env scripts/warm-commentary.js",
-    "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.js\""
+    "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.js\"",
+    "admin:reset": "node --env-file-if-exists=.env scripts/reset-admin.js"
   },
   "dependencies": {
     "express": "^5.3.0",

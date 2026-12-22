@@ -41,11 +41,30 @@ export function requireAuth(req, _res, next) {
 export const requireRole = (role) => (req, _res, next) =>
   next(req.user?.role === role ? undefined : new HttpError(403, 'You do not have permission to do that'));
 
+/**
+ * Creates the admin from env on first boot only. An existing account is never changed, so a
+ * redeploy cannot undo a password change; `npm run admin:reset` is the deliberate way.
+ */
 export async function seedAdmin() {
   if (!config.adminEmail || !config.adminPassword) return;
+  const { rows: [existing] } = await query('SELECT role FROM users WHERE email = $1', [config.adminEmail]);
+  if (existing) {
+    if (existing.role !== 'admin') {
+      console.warn('ADMIN_EMAIL belongs to a non-admin account. Run "npm run admin:reset" to make it the admin.');
+    }
+    return;
+  }
+  await query(
+    `INSERT INTO users (email, name, password_hash, role) VALUES ($1, 'Admin', $2, 'admin')
+     ON CONFLICT (email) DO NOTHING`,
+    [config.adminEmail, await hashPassword(config.adminPassword)],
+  );
+}
+
+export async function resetAdmin(email, password) {
   await query(
     `INSERT INTO users (email, name, password_hash, role) VALUES ($1, 'Admin', $2, 'admin')
      ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
-    [config.adminEmail, await hashPassword(config.adminPassword)],
+    [email, await hashPassword(password)],
   );
 }

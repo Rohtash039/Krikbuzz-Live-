@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, matchApi } from '../api.js';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { matchApi, renew, session } from '../api.js';
 
 export function useMedia(query) {
   const [matches, setMatches] = useState(() => matchMedia(query).matches);
@@ -14,18 +14,14 @@ export function useMedia(query) {
 }
 
 export function useSession() {
-  const [session, setSession] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('session')); } catch { return null; }
-  });
+  const current = useSyncExternalStore(session.subscribe, session.get);
   useEffect(() => {
-    if (session) localStorage.setItem('session', JSON.stringify(session));
-    else localStorage.removeItem('session');
-  }, [session]);
-  // Drop a stored token that the server no longer accepts.
-  useEffect(() => {
-    if (session) api('/auth/me', { token: session.token }).catch((e) => e.status === 401 && setSession(null));
+    localStorage.removeItem('session'); // tokens used to be kept here
+    renew();
+    addEventListener('online', renew);
+    return () => removeEventListener('online', renew);
   }, []);
-  return [session, setSession];
+  return current;
 }
 
 export function useToasts() {
@@ -39,16 +35,16 @@ export function useToasts() {
 }
 
 /** The fan's own predictions. Lives above the tabs so results are announced from anywhere. */
-export function usePredictions(session, refreshKey, notify) {
+export function usePredictions(signedIn, refreshKey, notify) {
   const [mine, setMine] = useState([]);
   const [error, setError] = useState('');
   const seen = useRef(null);
-  const token = session?.token;
+  const userId = signedIn?.user.id;
 
   const reload = useCallback(async () => {
-    if (!token) return;
+    if (!userId) return;
     try {
-      const { predictions } = await matchApi('/predictions', { token });
+      const { predictions } = await matchApi('/predictions');
       for (const p of predictions) {
         const key = `${p.run}-${p.innings}-${p.over}`;
         if (p.status === 'scored' && seen.current?.get(key) === 'pending') {
@@ -62,24 +58,24 @@ export function usePredictions(session, refreshKey, notify) {
     } catch (e) {
       setError(e.message);
     }
-  }, [token, notify]);
+  }, [userId, notify]);
 
   useEffect(() => {
-    if (!token) {
+    if (!userId) {
       seen.current = null;
       setMine([]);
     } else reload();
-  }, [token, reload, refreshKey]);
+  }, [userId, reload, refreshKey]);
 
   const predict = useCallback(async (target, bucket) => {
     setError('');
     try {
-      await matchApi('/predictions', { token, body: { ...target, bucket } });
+      await matchApi('/predictions', { body: { ...target, bucket } });
     } catch (e) {
       setError(e.message);
     }
     await reload();
-  }, [token, reload]);
+  }, [reload]);
 
   return { mine, error, predict };
 }

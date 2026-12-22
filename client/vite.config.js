@@ -28,7 +28,10 @@ export default defineConfig({
   plugins: [react(), precache()],
   server: {
     fs: { allow: ['..'] },
-    proxy: { '/api': 'http://localhost:3000', '/ws': { target: 'ws://localhost:3000', ws: true } },
+    proxy: {
+      '/api': { target: 'http://localhost:3000', changeOrigin: false },
+      '/ws': { target: 'ws://localhost:3000', ws: true },
+    },
   },
   build: { outDir, emptyOutDir: true },
 });

@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { config } from './config.js';
 import { query } from './db/pool.js';
 import { HttpError } from './http.js';
+import { sessionUser, endUserSessions } from './core/sessions.js';
 
 // Async scrypt runs on the libuv pool, so signups never stall ball delivery.
 const scrypt = promisify(crypto.scrypt);
@@ -22,20 +23,36 @@ export async function verifyPassword(password, stored) {
 
 export const publicUser = ({ id, email, name, role }) => ({ id, email, name, role });
 
-export const issueToken = (user) =>
-  jwt.sign({ sub: String(user.id), role: user.role, name: user.name }, config.jwtSecret,
-    { algorithm: 'HS256', expiresIn: '7d' });
+// Checked against when the email is unknown, so that answer takes as long as any other.
+let decoy;
+export async function checkPassword(password, stored) {
+  decoy ??= hashPassword(crypto.randomUUID());
+  return verifyPassword(password, stored ?? (await decoy));
+}
 
-export function requireAuth(req, _res, next) {
+function claimsOf(req) {
   const [scheme, token] = (req.headers.authorization ?? '').split(' ');
-  if (scheme !== 'Bearer' || !token) return next(new HttpError(401, 'Authentication required'));
+  if (scheme !== 'Bearer' || !token) return null;
   try {
-    const claims = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
-    req.user = { id: Number(claims.sub), role: claims.role, name: claims.name };
-    return next();
+    return jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch {
-    return next(new HttpError(401, 'Invalid or expired token'));
+    return false;
   }
+}
+
+export const bearerSession = (req) => claimsOf(req)?.sid ?? null;
+
+export async function requireAuth(req, _res, next) {
+  const claims = claimsOf(req);
+  if (claims === null) return next(new HttpError(401, 'Authentication required'));
+  if (claims === false) return next(new HttpError(401, 'Invalid or expired token'));
+  // The token only names a session. Who you are and what you may do come from the server.
+  const user = claims.sid ? await sessionUser(claims.sid) : null;
+  if (!user || String(user.id) !== claims.sub) return next(new HttpError(401, 'Your session has ended, please log in again'));
+  if (user.banned) return next(new HttpError(403, 'This account is banned'));
+  req.user = user;
+  req.sessionId = claims.sid;
+  return next();
 }
 
 export const requireRole = (role) => (req, _res, next) =>
@@ -62,9 +79,11 @@ export async function seedAdmin() {
 }
 
 export async function resetAdmin(email, password) {
-  await query(
+  const { rows: [user] } = await query(
     `INSERT INTO users (email, name, password_hash, role) VALUES ($1, 'Admin', $2, 'admin')
-     ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
+     ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash
+     RETURNING id`,
     [email, await hashPassword(password)],
   );
+  await endUserSessions(user.id, 'password-reset');
 }

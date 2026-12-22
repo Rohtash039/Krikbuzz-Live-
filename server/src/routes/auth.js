@@ -1,8 +1,10 @@
 import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { HttpError } from '../http.js';
-import { hashPassword, verifyPassword, issueToken, publicUser, requireAuth } from '../auth.js';
+import { hashPassword, checkPassword, publicUser, requireAuth, bearerSession } from '../auth.js';
 import { limiter } from '../core/ratelimit.js';
+import { accessToken, startSession, rotate, sessionUser, sessionOfToken, endSession, endUserSessions } from '../core/sessions.js';
+import { refreshCookie, setRefreshCookie, clearRefreshCookie, sameOrigin } from '../cookies.js';
 
 export const authRoutes = Router();
 
@@ -20,6 +22,13 @@ function credentials(body = {}, minLength = 1) {
   return { email, password };
 }
 
+/** A new session: the access token in the body, the refresh token in the cookie. */
+async function signIn(req, res, user) {
+  const { sessionId, refreshToken } = await startSession(user.id, req.headers['user-agent']);
+  setRefreshCookie(res, refreshToken);
+  res.json({ token: accessToken(user.id, sessionId), user: publicUser(user) });
+}
+
 authRoutes.post('/signup', async (req, res) => {
   const { email, password } = credentials(req.body, 6);
   const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
@@ -31,21 +40,52 @@ authRoutes.post('/signup', async (req, res) => {
     [email, name, await hashPassword(password)],
   );
   if (!rows.length) throw new HttpError(409, 'That email is already registered');
-  res.json({ token: issueToken(rows[0]), user: publicUser(rows[0]) });
+  await signIn(req, res, rows[0]);
 });
 
 authRoutes.post('/login', async (req, res) => {
   const { email, password } = credentials(req.body);
   if (await loginLimit(email)) throw new HttpError(429, 'Too many attempts, try again in a minute');
-  const { rows: [user] } = await query('SELECT * FROM users WHERE email = $1', [email]);
-  if (!user || !(await verifyPassword(password, user.password_hash))) {
-    throw new HttpError(401, 'Wrong email or password');
-  }
-  res.json({ token: issueToken(user), user: publicUser(user) });
+  const { rows: [user] } = await query(
+    'SELECT *, (banned_until > now()) IS TRUE AS banned FROM users WHERE email = $1', [email]);
+  // The same work and the same answer whether or not the email exists.
+  const matches = await checkPassword(password, user?.password_hash);
+  if (!user || !matches) throw new HttpError(401, 'Wrong email or password');
+  if (user.banned) throw new HttpError(403, 'This account is banned');
+  await signIn(req, res, user);
 });
 
-authRoutes.get('/me', requireAuth, async (req, res) => {
-  const { rows: [user] } = await query('SELECT id, email, name, role FROM users WHERE id = $1', [req.user.id]);
-  if (!user) throw new HttpError(401, 'Account no longer exists');
-  res.json({ user });
+/** Trades the cookie for a fresh access token. Visitors without one just get nulls. */
+authRoutes.post('/refresh', async (req, res) => {
+  const cookie = refreshCookie(req);
+  if (!cookie) return res.json({ token: null, user: null });
+  if (!sameOrigin(req)) throw new HttpError(403, 'Cross-site request refused');
+  const next = await rotate(cookie);
+  const user = next && await sessionUser(next.sessionId);
+  if (!user || user.banned) {
+    clearRefreshCookie(res);
+    throw new HttpError(401, 'Your session has ended, please log in again');
+  }
+  setRefreshCookie(res, next.refreshToken);
+  res.json({ token: accessToken(user.id, next.sessionId), user: publicUser(user) });
 });
+
+authRoutes.post('/logout', async (req, res) => {
+  let sessionId = bearerSession(req);
+  const cookie = refreshCookie(req);
+  if (!sessionId && cookie) {
+    if (!sameOrigin(req)) throw new HttpError(403, 'Cross-site request refused');
+    sessionId = await sessionOfToken(cookie);
+  }
+  if (sessionId) await endSession(sessionId, 'logout');
+  clearRefreshCookie(res);
+  res.json({ ok: true });
+});
+
+authRoutes.post('/logout-all', requireAuth, async (req, res) => {
+  await endUserSessions(req.user.id, 'logout-all');
+  clearRefreshCookie(res);
+  res.json({ ok: true });
+});
+
+authRoutes.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));

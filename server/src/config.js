@@ -22,6 +22,8 @@ export const config = {
   databaseUrl: env.DATABASE_URL || 'postgres://krik:krik@localhost:5433/krik',
   redisUrl: env.REDIS_URL || null,
   jwtSecret: env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
+  accessTokenTtl: env.ACCESS_TOKEN_TTL || '2h',
+  refreshDays: Number(env.REFRESH_TOKEN_DAYS || 30),
   adminEmail: env.ADMIN_EMAIL?.toLowerCase() || null,
   adminPassword: env.ADMIN_PASSWORD || null,
   tickMs: Math.min(Number(env.TICK_MS || 2000), 2900),

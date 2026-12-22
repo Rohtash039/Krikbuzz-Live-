@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Eye, EyeOff, X } from 'lucide-react';
-import { api } from '../api.js';
+import { signIn } from '../api.js';
 import { Logo } from './Header.jsx';
 
 export function AuthDialog({ open, onClose, onSession }) {
@@ -21,7 +21,7 @@ export function AuthDialog({ open, onClose, onSession }) {
     setError('');
     try {
       const body = Object.fromEntries(new FormData(event.target));
-      onSession(await api(`/auth/${mode}`, { body }));
+      onSession(await signIn(mode, body));
       event.target.reset();
       onClose();
     } catch (e) {

@@ -16,6 +16,7 @@ import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
 import { loadTemplates, generateTemplates, createWicketWriter } from './ai/commentary.js';
 import { summarise } from './ai/summary.js';
 import { startPresence, notePresence, watched } from './realtime/presence.js';
+import { forget } from './core/sessions.js';
 import { llmEnabled } from './ai/llm.js';
 import { recheck } from './ai/moderation.js';
 import { leaderboard } from './core/predictions.js';
@@ -64,6 +65,7 @@ onMessage(async (message) => {
   const { type, matchId } = message;
   try {
     if (type === 'presence') notePresence(message);
+    else if (type === 'auth_changed') forget(message);
     else if (type === 'ball') await ingest(matchId, message.ball);
     else if (type === 'chat') broadcast(matchId, { type, ...message.message });
     else if (type === 'chat_removed') broadcast(matchId, { type, id: message.id });

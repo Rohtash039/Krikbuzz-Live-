@@ -51,7 +51,7 @@ export function Chat({ messages, session, onLogin, onSent }) {
     setBusy(true);
     setError('');
     try {
-      const { message } = await matchApi('/chat', { token: session.token, body: { text: value } });
+      const { message } = await matchApi('/chat', { body: { text: value } });
       pinned.current = true;
       onSent(message);
       setText('');

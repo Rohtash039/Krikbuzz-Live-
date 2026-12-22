@@ -15,3 +15,9 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **Summaries:** AI version only when watched or first opened.
 - **Commands:** `test:integration`, `test:ui`, `coverage`, `llm:limits`, `admin:reset`.
 - **Ask:** new queries (highest partnership, economy, overs, powerplay, score after N, ...).
+
+## Phase 2
+- **Auth:** 2-hour access tokens backed by server sessions, rotating `HttpOnly` refresh cookie;
+  the UI no longer keeps tokens in storage. New: `/api/auth/refresh`, `/logout`, `/logout-all`.
+- **Database TLS:** verified for hosted databases; `DATABASE_CA` or `DATABASE_TLS_INSECURE`.
+- **Headers:** strict CSP, HSTS in production. `CLIENT_IP_HEADER` behind a proxy.

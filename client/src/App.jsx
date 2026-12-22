@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChartColumn, ClipboardList, MessagesSquare, Radio, RefreshCw, Sparkles, Target, WifiOff } from 'lucide-react';
 import { currentInnings } from '../../shared/scorecard.js';
 import { useMatch } from './useMatch.js';
+import { signOut } from './api.js';
 import { team } from './lib/teams.js';
 import { useMedia, usePredictions, useSession, useToasts } from './lib/hooks.js';
 import { Header } from './components/Header.jsx';
@@ -35,7 +36,7 @@ const Skeleton = () => (
 
 export function App() {
   const match = useMatch();
-  const [session, setSession] = useSession();
+  const session = useSession();
   const [toasts, notify] = useToasts();
   const wide = useMedia('(min-width: 800px)');
   const [matchTab, setMatchTab] = useState('live');
@@ -91,7 +92,7 @@ export function App() {
     <>
       <a className="skip" href="#main">Skip to content</a>
       <Header status={match.status} matchNumber={match.state?.run} session={session} onLogin={login}
-        onLogout={() => setSession(null)} notify={notify} />
+        onLogout={(options) => signOut(options).catch((e) => notify(e.message, 'bad'))} notify={notify} />
 
       {banner && (
         <div className="banner" role="status">
@@ -117,7 +118,7 @@ export function App() {
               <Hero state={match.state} lastBall={match.balls.at(-1)} liveFrom={match.liveFrom}
                 lastResult={match.lastResult} compact={!wide && phoneTab !== 'live'} />
               <div ref={heroEnd} />
-              {session?.user.role === 'admin' && <MatchControl session={session} notify={notify} />}
+              {session?.user.role === 'admin' && <MatchControl notify={notify} />}
               {wide ? (
                 <>
                   <Tabs items={MATCH_TABS} value={matchTab} onChange={setMatchTab} label="Match" panel="match-panel" />
@@ -152,10 +153,8 @@ export function App() {
       )}
 
       <Toasts toasts={toasts} />
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)} onSession={(s) => {
-        setSession(s);
-        notify(`Welcome, ${s.user.name}.`, 'good');
-      }} />
+      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)}
+        onSession={(s) => notify(`Welcome, ${s.user.name}.`, 'good')} />
     </>
   );
 }

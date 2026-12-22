@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
 
 const TABS = ['Live', 'Scorecard', 'Stats', 'Predict', 'Chat', 'Ask AI'];
-let session;
+let account;
 
 test.beforeAll(async ({ request }) => {
   const login = await (await request.post('/api/auth/login', { data: ADMIN })).json();
@@ -16,13 +16,12 @@ test.beforeAll(async ({ request }) => {
     await simulate({ extraType: 'wide', count: 3 });
     await simulate({ runs: 1, count: 5 });
   }
-  session = await (await request.post('/api/auth/signup', {
-    data: { email: `ui-${Date.now()}@test.local`, password: 'secret123', name: 'Meera' },
-  })).json();
+  account = { email: `ui-${Date.now()}@test.local`, password: 'secret123', name: 'Meera' };
+  await request.post('/api/auth/signup', { data: account });
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript((value) => localStorage.setItem('session', value), JSON.stringify(session));
+  await page.request.post('/api/auth/login', { data: account }); // sets the cookie for this page
   await page.goto('/');
   await page.locator('.teamrow').first().waitFor();
 });

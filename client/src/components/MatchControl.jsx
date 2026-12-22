@@ -13,13 +13,13 @@ const ACTIONS = [
   ['Five overs', { count: 30 }],
 ];
 
-export function MatchControl({ session, notify }) {
+export function MatchControl({ notify }) {
   const [busy, setBusy] = useState(false);
 
   async function run(body) {
     setBusy(true);
     try {
-      await matchApi('/simulate', { token: session.token, body });
+      await matchApi('/simulate', { body });
     } catch (e) {
       notify(e.message, 'bad');
     } finally {

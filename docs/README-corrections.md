@@ -28,3 +28,4 @@ Things the current README says that are no longer true (branch `production`, Pha
   URL. Real delivery has not been tried.
 - **Roles:** `moderator` added (can remove chat messages). Admin-only API to list users, set roles,
   ban and unban, and read the audit log: `/api/admin/*`. No screens for those yet.
+- **Push:** removing or replacing a subscription now needs its `keys.auth`.

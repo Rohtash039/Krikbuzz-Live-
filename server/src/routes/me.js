@@ -31,6 +31,8 @@ meRoutes.get('/export', async (req, res) => {
     chat: await rows(
       `SELECT match_id AS "matchId", text, created_at AS "createdAt", removed_at AS "removedAt"
          FROM chat WHERE user_id = $1 ORDER BY id`),
+    alerts: await rows(
+      `SELECT match_id AS "matchId", endpoint FROM push_subscriptions WHERE user_id = $1`),
     sessions: await rows(
       `SELECT created_at AS "createdAt", last_used_at AS "lastUsedAt", expires_at AS "expiresAt",
               revoked_at AS "endedAt", user_agent AS "browser"

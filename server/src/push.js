@@ -33,16 +33,34 @@ export function validSubscription(sub) {
   }
 }
 
-export async function subscribe(matchId, sub) {
+// The subscription's own secret proves who it belongs to: an endpoint alone may have leaked.
+const NOT_YOURS = 'That subscription belongs to another browser';
+
+export async function subscribe(matchId, sub, userId = null) {
   if (!validSubscription(sub)) throw new HttpError(400, 'Invalid push subscription');
-  await query(
-    `INSERT INTO push_subscriptions (endpoint, match_id, data) VALUES ($1, $2, $3)
-     ON CONFLICT (endpoint) DO UPDATE SET match_id = EXCLUDED.match_id, data = EXCLUDED.data`,
-    [sub.endpoint, matchId, { endpoint: sub.endpoint, keys: sub.keys }],
+  const { rowCount } = await query(
+    `INSERT INTO push_subscriptions (endpoint, match_id, data, user_id) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (endpoint) DO UPDATE SET match_id = EXCLUDED.match_id, data = EXCLUDED.data,
+       user_id = COALESCE(EXCLUDED.user_id, push_subscriptions.user_id)
+     WHERE push_subscriptions.data->'keys'->>'auth' = EXCLUDED.data->'keys'->>'auth'`,
+    [sub.endpoint, matchId, { endpoint: sub.endpoint, keys: sub.keys }, userId],
   );
+  if (!rowCount) throw new HttpError(403, NOT_YOURS);
 }
 
-export const unsubscribe = (endpoint) => query('DELETE FROM push_subscriptions WHERE endpoint = $1', [endpoint]);
+export async function unsubscribe(sub) {
+  if (typeof sub?.endpoint !== 'string' || typeof sub.keys?.auth !== 'string') {
+    throw new HttpError(400, 'Invalid push subscription');
+  }
+  const { rowCount } = await query(
+    `DELETE FROM push_subscriptions WHERE endpoint = $1 AND data->'keys'->>'auth' = $2`, [sub.endpoint, sub.keys.auth]);
+  if (rowCount) return;
+  const { rowCount: exists } = await query('SELECT 1 FROM push_subscriptions WHERE endpoint = $1', [sub.endpoint]);
+  if (exists) throw new HttpError(403, NOT_YOURS);
+}
+
+// For the push service telling us a subscription no longer exists.
+const forgetDead = (endpoint) => query('DELETE FROM push_subscriptions WHERE endpoint = $1', [endpoint]);
 
 export async function notifyWicket(matchId, ball, inn) {
   if (Date.now() - (lastSent.get(matchId) ?? 0) < MIN_GAP_MS) return;
@@ -56,7 +74,7 @@ export async function notifyWicket(matchId, ball, inn) {
     try {
       await webpush.sendNotification(data, payload, { TTL: 120, timeout: 5000 });
     } catch (err) {
-      if (err.statusCode === 404 || err.statusCode === 410) await unsubscribe(endpoint);
+      if (err.statusCode === 404 || err.statusCode === 410) await forgetDead(endpoint);
     }
   }));
 }

@@ -21,7 +21,7 @@ export function Alerts({ notify }) {
     try {
       const registration = await navigator.serviceWorker.ready;
       if (sub) {
-        await matchApi('/push', { method: 'DELETE', body: { endpoint: sub.endpoint } });
+        await matchApi('/push', { method: 'DELETE', body: sub.toJSON() });
         await sub.unsubscribe();
         setSub(null);
         return notify('Wicket alerts are off.');

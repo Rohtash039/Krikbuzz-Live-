@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { buildState } from '../../../shared/scorecard.js';
 import { HttpError } from '../http.js';
-import { requireAuth } from '../auth.js';
+import { requireAuth, signedInId } from '../auth.js';
 import { staffRoute } from '../staff.js';
 import { idFrom } from './admin.js';
 import { getMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
@@ -153,11 +153,11 @@ matchRoutes.post('/:id/ask', askByAddress, async (req, res) => {
 matchRoutes.get('/:id/push-key', (_req, res) => res.json({ publicKey: vapidPublicKey() }));
 
 matchRoutes.post('/:id/push', pushByAddress, async (req, res) => {
-  await subscribe(req.match.id, req.body);
+  await subscribe(req.match.id, req.body, await signedInId(req));
   res.status(201).json({ ok: true });
 });
 
 matchRoutes.delete('/:id/push', pushByAddress, async (req, res) => {
-  if (typeof req.body?.endpoint === 'string') await unsubscribe(req.body.endpoint);
+  await unsubscribe(req.body);
   res.json({ ok: true });
 });

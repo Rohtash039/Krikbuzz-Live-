@@ -90,6 +90,13 @@ function claimsOf(req) {
 
 export const bearerSession = (req) => claimsOf(req)?.sid ?? null;
 
+/** For routes anyone may use: the caller's id if they are signed in, otherwise null. */
+export async function signedInId(req) {
+  const sessionId = bearerSession(req);
+  const user = sessionId && await sessionUser(sessionId);
+  return user && !user.banned ? user.id : null;
+}
+
 export async function requireAuth(req, _res, next) {
   const claims = claimsOf(req);
   if (claims === null) return next(new HttpError(401, 'Authentication required'));

@@ -8,7 +8,7 @@ import { limiter } from '../core/ratelimit.js';
 import { query, transaction } from '../db/pool.js';
 import { enqueue } from '../core/jobs.js';
 import { review } from '../ai/moderation.js';
-import { ask } from '../ai/ask.js';
+import { ask } from '../ai/ask/index.js';
 import { summaries } from '../ai/summary.js';
 import { publish } from '../realtime/bus.js';
 import { bowl } from '../sim/writer.js';
@@ -130,7 +130,8 @@ matchRoutes.post('/:id/ask', async (req, res) => {
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
   if (!question || question.length > 300) throw new HttpError(400, 'Question must be 1-300 characters');
   if (await askLimit(req.ip)) throw new HttpError(429, 'Too many questions, try again shortly');
-  res.json(await ask(question, req.match.state));
+  const { state } = req.match;
+  res.json(await ask(question, { state, balls: state ? runBalls(req.match) : [] }));
 });
 
 matchRoutes.get('/:id/push-key', (_req, res) => res.json({ publicKey: vapidPublicKey() }));

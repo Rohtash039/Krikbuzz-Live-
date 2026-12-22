@@ -13,8 +13,8 @@ export async function mockLlm(reply) {
       requests.push(request);
       const out = await mock.reply(request);
       if (out === 'hang') return;
-      if (typeof out === 'number') {
-        res.writeHead(out, { 'retry-after': '60' });
+      if (typeof out === 'number' || out?.status) {
+        res.writeHead(out.status ?? out, { 'retry-after': String(out.retryAfter ?? 60) });
         return res.end();
       }
       res.writeHead(200, { 'content-type': 'application/json' });

@@ -3,6 +3,10 @@
 //   node --env-file=.env tests/eval/ask.js     (with DATABASE_URL pointing at a test database)
 import { evalMatch } from './match.js';
 import { FAN_QUESTIONS } from './fan-questions.js';
+import { FRESH_QUESTIONS } from './fan-fresh.js';
+
+// SET=fresh runs the 20 that were never tuned against.
+const QUESTIONS = process.env.SET === 'fresh' ? FRESH_QUESTIONS : FAN_QUESTIONS;
 import { ask } from '../../server/src/ai/ask/index.js';
 import { parse } from '../../server/src/ai/ask/parse.js';
 import { llmEnabled } from '../../server/src/ai/llm.js';
@@ -20,7 +24,7 @@ const refused = [];
 let right = 0;
 let sent = 0;
 
-for (const [question, expected] of FAN_QUESTIONS) {
+for (const [question, expected] of QUESTIONS) {
   const unfamiliar = parse(question).unknown?.length > 0;
   if (useModel && unfamiliar) {
     sent++;
@@ -36,7 +40,7 @@ for (const [question, expected] of FAN_QUESTIONS) {
 }
 
 console.log(`model ${useModel ? `used for ${sent} questions` : 'not available'}`);
-console.log(`right: ${right} of ${FAN_QUESTIONS.length}`);
+console.log(`right: ${right} of ${QUESTIONS.length}`);
 console.log(`wrong answers (${wrong.length}):`);
 wrong.forEach((line) => console.log(`  ${line}`));
 console.log(`answerable but refused (${refused.length}):`);

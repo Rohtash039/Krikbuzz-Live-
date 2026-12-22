@@ -66,6 +66,21 @@ test('balls then use the stored templates and say so', async () => {
   assert.match(ball.commentary, /Aarav Mehta|Sanjay Varma/);
 });
 
+test('a rate limit pauses generation instead of ending it, and stats add up', async () => {
+  await sql(url, 'DELETE FROM commentary_templates');
+  await sql(url, 'DELETE FROM llm_usage');
+  await loadTemplates();
+  const original = llm.reply;
+  let calls = 0;
+  llm.reply = (request) => (++calls === 1 ? { status: 429, retryAfter: 1 } : original(request));
+  const stats = await generateTemplates({ pauseMs: 0, backoffMs: 1100, log: () => {} });
+  llm.reply = original;
+  assert.ok(stats.added >= 2, 'carried on after the 429');
+  assert.ok(stats.rejected.length >= 2);
+  assert.ok(stats.rejected.every((r) => r.key && r.text && r.problem));
+  assert.match(stats.stopped, /cap/);
+});
+
 test('wickets get a live line while watched, and only wickets', async () => {
   server = await startServer(url, { ...llm.env(), SIM_ENABLED: 'true', TICK_MS: '2900', LLM_WICKET_DAILY_CAP: '2' });
   const token = await server.adminToken();

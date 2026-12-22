@@ -63,36 +63,54 @@ export function decorate(ball, recent = []) {
 const allowedWords = (key) => `Use only these words besides names and placeholders: ${[...vocabularyFor(key)].join(' ')}.
 Do not describe the shot, where the ball went, the crowd, the weather, injuries, records or milestones.`;
 
-const templatePrompt = (key, count) => `You write cricket commentary templates for one outcome: ${DESCRIPTIONS[key]}.
+const templatePrompt = (key, count, written) => `You write cricket commentary templates for one outcome: ${DESCRIPTIONS[key]}.
 Write ${count} different lines, one short sentence or two, at most 20 words each.
 Put names in as the placeholders ${slotsFor(key).filter((s) => s !== 'runs').map((s) => `{${s}}`).join(', ')}. Never write digits.
-${allowedWords(key)}
+${allowedWords(key)}${written.length ? `
+Already written, so make yours clearly different: ${JSON.stringify(written.slice(-25))}` : ''}
 Reply with only a JSON array of strings.`;
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Fills each outcome up to its target. Safe to stop and rerun: it asks only for what is
- * missing, within the daily cap.
+ * missing, within the daily cap. A rate limit means wait and try again, not give up.
  */
-export async function generateTemplates({ pauseMs = 10_000, log = console.log } = {}) {
-  if (!llmEnabled()) return 0;
+export async function generateTemplates({ pauseMs = 10_000, backoffMs = 65_000, log = console.log, onReply } = {}) {
+  const stats = { added: 0, duplicates: 0, calls: 0, rejected: [], stopped: 'every outcome is filled' };
+  if (!llmEnabled()) return { ...stats, stopped: 'no LLM key' };
   const budget = meter('template', config.caps.template);
-  let added = 0;
+  const finish = (stopped) => {
+    Object.assign(stats, stopped && { stopped });
+    if (stats.added || stopped) log(`commentary templates: added ${stats.added}; ${stats.stopped}`);
+    return stats;
+  };
+
   for (const key of OUTCOMES) {
-    let barren = 0; // requests in a row that added nothing
+    let barren = 0; // replies in a row that added nothing
+    let failures = 0; // requests in a row with no reply
     while (poolSize(key) < targetFor(key) && barren < 2) {
       const count = Math.min(25, Math.ceil((targetFor(key) - poolSize(key)) * 1.3));
+      let cause;
       const reply = await complete('commentary', {
-        system: templatePrompt(key, count),
+        system: templatePrompt(key, count, (aiPool.get(key) ?? []).map((t) => t.text)),
         user: JSON.stringify({ outcome: key, count }),
         maxTokens: 1500,
         timeoutMs: 30_000,
         meter: budget,
+        trace: (t) => { cause = t.cause; },
       });
       if (reply === null) {
-        log(`commentary templates: added ${added}; stopping (no reply or today's cap reached)`);
-        return added;
+        if (cause === 'budget') return finish("stopped at today's cap");
+        if (++failures >= 4) return finish(`gave up after ${failures} requests with no reply (${cause})`);
+        await sleep(backoffMs);
+        continue;
       }
+      failures = 0;
+      stats.calls++;
+      onReply?.(key, reply);
       const lines = parseJson(reply);
+      if (!Array.isArray(lines)) log(`commentary templates ${key}: the reply was not a JSON list`);
       let kept = 0;
       const problems = [];
       for (const raw of Array.isArray(lines) ? lines : []) {
@@ -100,6 +118,7 @@ export async function generateTemplates({ pauseMs = 10_000, log = console.log } 
         const problem = templateProblem(text, key);
         if (problem) {
           problems.push(problem);
+          stats.rejected.push({ key, text, problem });
           await budget.reject();
           continue;
         }
@@ -109,18 +128,17 @@ export async function generateTemplates({ pauseMs = 10_000, log = console.log } 
         if (row) {
           addToPool(key, row.id, text);
           kept++;
-        }
+        } else stats.duplicates++;
       }
       if (problems.length) {
         log(`commentary templates ${key}: kept ${kept}, rejected ${problems.length} (${[...new Set(problems)].slice(0, 5).join('; ')})`);
       }
-      added += kept;
+      stats.added += kept;
       barren = kept ? 0 : barren + 1;
-      await new Promise((resolve) => setTimeout(resolve, pauseMs));
+      await sleep(pauseMs);
     }
   }
-  if (added) log(`commentary templates: added ${added}`);
-  return added;
+  return finish();
 }
 
 /** One line written from this wicket's own facts, or null to keep the template line. */

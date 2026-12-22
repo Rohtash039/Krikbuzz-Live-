@@ -27,7 +27,7 @@ function extraParams(model) {
 }
 
 /** `meter` (see budget.js) is charged for every HTTP attempt, retries and fallbacks included. */
-export async function complete(task, { system, user, maxTokens = 400, timeoutMs = 8000, meter }) {
+export async function complete(task, { system, user, maxTokens = 400, timeoutMs = 8000, meter, trace = () => {} }) {
   const deadline = Date.now() + timeoutMs;
   for (const provider of config.llmProviders) {
     const model = provider.models[task];
@@ -35,14 +35,20 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
     const limit = limitFor(`${provider.name}:${model}`);
     const now = Date.now();
     limit.calls = limit.calls.filter((t) => now - t < 60_000);
-    if (now < limit.blockedUntil || limit.calls.length >= RPM) continue;
+    if (now < limit.blockedUntil) { trace({ model, cause: 'rate-limited' }); continue; }
+    if (limit.calls.length >= RPM) { trace({ model, cause: 'local-limit' }); continue; }
 
     // One retry without optional parameters, for models that reject them.
     for (let attempt = 0; attempt < 2; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining <= 50) return null;
-      if (meter && !(await meter.reserve())) return null; // today's budget is spent
+      if (meter && !(await meter.reserve())) { // today's budget is spent
+        trace({ model, cause: 'budget' });
+        return null;
+      }
       limit.calls.push(Date.now());
+      const started = Date.now();
+      const report = (cause, more) => trace({ model, cause, ms: Date.now() - started, ...more });
       try {
         const res = await fetch(`${provider.baseUrl}/chat/completions`, {
           method: 'POST',
@@ -61,7 +67,10 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
           limit.plain = true;
           continue;
         }
-        if (!res.ok) await meter?.fail();
+        if (!res.ok) {
+          report(res.status === 429 ? '429' : 'http', { status: res.status });
+          await meter?.fail();
+        }
         if (res.status === 429) {
           const wait = Number(res.headers.get('retry-after')) || 60;
           limit.blockedUntil = Date.now() + wait * 1000;
@@ -75,9 +84,11 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
         }
         const data = await res.json();
         const text = data.choices?.[0]?.message?.content?.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+        report(text ? 'ok' : 'empty', { finishReason: data.choices?.[0]?.finish_reason });
         if (text) return text;
         break;
       } catch (err) {
+        report(err.name === 'TimeoutError' ? 'timeout' : 'error');
         await meter?.fail().catch(() => {});
         console.warn(`llm: ${provider.name}/${model} ${err.name}`);
         break;

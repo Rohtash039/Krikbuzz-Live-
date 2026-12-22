@@ -25,7 +25,8 @@ const llm = await mockLlm(({ system, user }) => {
       '{batter} flicks it to fine leg.',
     ]);
   }
-  return `Out! ${facts.batter} departs, a wicket for ${facts.bowler}.`;
+  // A run-out is not the bowler's wicket, so the facts carry no bowler and the line names none.
+  return facts.bowler ? `Out! ${facts.batter} departs, a wicket for ${facts.bowler}.` : `Out! ${facts.batter} departs.`;
 });
 
 const url = await freshDb('commentary');

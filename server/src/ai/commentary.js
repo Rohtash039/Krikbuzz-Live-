@@ -69,7 +69,8 @@ Put names in as the placeholders ${slotsFor(key).filter((s) => s !== 'runs').map
 Examples of the style (do not copy them): ${JSON.stringify(builtinFor(key).slice(0, 6).map((t) => t.text))}
 ${allowedWords(key)}
 Number words that fit the outcome ("one", "single", "four") are welcome; only digits are not.
-Every line must be a correct sentence. If you cannot write more natural lines with these words, write fewer.${written.length ? `
+${/^(wide|noball)/.test(key)
+  ? 'The run goes to the batting side, never to the batter: do not say {batter} gets, takes or adds it.\n' : ''}Every line must be a correct sentence. If you cannot write more natural lines with these words, write fewer.${written.length ? `
 Already written, so make yours clearly different: ${JSON.stringify(written.slice(-25))}` : ''}
 Reply with only a JSON array of strings.`;
 

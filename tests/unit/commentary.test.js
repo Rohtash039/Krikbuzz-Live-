@@ -87,6 +87,16 @@ test('a one-run extra may say "one", and only when it was one', () => {
   assert.match(templateProblem('One extra run from {bowler}.', 'wide:5'), /one/);
 });
 
+test('wides and no balls are never credited to the batter', () => {
+  for (const [line, key] of [
+    ['{bowler} strays wide, a single extra for {batter}.', 'wide:1'],
+    ['Wide from {bowler} gives {batter} one free run.', 'wide:1'],
+    ['One bonus run from {bowler}\'s no ball, {batter} takes it.', 'noball:1'],
+    ['A no ball by {bowler} adds one run to {batter}\'s tally.', 'noball:1'],
+  ]) assert.match(templateProblem(line, key) ?? '', /credits the batter/, line);
+  assert.equal(templateProblem('{bowler} sends a wide to {batter}.', 'wide:1'), null);
+});
+
 test('word-salad around "dot" is rejected', () => {
   for (const line of ['{batter} gets a ball from {bowler} had dot.', '{batter} takes a delivery from {bowler} – dot.',
     '{batter} meets {bowler} and the delivery is dot.']) assert.notEqual(templateProblem(line, 'dot'), null, line);

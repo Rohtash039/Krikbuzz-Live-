@@ -69,6 +69,11 @@ function scoringProblem(bare, key) {
     const said = tokens(bare.replace(/\bruns? ?out\b/gi, ' '));
     return said.some((w) => SCORING.has(w)) ? 'claims runs on a wicket' : null;
   }
+  // Wide and no-ball penalties are the team's runs, not the batter's.
+  if (/^(wide|noball)/.test(key)
+    && /\b(gives|for) \{batter\}|\{batter\}['’]s (tally|score)|\{batter\} (takes|gets|adds|collects|picks)\b/i.test(line)) {
+    return 'credits the batter';
+  }
   // A single or a three hands the strike over (bar the last ball of an over), so nobody "keeps" it.
   if (/^run:[13]$/.test(key) && /\bkeeps?\b[^.!?]*\bstrike\b/i.test(bare)) return 'wrong about the strike';
   if (key === 'dot') {

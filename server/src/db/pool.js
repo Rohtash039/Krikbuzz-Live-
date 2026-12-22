@@ -1,15 +1,8 @@
 import pg from 'pg';
 import { config } from '../config.js';
+import { databaseOptions } from './tls.js';
 
-const local = /@(localhost|127\.0\.0\.1|postgres)[:/]/.test(config.databaseUrl);
-
-// Hosted Postgres (Supabase, Neon) requires TLS. Set DATABASE_CA to also verify the certificate.
-export const connectionOptions = {
-  connectionString: config.databaseUrl,
-  ssl: local ? false : process.env.DATABASE_CA
-    ? { ca: process.env.DATABASE_CA }
-    : { rejectUnauthorized: false },
-};
+export const connectionOptions = databaseOptions(config.databaseUrl);
 
 export const pool = new pg.Pool({ ...connectionOptions, max: 5 });
 pool.on('error', (err) => console.error('postgres pool error:', err.message));

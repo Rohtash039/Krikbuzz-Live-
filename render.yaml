@@ -19,6 +19,8 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_CA
+        sync: false
       - key: GROQ_API_KEY
         sync: false
       - key: ADMIN_EMAIL

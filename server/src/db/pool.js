@@ -1,4 +1,3 @@
-import fs from 'node:fs/promises';
 import pg from 'pg';
 import { config } from '../config.js';
 
@@ -30,13 +29,4 @@ export async function transaction(fn) {
   } finally {
     client.release();
   }
-}
-
-export async function migrate() {
-  const sql = await fs.readFile(new URL('./schema.sql', import.meta.url), 'utf8');
-  // Two instances may boot together; CREATE TABLE IF NOT EXISTS is not race-safe on its own.
-  await transaction(async (client) => {
-    await client.query('SELECT pg_advisory_xact_lock(727001)');
-    await client.query(sql);
-  });
 }

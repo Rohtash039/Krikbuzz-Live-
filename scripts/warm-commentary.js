@@ -1,5 +1,6 @@
 // Fills the LLM commentary cache for every scripted ball. Resumable: rerun until none are left.
-import { migrate, pool } from '../server/src/db/pool.js';
+import { pool } from '../server/src/db/pool.js';
+import { migrate } from '../server/src/db/migrate.js';
 import { loadCache, warmUp } from '../server/src/ai/commentary.js';
 import { llmEnabled } from '../server/src/ai/llm.js';
 

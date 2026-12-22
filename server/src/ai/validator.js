@@ -64,7 +64,7 @@ const COLLECTING = new Set(['pick', 'picks', 'picked', 'collect', 'collects', 'c
 const NEGATED = /(?<![\p{L}])(no|not|nothing|none|without|cannot|can't|couldn't|unchanged|same|scoreless|runless)(?![\p{L}])/iu;
 
 /** Why the line's claim about runs contradicts the outcome, or null. */
-function scoringProblem(bare, key) {
+function scoringProblem(bare, key, line) {
   if (key.startsWith('wicket')) {
     const said = tokens(bare.replace(/\bruns? ?out\b/gi, ' '));
     return said.some((w) => SCORING.has(w)) ? 'claims runs on a wicket' : null;
@@ -112,7 +112,7 @@ export function templateProblem(text, key) {
   if (key.startsWith('run') && /\{bowler\} (takes|hits|picks|collects|gets|smashes|launches)\b/i.test(line)) return 'roles swapped';
   const vocabulary = vocabularyFor(key);
   const unknown = tokens(bare).find((w) => !vocabulary.has(w));
-  return unknown ? `word not allowed: ${unknown}` : scoringProblem(bare, key);
+  return unknown ? `word not allowed: ${unknown}` : scoringProblem(bare, key, line);
 }
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

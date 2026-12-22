@@ -1,0 +1,137 @@
+import { Router } from 'express';
+import { HttpError } from '../http.js';
+import { requireAuth, requireRole } from '../auth.js';
+import { getMatch, listMatches, ballsSince } from '../core/store.js';
+import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
+import { limiter } from '../core/ratelimit.js';
+import { query } from '../db/pool.js';
+import { isAbusive } from '../ai/moderation.js';
+import { ask } from '../ai/ask.js';
+import { summaries } from '../ai/summary.js';
+import { publish } from '../realtime/bus.js';
+import { bowl } from '../sim/writer.js';
+import { subscribe, unsubscribe, vapidPublicKey } from '../push.js';
+
+export const matchRoutes = Router();
+
+const chatLimit = limiter('chat', 5, 10_000);
+const askLimit = limiter('ask', 20, 60_000);
+
+matchRoutes.param('id', (req, _res, next, id) => {
+  req.match = getMatch(id);
+  next(req.match ? undefined : new HttpError(404, 'Match not found'));
+});
+
+function describe(match) {
+  const { state } = match;
+  const { run, ...open } = openOver(state);
+  return {
+    id: match.id,
+    name: match.name,
+    status: state ? 'live' : 'upcoming',
+    lastSeq: match.lastSeq,
+    teams: state?.innings[0] ? [state.innings[0].battingTeam, state.innings[0].bowlingTeam] : [],
+    score: state?.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, overs: i.overs, runRate: i.runRate })) ?? [],
+    result: state?.result ?? null,
+    openPrediction: open,
+  };
+}
+
+matchRoutes.get('/', (_req, res) => res.json({ matches: listMatches().map(describe) }));
+
+matchRoutes.get('/:id', (req, res) => res.json({ match: describe(req.match) }));
+
+matchRoutes.get('/:id/balls', (req, res) => {
+  const since = Number(req.query.since ?? 0);
+  if (!Number.isInteger(since) || since < 0) throw new HttpError(400, 'since must be a non-negative integer');
+  res.json({ balls: ballsSince(req.match, since) });
+});
+
+matchRoutes.get('/:id/scorecard', (req, res) => {
+  const { match } = req;
+  res.json({
+    match: describe(match),
+    lastSeq: match.lastSeq,
+    state: match.state,
+    recentBalls: match.balls.slice(-36),
+  });
+});
+
+matchRoutes.get('/:id/summaries', async (req, res) => res.json({ summaries: await summaries(req.match.id) }));
+
+matchRoutes.post('/:id/simulate', requireAuth, requireRole('admin'), async (req, res) => {
+  const body = req.body ?? {};
+  const count = Number(body.count ?? 1);
+  if (!Number.isInteger(count) || count < 1 || count > 36) throw new HttpError(400, 'count must be 1-36');
+  const override = {};
+  if (body.runs != null) {
+    if (![0, 1, 2, 3, 4, 6].includes(body.runs)) throw new HttpError(400, 'runs must be 0, 1, 2, 3, 4 or 6');
+    override.runs = body.runs;
+  }
+  if (body.extraType != null) {
+    if (!['wide', 'noball', 'bye', 'legbye'].includes(body.extraType)) throw new HttpError(400, 'Unknown extraType');
+    override.extraType = body.extraType;
+  }
+  if (body.wicket) override.wicket = true;
+  const balls = [];
+  for (let i = 0; i < count; i++) balls.push(await bowl(req.match.id, override));
+  res.json({ balls });
+});
+
+matchRoutes.post('/:id/predictions', requireAuth, async (req, res) => {
+  res.status(201).json({ prediction: await predict(req.user.id, req.match.id, req.body) });
+});
+
+matchRoutes.get('/:id/predictions', requireAuth, async (req, res) => {
+  res.json({ predictions: await myPredictions(req.user.id, req.match.id) });
+});
+
+matchRoutes.get('/:id/leaderboard', async (req, res) => {
+  res.json({ leaderboard: await leaderboard(req.match.id) });
+});
+
+matchRoutes.get('/:id/chat', async (req, res) => {
+  const { rows } = await query(
+    `SELECT id, user_id AS "userId", name, text, created_at AS "createdAt"
+       FROM chat WHERE match_id = $1 ORDER BY id DESC LIMIT 50`, [req.match.id],
+  );
+  res.json({ messages: rows.reverse() });
+});
+
+matchRoutes.post('/:id/chat', requireAuth, async (req, res) => {
+  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+  if (!text || text.length > 300) throw new HttpError(400, 'Message must be 1-300 characters');
+  // Rate limit first, on receipt, so slow moderation can't stretch the window.
+  const wait = await chatLimit(String(req.user.id));
+  if (wait) {
+    throw new HttpError(429, 'Slow down: 5 messages per 10 seconds',
+      { 'Retry-After': String(Math.ceil(wait / 1000)) });
+  }
+  if (await isAbusive(text)) throw new HttpError(422, 'Message blocked by moderation. Keep it friendly.');
+  const { rows: [message] } = await query(
+    `INSERT INTO chat (match_id, user_id, name, text) VALUES ($1, $2, $3, $4)
+     RETURNING id, user_id AS "userId", name, text, created_at AS "createdAt"`,
+    [req.match.id, req.user.id, req.user.name, text],
+  );
+  await publish({ type: 'chat', matchId: req.match.id, message });
+  res.status(201).json({ message });
+});
+
+matchRoutes.post('/:id/ask', async (req, res) => {
+  const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
+  if (!question || question.length > 300) throw new HttpError(400, 'Question must be 1-300 characters');
+  if (await askLimit(req.ip)) throw new HttpError(429, 'Too many questions, try again shortly');
+  res.json(await ask(question, req.match.state));
+});
+
+matchRoutes.get('/:id/push-key', (_req, res) => res.json({ publicKey: vapidPublicKey() }));
+
+matchRoutes.post('/:id/push', async (req, res) => {
+  await subscribe(req.match.id, req.body);
+  res.status(201).json({ ok: true });
+});
+
+matchRoutes.delete('/:id/push', async (req, res) => {
+  if (typeof req.body?.endpoint === 'string') await unsubscribe(req.body.endpoint);
+  res.json({ ok: true });
+});

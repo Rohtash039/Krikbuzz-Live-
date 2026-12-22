@@ -1,0 +1,63 @@
+// The single write path for balls: the ticking loop and admin /simulate both use it.
+import { applyBall } from '../../../shared/scorecard.js';
+import { transaction } from '../db/pool.js';
+import { settle } from '../core/predictions.js';
+import { getMatch, ingest, RETAINED_RUNS } from '../core/store.js';
+import { publish } from '../realtime/bus.js';
+import { decorate } from '../ai/commentary.js';
+import { nextBall } from './simulator.js';
+
+const chains = new Map();
+
+/** Serialises writes per match; resolves with the committed ball. */
+export function bowl(matchId, override) {
+  const result = (chains.get(matchId) ?? Promise.resolve()).then(() => write(matchId, override));
+  chains.set(matchId, result.catch(() => {}));
+  return result;
+}
+
+async function write(matchId, override) {
+  const match = getMatch(matchId);
+  await match.queue;
+
+  const { ball, scored } = await transaction(async (client) => {
+    const { rows: [row] } = await client.query('SELECT last_seq FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
+    // Another instance wrote since we last looked; drop out and catch up first.
+    if (row.last_seq !== match.lastSeq) throw new StaleStateError();
+
+    const ball = {
+      type: 'ball',
+      matchId,
+      seq: match.lastSeq + 1,
+      ...nextBall(match.state, override),
+      ts: Date.now(),
+    };
+    await decorate(ball);
+
+    await client.query('INSERT INTO balls (match_id, seq, run, data) VALUES ($1, $2, $3, $4)',
+      [matchId, ball.seq, ball.run, ball]);
+    const state = applyBall(match.state ? structuredClone(match.state) : null, ball);
+    await client.query(
+      'UPDATE matches SET run = $2, cur_innings = $3, cur_over = $4, complete = $5, last_seq = $6 WHERE id = $1',
+      [matchId, ball.run, ball.innings, ball.over, state.complete, ball.seq],
+    );
+    const scored = await settle(client, matchId, ball, state);
+    if (ball.ball === 1 && ball.over === 1 && ball.innings === 1) {
+      await client.query('DELETE FROM balls WHERE match_id = $1 AND run <= $2', [matchId, ball.run - RETAINED_RUNS]);
+    }
+    return { ball, scored };
+  });
+
+  // Committed: now it is safe for fans to see it.
+  ball.ts = Date.now();
+  await publish({ type: 'ball', matchId, ball });
+  await ingest(matchId, ball);
+  if (scored) await publish({ type: 'scored', matchId });
+  return ball;
+}
+
+export class StaleStateError extends Error {
+  constructor() {
+    super('match state is stale');
+  }
+}

@@ -1,0 +1,126 @@
+import http from 'node:http';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { config } from './config.js';
+import { HttpError } from './http.js';
+import { migrate, pool } from './db/pool.js';
+import { seedAdmin } from './auth.js';
+import { loadMatches, onBall, ingest, getMatch } from './core/store.js';
+import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
+import { attachHub, broadcast, broadcastBall, viewers } from './realtime/hub.js';
+import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
+import { loadCache, createQueue, warmUp, factsOf, hashOf, remember } from './ai/commentary.js';
+import { summarise } from './ai/summary.js';
+import { leaderboard } from './core/predictions.js';
+import { initPush, notifyWicket } from './push.js';
+import { authRoutes } from './routes/auth.js';
+import { matchRoutes } from './routes/matches.js';
+import { query } from './db/pool.js';
+
+const report = (label) => (err) => console.error(`${label}:`, err.message);
+
+await migrate();
+await seedAdmin();
+await loadCache();
+await initPush();
+startBus();
+await loadMatches();
+
+const commentary = createQueue({
+  // With Redis, the fans may be on another instance.
+  isActive: () => isLeader() && (viewers() > 0 || Boolean(config.redisUrl)),
+  onLine: (ball, text) => publish({
+    type: 'commentary', matchId: ball.matchId, ballSeq: ball.seq, text, hash: hashOf(factsOf(ball)),
+  }),
+});
+
+// Side effects of a new ball. None of these are awaited by the feed.
+onBall((match, ball) => {
+  broadcastBall(match.id, ball);
+  if (!isLeader()) return;
+  commentary.add(ball);
+  const inn = match.state.innings[ball.innings - 1];
+  if (inn.complete) summarise(match.id, ball.run, structuredClone(inn)).catch(report('summary'));
+  if (ball.wicket) notifyWicket(match.id, ball, structuredClone(inn)).catch(report('push'));
+});
+
+onMessage(async (message) => {
+  const { type, matchId } = message;
+  try {
+    if (type === 'ball') await ingest(matchId, message.ball);
+    else if (type === 'chat') broadcast(matchId, { type, ...message.message });
+    else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
+    else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await leaderboard(matchId) });
+    else if (type === 'commentary') {
+      const { ballSeq, text, hash } = message;
+      await remember(hash, text);
+      const ball = getMatch(matchId)?.balls.find((b) => b.seq === ballSeq);
+      if (!ball) return;
+      Object.assign(ball, { commentary: text, commentarySource: 'ai' });
+      broadcast(matchId, { type, ballSeq, text });
+      if (isLeader()) {
+        await query('UPDATE balls SET data = $3 WHERE match_id = $1 AND seq = $2', [matchId, ballSeq, ball]);
+      }
+    }
+  } catch (err) {
+    console.error(`bus ${type}:`, err.message);
+  }
+});
+
+const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
+app.use((_req, res, next) => {
+  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
+  next();
+});
+app.use(express.json({ limit: '10kb' }));
+
+app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+app.use('/api/auth', authRoutes);
+app.use('/api/matches', matchRoutes);
+app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
+
+const dist = fileURLToPath(new URL('../../client/dist', import.meta.url));
+if (existsSync(dist)) {
+  app.use(express.static(dist, {
+    setHeaders: (res, file) => {
+      res.set('Cache-Control', file.includes('assets') ? 'public, max-age=31536000, immutable' : 'no-cache');
+    },
+  }));
+  app.use((req, res, next) => (req.method === 'GET' ? res.sendFile('index.html', { root: dist }) : next()));
+}
+
+app.use((err, _req, res, _next) => {
+  const status = err.status ?? 500;
+  if (status >= 500) console.error(err);
+  if (err.headers) res.set(err.headers);
+  res.status(status).json({ error: status >= 500 ? 'Something went wrong' : err.message });
+});
+
+const server = http.createServer(app);
+const closeHub = attachHub(server);
+server.listen(config.port, () => {
+  console.log(`krikbuzz listening on :${config.port}`);
+  startSimulator();
+  if (config.commentaryWarmup) setTimeout(() => {
+    if (isLeader()) warmUp().catch(report('warm-up'));
+  }, 15_000).unref();
+});
+
+let closing = false;
+async function shutdown() {
+  if (closing) return;
+  closing = true;
+  setTimeout(() => process.exit(0), 5000).unref();
+  commentary.stop();
+  await stopSimulator(); // releases the leader lock so the next instance takes over
+  closeHub();
+  server.close();
+  await stopBus();
+  await pool.end().catch(() => {});
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

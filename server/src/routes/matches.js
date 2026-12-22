@@ -15,7 +15,7 @@ import { subscribe, unsubscribe, vapidPublicKey } from '../push.js';
 export const matchRoutes = Router();
 
 const chatLimit = limiter('chat', 5, 10_000);
-const askLimit = limiter('ask', 20, 60_000);
+const askLimit = limiter('ask', 120, 60_000);
 
 matchRoutes.param('id', (req, _res, next, id) => {
   req.match = getMatch(id);

@@ -30,7 +30,13 @@ export function attachHub(server) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
 
   server.on('upgrade', (req, socket, head) => {
-    const url = new URL(req.url, 'http://localhost');
+    socket.on('error', () => socket.destroy());
+    let url;
+    try {
+      url = new URL(req.url, 'http://localhost');
+    } catch {
+      return socket.destroy();
+    }
     const match = url.pathname === '/ws' && getMatch(url.searchParams.get('matchId'));
     if (!match) {
       socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
 import { HttpError } from './http.js';
-import { migrate, pool } from './db/pool.js';
+import { migrate, pool, query } from './db/pool.js';
 import { seedAdmin } from './auth.js';
 import { loadMatches, onBall, ingest, getMatch } from './core/store.js';
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
@@ -12,11 +12,11 @@ import { attachHub, broadcast, broadcastBall, viewers } from './realtime/hub.js'
 import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
 import { loadCache, createQueue, warmUp, factsOf, hashOf, remember } from './ai/commentary.js';
 import { summarise } from './ai/summary.js';
+import { llmEnabled } from './ai/llm.js';
 import { leaderboard } from './core/predictions.js';
 import { initPush, notifyWicket } from './push.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
-import { query } from './db/pool.js';
 
 const report = (label) => (err) => console.error(`${label}:`, err.message);
 
@@ -27,9 +27,10 @@ await initPush();
 startBus();
 await loadMatches();
 
+let warming = false;
 const commentary = createQueue({
   // With Redis, the fans may be on another instance.
-  isActive: () => isLeader() && (viewers() > 0 || Boolean(config.redisUrl)),
+  isActive: () => !warming && isLeader() && (viewers() > 0 || Boolean(config.redisUrl)),
   onLine: (ball, text) => publish({
     type: 'commentary', matchId: ball.matchId, ballSeq: ball.seq, text, hash: hashOf(factsOf(ball)),
   }),
@@ -104,9 +105,15 @@ const closeHub = attachHub(server);
 server.listen(config.port, () => {
   console.log(`krikbuzz listening on :${config.port}`);
   startSimulator();
-  if (config.commentaryWarmup) setTimeout(() => {
-    if (isLeader()) warmUp().catch(report('warm-up'));
-  }, 15_000).unref();
+  if (!config.commentaryWarmup || !llmEnabled()) return;
+  // Runs once, as soon as this instance holds the simulator lock.
+  const waiting = setInterval(() => {
+    if (!isLeader()) return;
+    clearInterval(waiting);
+    warming = true;
+    warmUp().catch(report('warm-up')).finally(() => { warming = false; });
+  }, 10_000);
+  waiting.unref();
 });
 
 let closing = false;

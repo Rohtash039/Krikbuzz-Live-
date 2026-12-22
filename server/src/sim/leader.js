@@ -65,7 +65,7 @@ export function startSimulator() {
   // Followers without Redis learn of new balls by polling; with Redis the bus delivers them
   // and this only covers missed pub/sub messages.
   poller = setInterval(() => {
-    campaign();
+    if (config.simEnabled) campaign();
     if (!leading) for (const match of listMatches()) refresh(match.id);
   }, 1000);
   if (config.simEnabled) campaign();

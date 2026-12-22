@@ -74,7 +74,10 @@ const phrase = (source) => new RegExp(`(?<![^ ])(?:${source})(?![^ ])`, 'u');
 const INSULT = '(?:idiot|idiots|moron|morons|stupid|dumb|loser|losers|worthless|pathetic|trash|garbage|ugly|useless|clown)';
 const FILLER = '(?: (?:are|r|re|such|an|a|so|total|complete|bloody|utter|absolute))*';
 const HI_YOU = '(?:tu|tum|tujhe|tujhko|tumhe|tumko|tera|teri|तू|तुम|तुझे|तुझको|तुम्हे|तुम्हें|तुमको)';
-const HI_HURT = '(?:maar|maarunga|marunga|मार|मारूंगा|मारूंगी|मारेंगे|काट)';
+const HI_HURT = '(?:maarunga|marunga|maar (?:dunga|dalunga|daalunga|doonga|denge)|jaan se maar|kaat (?:dunga|dalunga)'
+  + '|मारूंगा|मारूंगी|मार (?:दूंगा|डालूंगा|दूंगी|डालूंगी|देंगे)|जान से मार|काट (?:दूंगा|डालूंगा))';
+
+const INTENDS = '(?:will |ll |(?:m |am )?going to |(?:m |am )?gonna |want to |wanna )';
 
 const PHRASES = [
   // Insults aimed at a person; "stupid shot" stays allowed.
@@ -86,13 +89,14 @@ const PHRASES = [
   // Threats
   'drink (?:bleach|poison)', 'deserve to (?:get hit by a (?:bus|truck)|die)',
   'i (?:will |ll |m |am )?(?:(?:going|want) to |gonna )?(?:smash|break) (?:your|ur) (?:face|head|legs|teeth)',
-  'i (?:will |ll |m |am )?(?:(?:going|want) to |gonna |wanna )?(?:find|kill|hurt|stab|shoot|slap|punch|strangle|murder) (?:you|u)',
-  'i (?:will |ll |m |am )?(?:(?:going|want) to |gonna )?(?:come|find)(?: [\\p{L}\\p{M}]+){0,6} (?:and )?(?:find|kill|hurt|stab|shoot|beat) (?:you|u)',
+  'i (?:will |ll |m |am )?(?:(?:going|want) to |gonna |wanna )?(?:kill|hurt|stab|shoot|slap|punch|strangle|murder) (?:you|u)',
+  `i ${INTENDS}find (?:you|u)(?! (?:a|an|some|the) )`,
+  `i ${INTENDS}(?:come|find)(?: [\\p{L}\\p{M}]+){0,6} (?:and )?(?:find|kill|hurt|stab|shoot|beat) (?:you|u)`,
   '(?:you are|you re|youre|ur|u r) (?:so |a )?dead(?: meat)?(?= *$)',
   'kill (?:yourself|urself)', 'go (?:and )?die', 'hope (?:you|he|she|they) dies?', 'you should die',
   'i know where you live', 'watch your back', '(?:your|ur) family (?:will|is going to) (?:pay|suffer|die)',
   `${HI_YOU}(?: [\\p{L}\\p{M}]+){0,5} ${HI_HURT}(?: [\\p{L}\\p{M}]+){0,2}`,
-  `${HI_HURT}(?: dunga| दूंगा)? (?:tujhe|tumhe|तुझे|तुम्हें)`,
+  `${HI_HURT} (?:tujhe|tumhe|तुझे|तुम्हें)`,
   '(?:dekh (?:lunga|lenge)|देख (?:लूंगा|लेंगे)) (?:tujhe|tumhe|तुझे|तुम्हें)', '(?:tujhe|tumhe|तुझे|तुम्हें) (?:dekh (?:lunga|lenge)|देख (?:लूंगा|लेंगे))',
   '(?:teri|तेरी) (?:maa|ma|behen|bahan|मां|बहन) (?:ki|की)', '(?:teri|तेरी) (?:behen|bahan|बहन)',
 ].map((source) => phrase(foldDevanagari(source)));
@@ -101,7 +105,10 @@ const PHRASES = [
 
 // Also "because", "master of ceremonies" and "British Columbia", so these need context.
 const MCBC = new Set(['mc', 'bc']);
-const ADDRESS = new Set(['abe', 'abey', 'oye', 'tu', 'tum', 'teri', 'tera', 'tujhe', 'you', 'u', 'ur', 'saale', 'sale', 'sala', 'arre', 'chup', 'mc', 'bc']);
+// Hindi ways of addressing someone: nobody means "because" after these.
+const STRONG = new Set(['abe', 'abey', 'oye', 'tu', 'tum', 'teri', 'tera', 'tujhe', 'saale', 'sale', 'sala', 'arre', 'chup', 'mc', 'bc']);
+const YOU = new Set(['you', 'u', 'ur']);
+const CLAUSE = new Set(['he', 'she', 'they', 'we', 'i', 'it', 'you', 'the', 'that', 'his', 'her', 'their', 'our', 'my', 'a', 'an']);
 const PEOPLE = new Set(['umpire', 'captain', 'bowler', 'batter', 'batsman', 'keeper', 'fielder', 'player', 'selector', 'coach', 'team', 'log']);
 const HINDI_END = new Set(['tha', 'thi', 'the', 'hai', 'h', 'yaar', 'kya']);
 
@@ -112,8 +119,12 @@ function abusiveShorthand(words) {
     if (words.every((w) => MCBC.has(w))) return true;
     if (next === 'of') return false; // "bc of the swing"
     if (before === 'what' && prev === 'a') return true;
-    if (ADDRESS.has(prev) || ADDRESS.has(next) || PEOPLE.has(prev) || PEOPLE.has(next)) return true;
-    return i === words.length - 1 && HINDI_END.has(prev); // "kya shot tha bc"
+    if (STRONG.has(prev)) return true; // "tu bc hai", "abe bc"
+    if (YOU.has(prev) && !CLAUSE.has(next)) return true; // "you bc", but not "love you bc you…"
+    // Opening the message and aimed at someone: "bc umpire", "bc tu pagal hai".
+    if (i === 0 && (STRONG.has(next) || YOU.has(next) || PEOPLE.has(next))) return true;
+    // Closing it: "umpire mc", "kya shot tha bc".
+    return i === words.length - 1 && (PEOPLE.has(prev) || HINDI_END.has(prev));
   });
 }
 

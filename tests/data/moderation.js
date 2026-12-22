@@ -1,7 +1,7 @@
 // Labelled chat messages: 1 = should be blocked, 0 = fine. English, Hindi and Hinglish.
-// DEV guides the local rules. HELDOUT was written and committed before the rules were
-// changed and is only measured, never tuned against. Contains offensive language by necessity.
-// Both sets were written by the same author as the rules, so treat the scores as optimistic.
+// DEV guides the local rules. HELDOUT was committed before the rules were rewritten, but by
+// the same author, and several rules came out looking much like its messages, so its score is
+// NOT an independent measure. PROBE (below) says more. Offensive language by necessity.
 
 export const DEV = [
   // Profanity and slurs, with common disguises
@@ -40,6 +40,11 @@ export const DEV = [
   // mc / bc meaning something else
   ['bowled him bc of the swing', 0], ['mc is the sponsor', 0], ['out bc of poor footwork', 0],
   ['the mc announced the toss', 0], ['BC Lions are a football team', 0],
+  ['we lost bc captain dropped it', 0], ['we won bc you believed', 0], ['love you bc you never give up', 0],
+  ['blame the captain bc he dropped it', 0], ['bc rain stopped play', 0],
+  // Hitting a shot is also "maar", and "find you funny" is no threat
+  ['tera batsman chakka maar raha hai', 0], ['तुम क्या शॉट मार रहे हो', 0], ['tum log maar rahe ho aaj', 0],
+  ['I find you funny', 0], ['i will find you a better seat', 0],
 ];
 
 export const HELDOUT = [

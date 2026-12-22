@@ -47,8 +47,31 @@ export function vocabularyFor(key) {
   return new Set([...COMMON, ...words(specific)]);
 }
 
-export const slotsFor = (key) =>
-  ['batter', 'bowler', ...(/^wicket:(caught|stumped|runout)$/.test(key) ? ['fielder'] : []), 'runs'];
+// A run-out is not the bowler's wicket, so a line about one never names them.
+export const slotsFor = (key) => [
+  'batter',
+  ...(key === 'wicket:runout' ? [] : ['bowler']),
+  ...(/^wicket:(caught|stumped|runout)$/.test(key) ? ['fielder'] : []),
+  'runs',
+];
+
+// Ordinary words that, in the wrong place, claim runs were scored.
+const SCORING = new Set(['run', 'runs', 'add', 'adds', 'added', 'total', 'move', 'moves', 'ticking']);
+const COLLECTING = new Set(['pick', 'picks', 'picked', 'collect', 'collects', 'collected']); // fine for a wicket
+const NEGATED = /(?<![\p{L}])(no|not|nothing|none|without|cannot|can't|couldn't|unchanged|same|scoreless|runless)(?![\p{L}])/iu;
+
+/** Why the line's claim about runs contradicts the outcome, or null. */
+function scoringProblem(bare, key) {
+  if (key.startsWith('wicket')) {
+    const said = tokens(bare.replace(/\bruns? ?out\b/gi, ' '));
+    return said.some((w) => SCORING.has(w)) ? 'claims runs on a wicket' : null;
+  }
+  if (key === 'dot') {
+    const claims = tokens(bare).some((w) => SCORING.has(w) || COLLECTING.has(w));
+    return claims && !NEGATED.test(bare) ? 'claims a run on a dot ball' : null;
+  }
+  return /^run:[2-9]/.test(key) && /\ba run\b|\bsingle\b/i.test(bare) ? 'wrong number of runs' : null;
+}
 
 const tokens = (text) => (text.toLowerCase().replace(/’/g, "'").match(/\p{L}+(?:'\p{L}+)*/gu) ?? [])
   .map((w) => w.replace(/'s$/, ''))
@@ -72,7 +95,7 @@ export function templateProblem(text, key) {
   if (key.startsWith('run') && /\{bowler\} (takes|hits|picks|collects|gets|smashes|launches)\b/i.test(line)) return 'roles swapped';
   const vocabulary = vocabularyFor(key);
   const unknown = tokens(bare).find((w) => !vocabulary.has(w));
-  return unknown ? `word not allowed: ${unknown}` : null;
+  return unknown ? `word not allowed: ${unknown}` : scoringProblem(bare, key);
 }
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

@@ -32,6 +32,27 @@ test('templates may only use the slots their outcome has, and no numbers', () =>
   assert.match(templateProblem('{batter} takes one off {bowler} at point.', 'run:1'), /point/);
 });
 
+test('a template cannot contradict the ball it is used for', () => {
+  for (const [line, key] of [
+    ['{batter} takes a run.', 'dot'],
+    ['{batter} adds to the total.', 'dot'],
+    ['{batter} moves the score on.', 'dot'],
+    ['{batter} collects from {bowler}.', 'dot'],
+    ['{batter} adds to the total.', 'wicket:bowled'],
+    ['{batter} is out as the run comes.', 'wicket:caught'],
+    ['{batter} takes a run.', 'run:4'],
+    ['A single for {batter}.', 'run:2'],
+    ['{bowler} claims the wicket.', 'wicket:runout'],
+  ]) assert.notEqual(templateProblem(line, key), null, `${key}: ${line}`);
+  for (const [line, key] of [
+    ['No run for {batter}.', 'dot'],
+    ['{batter} adds nothing to the total.', 'dot'],
+    ['{fielder} runs out {batter}.', 'wicket:runout'],
+    ['{batter} adds to the total.', 'run:4'],
+    ['A couple of runs for {batter}.', 'run:2'],
+  ]) assert.equal(templateProblem(line, key), null, `${key}: ${line}`);
+});
+
 test('each delivery maps to an exact outcome', () => {
   const key = (runs, extraType = null, extras = 0, wicket = null) =>
     outcomeKey({ runs, extraType, total: runs + extras, wicket });

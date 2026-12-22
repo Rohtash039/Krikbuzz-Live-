@@ -133,7 +133,7 @@ async function writeWicketLine(ball) {
 Use the player names exactly as given and no others. No digits.
 ${allowedWords(key)}
 Reply with only the sentence.`,
-    user: JSON.stringify({ batter, bowler, ...(fielder && { fielder }) }),
+    user: JSON.stringify({ batter, ...(slotsFor(key).includes('bowler') && { bowler }), ...(fielder && { fielder }) }),
     maxTokens: 300,
     timeoutMs: 15_000,
     meter: budget,

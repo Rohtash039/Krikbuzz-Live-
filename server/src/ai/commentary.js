@@ -81,7 +81,7 @@ export function template(ball) {
       `Dot ball. ${bowler} keeps ${bat} quiet.`,
       `No run. ${bat} can't get ${bowler} away.`,
       `Nothing off that one from ${bowler} to ${bat}.`,
-      `Another dot for ${bowler}.`,
+      `A dot ball from ${bowler}.`,
       `${bat} is held scoreless this ball.`,
       `${bowler} gives nothing away.`,
       `No addition to the score as ${bowler} holds firm.`,

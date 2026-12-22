@@ -78,12 +78,16 @@
 .hero-compact .chase .meter-key { display: none; }
 .hero-compact .chase > p { margin-bottom: .3rem; }
 
-.moment { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; color: #fff; animation: moment 1.7s var(--ease) forwards; }
-.moment strong { font-size: clamp(3.2rem, 14vw, 6rem); font-weight: 900; font-style: italic; letter-spacing: -.03em; line-height: 1; text-shadow: 0 6px 30px #0008; animation: slam .5s var(--ease); }
+.hero-detail { position: relative; }
+.moment { position: absolute; inset: .6rem 0 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--r); pointer-events: none; color: #fff; animation: moment 1.3s var(--ease) forwards; }
+.moment strong { font-size: clamp(2.8rem, 13cqi, 5rem); font-weight: 900; font-style: italic; letter-spacing: -.03em; line-height: 1; text-shadow: 0 6px 30px #0008; animation: slam .4s var(--ease); }
 .moment span { font-weight: 700; font-size: 1rem; }
-.moment-four { background: linear-gradient(120deg, #1d4ed8f2, #0ea5e9e6); }
-.moment-six { background: linear-gradient(120deg, #6d28d9f2, #c026d3e6); }
-.moment-w { background: linear-gradient(120deg, #9f1239f5, #e5334fe6); }
+.moment-badge { position: static; flex-direction: row; padding: .1rem .7rem; border-radius: 99px; }
+.moment-badge strong { font-size: .8rem; letter-spacing: .06em; text-shadow: none; }
+.moment-badge span { display: none; }
+.moment-four { background: linear-gradient(120deg, #1d4ed8f2, #0369a1f2); }
+.moment-six { background: linear-gradient(120deg, #6d28d9f2, #a21cafee); }
+.moment-w { background: linear-gradient(120deg, #9f1239f5, #be123cf2); }
 
 .control { margin-top: .75rem; border: 1px dashed var(--line-strong); border-radius: var(--r); padding: 0 1rem; }
 .control summary { display: flex; align-items: center; gap: .5rem; min-height: 44px; cursor: pointer; font-weight: 600; font-size: .86rem; }
@@ -95,7 +99,6 @@
   .crease { grid-template-columns: 1.35fr 1fr; }
   .bowler { align-content: center; }
 }
-@media (max-width: 799px) { .moment { font-size: .9rem; } }
 @keyframes pop { 30% { transform: scale(1.07); color: var(--accent); } }
 @keyframes drop { from { opacity: 0; transform: translateY(-10px) scale(.6); } }
 @keyframes slam { from { transform: scale(2.2); opacity: 0; } }

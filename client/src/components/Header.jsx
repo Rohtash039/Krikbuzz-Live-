@@ -34,6 +34,7 @@ export function Header({ status, matchNumber, session, onLogin, onLogout, notify
   return (
     <header className="topbar">
       <div className="topbar-in">
+        <h1 className="sr-only">Krikbuzz Live match centre</h1>
         <a className="brand" href="/">
           <Logo />
           <span>krikbuzz</span>

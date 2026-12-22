@@ -59,6 +59,7 @@ export function App() {
     return () => observer.disconnect();
   }, [loading, failed]);
 
+  const heading = (id) => <h2 className="sr-only">{[...MATCH_TABS, ...FAN_TABS].find((t) => t.id === id).name}</h2>;
   const panel = (id) => {
     if (id === 'live') return <Feed state={match.state} balls={match.balls} summaries={match.summaries} liveFrom={match.liveFrom} />;
     if (id === 'scorecard') return <Scorecard state={match.state} notify={notify} />;
@@ -112,11 +113,11 @@ export function App() {
               {wide ? (
                 <>
                   <Tabs items={MATCH_TABS} value={matchTab} onChange={setMatchTab} label="Match" panel="match-panel" />
-                  <div id="match-panel" role="tabpanel" aria-labelledby={`tab-${matchTab}`}>{panel(matchTab)}</div>
+                  <div id="match-panel" role="tabpanel" aria-labelledby={`tab-${matchTab}`}>{heading(matchTab)}{panel(matchTab)}</div>
                 </>
               ) : (
                 <div id="phone-panel" role="tabpanel" aria-labelledby={`tab-${phoneTab}`} className={`phone-panel on-${phoneTab}`}>
-                  {panel(phoneTab)}
+                  {heading(phoneTab)}{panel(phoneTab)}
                 </div>
               )}
             </div>
@@ -124,7 +125,7 @@ export function App() {
               <aside className="rail" aria-label="Fan zone">
                 <Tabs items={FAN_TABS} value={fanTab} onChange={setFanTab} label="Fan zone" panel="fan-panel" />
                 <div id="fan-panel" role="tabpanel" aria-labelledby={`tab-${fanTab}`} className={`rail-panel on-${fanTab}`}>
-                  {panel(fanTab)}
+                  {heading(fanTab)}{panel(fanTab)}
                 </div>
               </aside>
             )}

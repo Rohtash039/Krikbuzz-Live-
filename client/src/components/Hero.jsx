@@ -23,18 +23,18 @@ const momentOf = (ball) => {
 };
 
 /** A brief, non-blocking burst for boundaries and wickets, only for balls seen live. */
-function Moment({ ball, liveFrom }) {
+function Moment({ ball, liveFrom, badge }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     const moment = ball && ball.seq > liveFrom ? momentOf(ball) : null;
     if (!moment) return undefined;
     setShown({ ...moment, seq: ball.seq });
-    const timer = setTimeout(() => setShown(null), 1700);
+    const timer = setTimeout(() => setShown(null), 1300);
     return () => { clearTimeout(timer); setShown(null); };
   }, [ball?.seq]);
   if (!shown) return null;
   return (
-    <div key={shown.seq} className={`moment moment-${shown.kind}`} aria-hidden="true">
+    <div key={shown.seq} className={`moment moment-${shown.kind}${badge ? ' moment-badge' : ''}`} aria-hidden="true">
       <strong>{shown.title}</strong>
       <span>{shown.detail}</span>
     </div>
@@ -107,14 +107,13 @@ export function Hero({ state, lastBall, liveFrom, lastResult, compact }) {
   return (
     <section className={`hero${compact ? ' hero-compact' : ''}`} aria-label="Scoreboard"
       style={{ '--team': tone.color, '--team-deep': tone.deep }}>
-      <Moment ball={lastBall} liveFrom={liveFrom} />
-
       {lastResult && !state.result && first.legalBalls < 36 && !second && (
         <p className="lastresult"><Trophy size={14} aria-hidden="true" /> Last match: {lastResult}</p>
       )}
 
       <div className="hero-top">
         <span className="pill">{second ? '2nd innings' : '1st innings'} · T20</span>
+        {compact && <Moment ball={lastBall} liveFrom={liveFrom} badge />}
         <span className="crr">CRR <strong>{inn.runRate.toFixed(2)}</strong></span>
       </div>
 
@@ -126,7 +125,8 @@ export function Hero({ state, lastBall, liveFrom, lastResult, compact }) {
         : second && <Chase inn={inn} />}
 
       {!compact && (
-        <>
+        <div className="hero-detail">
+          <Moment ball={lastBall} liveFrom={liveFrom} />
           <dl className="stats">
             {state.result ? <Stat label="Balls to spare" value={inn.ballsRemaining} />
               : second ? <Stat label="Required rate" value={inn.requiredRate.toFixed(2)} />
@@ -160,7 +160,7 @@ export function Hero({ state, lastBall, liveFrom, lastResult, compact }) {
             </span>
             <span className="overruns">{inn.overRuns} {inn.overRuns === 1 ? 'run' : 'runs'}</span>
           </div>
-        </>
+        </div>
       )}
       <p className="sr-only" aria-live="polite">{announcement(inn, lastBall)}</p>
       <span className="sr-only">Last ball: {lastBall ? ballLabel(lastBall) : 'none'}</span>

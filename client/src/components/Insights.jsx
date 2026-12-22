@@ -28,17 +28,19 @@ const overPoint = (legalBalls) => legalBalls / 6;
 function seriesOf(state) {
   return state.innings.map((inn) => {
     const overs = overByOver(inn);
+    const wickets = inn.fallOfWickets.map((w) => {
+      const [o, b] = w.overs.split('.').map(Number);
+      return { x: o + b / 6, y: w.runs, player: w.player };
+    });
+    const ends = overs.map((o) => ({
+      x: o.live ? overPoint(inn.legalBalls) : Math.min(o.over, overPoint(inn.legalBalls)), y: o.total,
+    }));
     return {
       inn,
       ...team(inn.battingTeam),
       overs,
-      points: [{ x: 0, y: 0 }, ...overs.map((o) => ({
-        x: o.live ? overPoint(inn.legalBalls) : Math.min(o.over, overPoint(inn.legalBalls)), y: o.total,
-      }))],
-      wickets: inn.fallOfWickets.map((w) => {
-        const [o, b] = w.overs.split('.').map(Number);
-        return { x: o + b / 6, y: w.runs, player: w.player };
-      }),
+      points: [{ x: 0, y: 0 }, ...ends, ...wickets].sort((p, q) => p.x - q.x || p.y - q.y),
+      wickets,
     };
   });
 }

@@ -55,6 +55,7 @@ export function Feed({ state, balls, summaries, liveFrom }) {
   }
   const keep = FILTERS.find((f) => f.id === filter).match;
   const mine = balls.filter((b) => b.run === state.run);
+  const newest = mine.at(-1)?.seq;
 
   const sections = state.innings.map((inn) => {
     const byOver = new Map();
@@ -91,7 +92,7 @@ export function Feed({ state, balls, summaries, liveFrom }) {
                 <span className="total">{team(inn.battingTeam).code} {over.total}/{over.down}</span>
               </header>
               <ol>
-                {byOver.get(over.over).map((ball) => <Ball key={ball.seq} ball={ball} fresh={ball.seq > liveFrom} />)}
+                {byOver.get(over.over).map((ball) => <Ball key={ball.seq} ball={ball} fresh={ball.seq === newest && ball.seq > liveFrom} />)}
               </ol>
             </div>
           ))}

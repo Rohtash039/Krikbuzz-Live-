@@ -5,7 +5,7 @@
 
 .overblock { margin-bottom: .75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 .overblock header { display: flex; align-items: center; gap: .7rem; padding: .55rem 1rem; background: color-mix(in srgb, var(--team) 14%, var(--surface)); border-bottom: 1px solid var(--line); font-size: .8rem; }
-.overblock header strong { text-transform: uppercase; letter-spacing: .07em; font-size: .72rem; }
+.overblock header strong { text-transform: uppercase; letter-spacing: .07em; font-size: .75rem; }
 .overblock header span { color: var(--muted); }
 .overblock header .total { margin-left: auto; color: var(--ink); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ball { display: grid; grid-template-columns: 34px 34px minmax(0, 1fr); gap: .65rem; align-items: start; padding: .8rem 1rem; }
@@ -13,15 +13,15 @@
 .ball.fresh { animation: arrive .5s var(--ease); }
 .ball-over { padding-top: .4rem; color: var(--muted); font-size: .78rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ball-text p { line-height: 1.45; }
-.ball-text small { display: flex; align-items: center; gap: .45rem; margin-top: .15rem; color: var(--muted); font-size: .74rem; }
-.ball-flag { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .1em; }
+.ball-text small { display: flex; align-items: center; gap: .45rem; margin-top: .15rem; color: var(--muted); font-size: .75rem; }
+.ball-flag { display: block; font-size: .75rem; text-transform: uppercase; letter-spacing: .1em; }
 .ball-w { background: linear-gradient(90deg, #e5334f24, transparent 70%); box-shadow: inset 3px 0 var(--wicket); }
 .ball-w .ball-flag { color: var(--bad); }
 .ball-six { background: linear-gradient(90deg, #7c3aed24, transparent 70%); box-shadow: inset 3px 0 var(--six); }
 .ball-six .ball-flag { color: #bfa3ff; }
 .ball-four { background: linear-gradient(90deg, #2563eb20, transparent 70%); box-shadow: inset 3px 0 var(--four); }
 .ball-four .ball-flag { color: #8cb6ff; }
-.ai { display: inline-flex; align-items: center; gap: .2rem; padding: 0 .35rem; border-radius: 5px; border: 1px solid #c3f53c66; color: var(--accent); font-size: .62rem; font-weight: 800; }
+.ai { display: inline-flex; align-items: center; gap: .2rem; padding: 0 .35rem; border-radius: 5px; border: 1px solid #c3f53c66; color: var(--accent); font-size: .75rem; font-weight: 800; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-12px); background-color: #c3f53c22; } }
 
 .summary { margin-bottom: .75rem; padding: 1rem; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent); background: linear-gradient(140deg, color-mix(in srgb, var(--team) 20%, var(--surface)), var(--surface) 65%); }
@@ -30,7 +30,7 @@
 .summary header p { font-size: .82rem; color: var(--muted); }
 .summary ol { display: grid; gap: .45rem; counter-reset: h; }
 .summary li { counter-increment: h; display: flex; gap: .6rem; font-size: .88rem; }
-.summary li::before { content: counter(h); flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #ffffff14; font-size: .7rem; font-weight: 800; }
+.summary li::before { content: counter(h); flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: #ffffff14; font-size: .75rem; font-weight: 800; }
 
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; flex-wrap: wrap; }
 .innings { padding: 0; overflow: hidden; }
@@ -44,9 +44,9 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 th, td { padding: .55rem .4rem; text-align: right; border-bottom: 1px solid var(--line); }
 th:first-child { text-align: left; padding-left: 1rem; }
 td:last-child, thead th:last-child { padding-right: 1rem; }
-thead th { font-size: .66rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
+thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 700; }
 tbody th { font-weight: 600; }
-tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: .72rem; }
+tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: .75rem; }
 td { color: var(--muted); }
 td.strong { color: var(--ink); font-weight: 800; font-size: .95rem; }
 tr.notout th small { color: var(--accent); }
@@ -67,7 +67,7 @@ tr.notout th small { color: var(--accent); }
 .legend i.wkt { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
 .plot { position: relative; }
 .plot svg { display: block; overflow: visible; touch-action: pan-y; }
-.plot text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.plot text { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .plot .endlabel { fill: var(--ink); font-weight: 800; }
 .plot .endlabel, .plot .reference text { paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
 .plot .grid { stroke: var(--line); }
@@ -86,7 +86,7 @@ tr.notout th small { color: var(--accent); }
 .h2h-teams span { display: flex; align-items: center; gap: .45rem; }
 .h2h { display: grid; grid-template-columns: 28px 1fr 76px 1fr 28px; align-items: center; gap: .5rem; min-height: 30px; font-variant-numeric: tabular-nums; }
 .h2h strong:last-child { text-align: right; }
-.h2h-label { text-align: center; font-size: .72rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
+.h2h-label { text-align: center; font-size: .75rem; color: var(--muted); font-weight: 600; white-space: nowrap; }
 .h2h-bar { display: flex; height: 8px; border-radius: 99px; background: var(--raised); overflow: hidden; }
 .h2h-bar.left { justify-content: flex-end; }
 .h2h-bar i { border-radius: 99px; transition: width .5s var(--ease); }
@@ -95,5 +95,5 @@ tr.notout th small { color: var(--accent); }
 .performers article { padding: .75rem; border-radius: var(--r-sm); background: linear-gradient(150deg, color-mix(in srgb, var(--team) 18%, var(--raised)), var(--raised)); }
 .performers article > div { display: flex; align-items: center; gap: .5rem; margin: .45rem 0; font-weight: 600; font-size: .85rem; line-height: 1.2; }
 .performers article > div small { display: block; font-weight: 500; }
-.performers small { color: var(--muted); font-size: .72rem; }
+.performers small { color: var(--muted); font-size: .75rem; }
 .performers article > strong { display: block; font-size: 1.6rem; font-weight: 850; letter-spacing: -.03em; line-height: 1.1; }

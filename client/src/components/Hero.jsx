@@ -85,8 +85,8 @@ function Chase({ inn }) {
 function Player({ inn, name, strike }) {
   const b = inn.batters[name];
   return (
-    <li>
-      <span className="who">{name}{strike && <em title="On strike">●<span className="sr-only">on strike</span></em>}</span>
+    <li className={strike ? 'striker' : undefined}>
+      <span className="who"><span className="name">{name}</span>{strike && <em className="strike">On strike</em>}</span>
       <span className="figs"><strong>{b.runs}</strong><small>{b.balls}b · SR {strikeRate(b)}</small></span>
     </li>
   );

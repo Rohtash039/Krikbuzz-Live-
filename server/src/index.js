@@ -1,5 +1,6 @@
 import http from 'node:http';
 import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
@@ -97,7 +98,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
-const dist = fileURLToPath(new URL('../../client/dist', import.meta.url));
+const dist = config.clientDist ? resolve(config.clientDist) : fileURLToPath(new URL('../../client/dist', import.meta.url));
 if (existsSync(dist)) {
   app.use(express.static(dist, {
     setHeaders: (res, file) => {

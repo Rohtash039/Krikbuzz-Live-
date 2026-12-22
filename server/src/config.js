@@ -17,6 +17,8 @@ export const config = {
   adminPassword: env.ADMIN_PASSWORD || null,
   tickMs: Math.min(Number(env.TICK_MS || 2000), 2900),
   simEnabled: env.SIM_ENABLED !== 'false',
+  // Only for tests, which build the client elsewhere so a running app keeps its own copy.
+  clientDist: env.CLIENT_DIST || null,
   commentaryWarmup: env.COMMENTARY_WARMUP !== 'false',
   llmProviders: [
     provider('primary', env.LLM_BASE_URL || 'https://api.groq.com/openai/v1', env.GROQ_API_KEY || env.LLM_API_KEY, {

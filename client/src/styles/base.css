@@ -11,7 +11,9 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; scrollbar-color: #2e3448 transparent; }
+* { scrollbar-width: thin; }
+small { font-size: .75rem; } /* the browser default can fall under 12px */
 body {
   margin: 0; min-height: 100dvh; background: var(--bg); color: var(--ink);
   font: 15px/1.5 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -20,7 +22,7 @@ body {
 h2, h3, h4, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 h3 { font-size: .95rem; font-weight: 700; letter-spacing: -.01em; display: flex; align-items: center; gap: .4rem; }
-h4 { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+h4 { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: default; }
@@ -43,12 +45,12 @@ input::placeholder { color: #737d94; }
 .btn:hover:not(:disabled) { background: var(--hover); }
 .btn:active:not(:disabled) { transform: scale(.97); }
 .btn:disabled { opacity: .55; }
-.btn-sm { min-height: 36px; padding: 0 .85rem; font-size: .82rem; }
+.btn-sm { min-height: 44px; padding: 0 .85rem; font-size: .82rem; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: #d4ff5c; }
 .wide { width: 100%; }
 .icon-btn {
-  display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--muted);
+  display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--muted);
   transition: background .15s, color .15s;
 }
 .icon-btn:hover { background: var(--hover); color: var(--ink); }
@@ -56,13 +58,13 @@ input::placeholder { color: #737d94; }
 
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 1rem; margin-bottom: .75rem; }
 .card > h3 { margin-bottom: .75rem; }
-.badge { padding: .1rem .45rem; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: .66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
-.label { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+.badge { padding: .1rem .45rem; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.label { font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
 .hint { color: var(--muted); font-size: .8rem; }
 .error { color: var(--bad); font-size: .85rem; margin: .5rem 0; }
 
 .segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); }
-.segmented button { min-height: 34px; padding: 0 .95rem; border-radius: 999px; font-size: .82rem; font-weight: 600; color: var(--muted); transition: background .15s, color .15s; }
+.segmented button { min-height: 44px; min-width: 44px; padding: 0 .95rem; border-radius: 999px; font-size: .82rem; font-weight: 600; color: var(--muted); transition: background .15s, color .15s; }
 .segmented button:hover { color: var(--ink); }
 .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .segmented.full { display: flex; }

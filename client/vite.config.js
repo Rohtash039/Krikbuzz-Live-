@@ -3,17 +3,19 @@ import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+const outDir = process.env.CLIENT_DIST ? resolve(process.env.CLIENT_DIST) : `${root}dist`;
 
 /** Gives the service worker the exact build files to cache, so the app works offline after one visit. */
 const precache = () => ({
   name: 'precache',
   closeBundle() {
-    const assets = fs.readdirSync(`${root}dist/assets`)
+    const assets = fs.readdirSync(`${outDir}/assets`)
       .filter((f) => !f.endsWith('.woff2') || f.startsWith('inter-latin-'))
       .map((f) => `/assets/${f}`);
-    const file = `${root}dist/sw.js`;
+    const file = `${outDir}/sw.js`;
     const version = createHash('sha1').update(assets.join()).digest('hex').slice(0, 8);
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
       .replace('/* __PRECACHE__ */', assets.map((a) => JSON.stringify(a)).join(', '))
@@ -28,5 +30,5 @@ export default defineConfig({
     fs: { allow: ['..'] },
     proxy: { '/api': 'http://localhost:3000', '/ws': { target: 'ws://localhost:3000', ws: true } },
   },
-  build: { outDir: 'dist', emptyOutDir: true },
+  build: { outDir, emptyOutDir: true },
 });

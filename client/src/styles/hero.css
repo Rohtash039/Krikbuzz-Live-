@@ -13,7 +13,7 @@
 .hero-empty { text-align: center; color: var(--muted); padding: 3rem 1rem; }
 .lastresult { display: flex; align-items: center; gap: .4rem; margin-bottom: .75rem; font-size: .78rem; font-weight: 600; color: var(--accent); }
 .hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: .9rem; }
-.pill { padding: .2rem .6rem; border-radius: 999px; background: #ffffff12; font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.pill { padding: .2rem .6rem; border-radius: 999px; background: #ffffff12; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .crr { font-size: .75rem; color: var(--muted); font-weight: 600; letter-spacing: .06em; }
 .crr strong { margin-left: .25rem; color: var(--ink); font-size: .95rem; font-variant-numeric: tabular-nums; }
 
@@ -42,31 +42,33 @@
 .meter { position: relative; height: 8px; border-radius: 99px; background: #ffffff17; }
 .meter span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .5s var(--ease); }
 .meter i { position: absolute; top: -3px; width: 2px; height: 14px; border-radius: 2px; background: var(--ink); transition: left .5s var(--ease); }
-.chase .meter-key { display: flex; justify-content: space-between; margin: .35rem 0 0; font-size: .72rem; color: var(--muted); }
+.chase .meter-key { display: flex; justify-content: space-between; margin: .35rem 0 0; font-size: .75rem; color: var(--muted); }
 
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 1rem; border-block: 1px solid var(--line); }
 .stat { padding: .6rem 0; text-align: center; }
 .stat + .stat { border-left: 1px solid var(--line); }
-.stat dt { font-size: .66rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; }
+.stat dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; }
 .stat dd { font-size: 1.05rem; font-weight: 750; font-variant-numeric: tabular-nums; }
 
 .crease { display: grid; gap: .6rem; margin-top: .9rem; }
 .crease ul { display: grid; gap: .35rem; align-content: start; }
 .crease li, .bowler { display: flex; align-items: center; gap: .6rem; min-height: 46px; padding: .35rem .75rem; border-radius: var(--r-sm); background: #00000038; }
 .crease .who { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.crease .who em { margin-left: .4rem; font-style: normal; font-size: .6rem; color: var(--accent); vertical-align: middle; }
+.crease .who .name { display: block; overflow: hidden; text-overflow: ellipsis; }
+.crease .who .strike { display: inline-block; font-style: normal; font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.crease li.striker { background: #c3f53c1a; box-shadow: inset 3px 0 var(--accent); }
 .crease .figs { margin-left: auto; display: flex; align-items: baseline; gap: .45rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .crease .figs strong { font-size: 1.15rem; }
-.crease .figs small { color: var(--muted); font-size: .72rem; }
+.crease .figs small { color: var(--muted); font-size: .75rem; }
 .vacant { color: var(--muted); font-style: italic; }
 .bowler { flex-wrap: wrap; row-gap: 0; }
 .bowler .label { width: 100%; }
 
-.thisover { display: flex; align-items: center; gap: .65rem; margin-top: .9rem; }
-.thisover .label { flex: none; min-width: 52px; }
-.thisover .balls { display: flex; gap: .3rem; overflow-x: auto; scrollbar-width: none; padding: 2px; }
+.thisover { display: grid; grid-template-columns: 1fr auto; grid-template-areas: 'label runs' 'balls balls'; align-items: center; gap: .45rem .65rem; margin-top: .9rem; }
+.thisover .label { grid-area: label; }
+.thisover .balls { grid-area: balls; display: flex; flex-wrap: wrap; gap: .3rem; }
 .thisover .balls .chip:not(.chip-next) { animation: drop .35s var(--ease); }
-.overruns { margin-left: auto; flex: none; font-size: .8rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.overruns { grid-area: runs; justify-self: end; font-size: .8rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .hero-compact { padding: .8rem 1rem; }
 .hero-compact .hero-top { margin-bottom: .5rem; }
@@ -96,6 +98,7 @@
 @media (min-width: 620px) { .hero { padding: 1.5rem; } }
 /* Side by side only when the card itself is wide enough, whatever the screen is. */
 @container (min-width: 540px) {
+  .thisover { grid-template-columns: minmax(52px, auto) 1fr auto; grid-template-areas: 'label balls runs'; }
   .crease { grid-template-columns: 1.35fr 1fr; }
   .bowler { align-content: center; }
 }

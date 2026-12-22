@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChartColumn, ClipboardList, MessagesSquare, Radio, RefreshCw, Sparkles, Target, WifiOff } from 'lucide-react';
 import { currentInnings } from '../../shared/scorecard.js';
 import { useMatch } from './useMatch.js';
+import { team } from './lib/teams.js';
 import { useMedia, usePredictions, useSession, useToasts } from './lib/hooks.js';
 import { Header } from './components/Header.jsx';
 import { Hero, MiniScore } from './components/Hero.jsx';
@@ -50,6 +51,13 @@ export function App() {
   const login = () => setAuthOpen(true);
   const loading = match.status === 'loading' && !match.state;
   const failed = match.status === 'error' && !match.state;
+
+  // The score in the browser tab, for fans who are looking at something else.
+  useEffect(() => {
+    document.title = inn
+      ? `${team(inn.battingTeam).code} ${inn.runs}/${inn.wickets} (${inn.overs}) · Krikbuzz Live`
+      : 'Krikbuzz Live';
+  }, [inn?.battingTeam, inn?.runs, inn?.wickets, inn?.overs]);
 
   // Phones: show the slim score once the hero has scrolled away.
   useEffect(() => {

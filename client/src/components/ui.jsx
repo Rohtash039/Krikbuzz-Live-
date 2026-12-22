@@ -16,7 +16,7 @@ const initials = (name = '?') => name.split(/\s+/).slice(0, 2).map((w) => w[0]).
 export function Avatar({ name, size = 32, seed = 0 }) {
   const hue = (Number(seed) * 67 + 200) % 360;
   return (
-    <span className="avatar" style={{ '--hue': hue, width: size, height: size, fontSize: size * 0.38 }} aria-hidden="true">
+    <span className="avatar" style={{ '--hue': hue, width: size, height: size, fontSize: Math.max(12, size * 0.38) }} aria-hidden="true">
       {initials(name)}
     </span>
   );

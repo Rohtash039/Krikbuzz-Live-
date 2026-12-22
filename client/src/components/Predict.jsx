@@ -84,7 +84,8 @@ export function Predict({ state, leaderboard, session, onLogin, predictions }) {
           </div>
           <span className="lockin">
             <Lock size={13} aria-hidden="true" />
-            {balls === null ? 'Open now' : balls > 0 ? `${balls} ball${balls === 1 ? '' : 's'} left` : 'Next ball'}
+            {balls === null ? 'Locks at the first ball'
+              : balls > 0 ? `Locks in ${balls} ball${balls === 1 ? '' : 's'}` : 'Locks on the next ball'}
           </span>
         </header>
         <Picker target={next} picked={picked(next)} onPick={choose} />

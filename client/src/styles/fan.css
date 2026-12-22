@@ -1,7 +1,7 @@
 /* Predictions, chat, ask, sign-in. */
 .mystats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
 .mystats div { padding: .6rem; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); text-align: center; }
-.mystats dt { font-size: .64rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; }
+.mystats dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; }
 .mystats dd { font-size: 1.4rem; font-weight: 850; letter-spacing: -.02em; }
 .inplay { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: .75rem; border-radius: var(--r-sm); background: #c3f53c17; border: 1px solid #c3f53c40; font-size: .85rem; }
 .inplay > span:last-child { margin-left: auto; color: var(--muted); }
@@ -10,7 +10,7 @@
 .nextover { border-color: #c3f53c4d; background: radial-gradient(120% 70% at 50% 0%, #c3f53c1c, transparent 70%), var(--surface); }
 .nextover header { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; }
 .nextover header p { color: var(--muted); font-size: .8rem; }
-.lockin { display: inline-flex; align-items: center; align-self: flex-start; gap: .3rem; padding: .2rem .55rem; border-radius: 999px; background: #ffb02022; color: var(--warn); font-size: .72rem; font-weight: 700; white-space: nowrap; min-width: 92px; justify-content: center; }
+.lockin { display: inline-flex; align-items: center; align-self: flex-start; gap: .3rem; padding: .2rem .55rem; border-radius: 999px; background: #ffb02022; color: var(--warn); font-size: .75rem; font-weight: 700; white-space: nowrap; min-width: 92px; justify-content: center; }
 .nextover .hint { margin-top: .7rem; }
 .nextover .wide { margin-top: .75rem; }
 fieldset { border: 0; padding: 0; margin: 0 0 .7rem; min-width: 0; }
@@ -20,7 +20,7 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .buckets button { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 76px; border-radius: var(--r-sm); background: var(--raised); border: 1px solid var(--line-strong); transition: transform .15s var(--ease), background .15s, border-color .15s; }
 .buckets button:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-2px); }
 .buckets button strong { font-size: 1.35rem; font-weight: 850; letter-spacing: -.02em; }
-.buckets button span { display: inline-flex; align-items: center; gap: .2rem; font-size: .68rem; font-weight: 600; color: var(--muted); }
+.buckets button span { display: inline-flex; align-items: center; gap: .2rem; font-size: .75rem; font-weight: 600; color: var(--muted); }
 .buckets button:disabled { opacity: .45; }
 .buckets button[aria-pressed="true"] { opacity: 1; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .buckets button[aria-pressed="true"] span { color: var(--on-accent); }
@@ -31,7 +31,7 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .podium li { display: flex; flex-direction: column; align-items: center; gap: .25rem; min-width: 0; padding: .7rem .35rem; border-radius: var(--r-sm); background: var(--raised); }
 .podium span:nth-child(2) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .8rem; font-weight: 600; }
 .podium strong { font-size: 1.15rem; font-weight: 850; }
-.podium i { font-style: normal; font-size: .66rem; font-weight: 800; padding: 0 .5rem; border-radius: 99px; background: #ffffff1a; }
+.podium i { font-style: normal; font-size: .75rem; font-weight: 800; padding: 0 .5rem; border-radius: 99px; background: #ffffff1a; }
 .podium .place-1 { order: 2; padding-block: 1.1rem .9rem; background: linear-gradient(180deg, #c3f53c2b, var(--raised)); border: 1px solid #c3f53c55; }
 .podium .place-1 i { background: var(--accent); color: var(--on-accent); }
 .podium .place-2 { order: 1; }
@@ -43,7 +43,7 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .ranks .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .history li { display: grid; grid-template-columns: 1fr auto auto; gap: .7rem; align-items: center; min-height: 38px; font-size: .84rem; }
 .history li + li { border-top: 1px solid var(--line); }
-.tag { min-width: 84px; text-align: center; padding: .1rem .5rem; border-radius: 99px; background: var(--raised); color: var(--muted); font-size: .72rem; font-weight: 700; }
+.tag { min-width: 84px; text-align: center; padding: .1rem .5rem; border-radius: 99px; background: var(--raised); color: var(--muted); font-size: .75rem; font-weight: 700; }
 .tag-good { background: #3ddc8422; color: var(--good); }
 .tag-near { background: #ffb02022; color: var(--warn); }
 
@@ -58,13 +58,13 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .msg.follows { margin-top: .2rem; }
 .msg > div { min-width: 0; max-width: 85%; }
 .msg .gap { flex: none; width: 30px; }
-.msg .meta { display: block; margin: 0 .2rem .15rem; font-size: .68rem; color: var(--muted); }
+.msg .meta { display: block; margin: 0 .2rem .15rem; font-size: .75rem; color: var(--muted); }
 .msg p { display: inline-block; padding: .45rem .75rem; border-radius: 4px 14px 14px; background: var(--raised); overflow-wrap: anywhere; font-size: .9rem; }
 .msg.own { justify-content: flex-end; text-align: right; }
 .msg.own p { border-radius: 14px 4px 14px 14px; background: var(--accent); color: var(--on-accent); font-weight: 500; text-align: left; }
-.newmsg { position: absolute; bottom: .4rem; left: 50%; translate: -50%; display: flex; align-items: center; gap: .3rem; padding: .35rem .8rem; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: .76rem; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
+.newmsg { min-height: 44px; position: absolute; bottom: .4rem; left: 50%; translate: -50%; display: flex; align-items: center; gap: .3rem; padding: .35rem .8rem; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-size: .76rem; font-weight: 700; box-shadow: var(--shadow); white-space: nowrap; }
 .quick { display: flex; gap: .35rem; overflow-x: auto; flex: none; padding: .7rem 2px .55rem; scrollbar-width: thin; }
-.quick button { flex: none; min-height: 34px; padding: 0 .8rem; border-radius: 99px; border: 1px solid var(--line-strong); font-size: .78rem; font-weight: 600; color: var(--muted); }
+.quick button { flex: none; min-height: 44px; padding: 0 .8rem; border-radius: 99px; border: 1px solid var(--line-strong); font-size: .78rem; font-weight: 600; color: var(--muted); }
 .quick button:hover:not(:disabled) { color: var(--ink); border-color: var(--accent); }
 .composer { display: flex; gap: .4rem; flex: none; }
 .composer input { border-radius: 99px; padding-inline: 1.1rem; }
@@ -78,7 +78,7 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .ask .q { width: fit-content; max-width: 85%; margin: 0 0 .6rem auto; padding: .45rem .8rem; border-radius: 14px 4px 14px 14px; background: var(--hover); font-size: .9rem; overflow-wrap: anywhere; }
 .reply { display: flex; gap: .55rem; }
 .reply > div { min-width: 0; padding: .55rem .8rem; border-radius: 4px 14px 14px; background: var(--raised); font-size: .9rem; }
-.reply small { display: flex; align-items: center; gap: .3rem; margin-top: .35rem; color: var(--muted); font-size: .68rem; font-weight: 700; }
+.reply small { display: flex; align-items: center; gap: .3rem; margin-top: .35rem; color: var(--muted); font-size: .75rem; font-weight: 700; }
 .reply small.grounded { color: var(--good); }
 .bot { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--accent); color: var(--on-accent); }
 .typing { display: flex; gap: 4px; padding: .35rem 0; }
@@ -97,5 +97,5 @@ dialog::backdrop { background: #04050acc; backdrop-filter: blur(6px); }
 .dialog-body input { color: var(--ink); font-size: .95rem; font-weight: 400; }
 .password { position: relative; display: block; }
 .password input { padding-right: 3rem; }
-.password button { position: absolute; right: 4px; top: 3px; width: 40px; height: 40px; display: grid; place-items: center; color: var(--muted); }
+.password button { position: absolute; right: 1px; top: 1px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
 .close { position: absolute; top: .8rem; right: .8rem; }

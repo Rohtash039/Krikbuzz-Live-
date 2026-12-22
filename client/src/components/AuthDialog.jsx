@@ -1,29 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, X } from 'lucide-react';
-import { signIn } from '../api.js';
+import { useEffect, useState } from 'react';
+import { api, signIn } from '../api.js';
 import { Logo } from './Header.jsx';
+import { Dialog } from './Dialog.jsx';
+import { PasswordField } from './PasswordField.jsx';
 
-export function AuthDialog({ open, onClose, onSession }) {
-  const ref = useRef(null);
+const SCREENS = {
+  login: ['Welcome back', 'Predict every over, climb the leaderboard and chat with other fans.', 'Log in'],
+  signup: ['Join the crowd', 'Predict every over, climb the leaderboard and chat with other fans.', 'Create account'],
+  forgot: ['Forgot your password?', 'Tell us your email and we will send a link to choose a new one.', 'Send the link'],
+  reset: ['Choose a new password', 'You will be logged out everywhere else.', 'Save password'],
+};
+
+export function AuthDialog({ open, resetToken, onClose, onSession }) {
   const [mode, setMode] = useState('login');
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [reveal, setReveal] = useState(false);
+  const [title, intro, action] = SCREENS[mode];
 
+  const choose = (next, message = '') => { setMode(next); setError(''); setNote(message); };
   useEffect(() => {
-    if (open) ref.current.showModal();
-    else ref.current.close();
-  }, [open]);
+    if (resetToken) choose('reset');
+  }, [resetToken]);
 
   async function submit(event) {
     event.preventDefault();
+    const form = event.target;
+    const body = Object.fromEntries(new FormData(form));
     setBusy(true);
     setError('');
+    setNote('');
     try {
-      const body = Object.fromEntries(new FormData(event.target));
-      onSession(await signIn(mode, body));
-      event.target.reset();
-      onClose();
+      if (mode === 'forgot') {
+        await api('/auth/forgot', { body });
+        choose('login', 'If that email has an account, a link is on its way.');
+      } else if (mode === 'reset') {
+        await api('/auth/reset', { body: { ...body, token: resetToken } });
+        choose('login', 'Password changed. Log in with the new one.');
+      } else {
+        onSession(await signIn(mode, body));
+        onClose();
+      }
+      form.reset();
     } catch (e) {
       setError(e.message);
     } finally {
@@ -31,43 +49,37 @@ export function AuthDialog({ open, onClose, onSession }) {
     }
   }
 
-  const choose = (next) => { setMode(next); setError(''); };
-
   return (
-    <dialog ref={ref} onClose={onClose} aria-labelledby="auth-title"
-      onClick={(e) => e.target === ref.current && onClose()}>
-      <div className="dialog-body">
-        <button type="button" className="icon-btn close" onClick={onClose} aria-label="Close"><X size={18} aria-hidden="true" /></button>
-        <Logo size={44} />
-        <h2 id="auth-title">{mode === 'login' ? 'Welcome back' : 'Join the crowd'}</h2>
-        <p>Predict every over, climb the leaderboard and chat with other fans.</p>
+    <Dialog open={open} onClose={onClose} labelledBy="auth-title">
+      <Logo size={44} />
+      <h2 id="auth-title">{title}</h2>
+      <p>{intro}</p>
 
+      {(mode === 'login' || mode === 'signup') && (
         <div className="segmented full" role="group" aria-label="Account">
           <button type="button" aria-pressed={mode === 'login'} onClick={() => choose('login')}>Log in</button>
           <button type="button" aria-pressed={mode === 'signup'} onClick={() => choose('signup')}>Sign up</button>
         </div>
+      )}
 
-        <form onSubmit={submit}>
-          {mode === 'signup' && (
-            <label>Name<input name="name" required maxLength={40} autoComplete="nickname" placeholder="What fans will see" /></label>
-          )}
+      <form key={mode} onSubmit={submit}>
+        {mode === 'signup' && (
+          <label>Name<input name="name" required maxLength={40} autoComplete="nickname" placeholder="What fans will see" /></label>
+        )}
+        {mode !== 'reset' && (
           <label>Email<input name="email" type="email" required autoComplete="email" placeholder="you@example.com" /></label>
-          <label>Password
-            <span className="password">
-              <input name="password" type={reveal ? 'text' : 'password'} required minLength={mode === 'signup' ? 6 : 1}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                placeholder={mode === 'signup' ? 'At least 6 characters' : ''} />
-              <button type="button" onClick={() => setReveal((r) => !r)} aria-label={reveal ? 'Hide password' : 'Show password'}>
-                {reveal ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
-              </button>
-            </span>
-          </label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="btn btn-primary wide" disabled={busy}>
-            {busy ? 'One moment…' : mode === 'login' ? 'Log in' : 'Create account'}
-          </button>
-        </form>
-      </div>
-    </dialog>
+        )}
+        {mode !== 'forgot' && (
+          <PasswordField label={mode === 'reset' ? 'New password' : 'Password'} fresh={mode !== 'login'} />
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+        {note && <p className="note" role="status">{note}</p>}
+        <button type="submit" className="btn btn-primary wide" disabled={busy}>{busy ? 'One moment…' : action}</button>
+        {mode === 'login' && <button type="button" className="link" onClick={() => choose('forgot')}>Forgot your password?</button>}
+        {(mode === 'forgot' || mode === 'reset') && (
+          <button type="button" className="link" onClick={() => choose('login')}>Back to log in</button>
+        )}
+      </form>
+    </Dialog>
   );
 }

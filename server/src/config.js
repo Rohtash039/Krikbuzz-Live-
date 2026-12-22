@@ -45,6 +45,13 @@ export const config = {
       moderation: env.LLM_FALLBACK_MODEL,
     }),
   ].filter(Boolean),
+  // Account email. Without a provider, development logs the links and production sends none.
+  appUrl: env.APP_URL || env.RENDER_EXTERNAL_URL || null,
+  brevoApiKey: env.BREVO_API_KEY || null,
+  brevoApiUrl: env.BREVO_API_URL || 'https://api.brevo.com',
+  emailFrom: env.EMAIL_FROM || null,
+  emailDailyCap: Number(env.EMAIL_DAILY_CAP ?? 300),
+  emailResetReserve: Number(env.EMAIL_RESET_RESERVE ?? 50),
   // Per minute, except wsOpen (sockets at once). See limits.js.
   limits: Object.fromEntries(Object.entries({
     loginPerUser: ['LIMIT_LOGIN_PER_USER', 10], // one email from one address

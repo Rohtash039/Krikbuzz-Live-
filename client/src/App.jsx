@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ChartColumn, ClipboardList, MessagesSquare, Radio, RefreshCw, Sparkles, Target, WifiOff } from 'lucide-react';
 import { currentInnings } from '../../shared/scorecard.js';
 import { useMatch } from './useMatch.js';
-import { signOut } from './api.js';
+import { confirmEmail, signOut } from './api.js';
+import { useEmailLink } from './lib/emailLink.js';
+import { AccountDialog } from './components/AccountDialog.jsx';
 import { team } from './lib/teams.js';
 import { useMedia, usePredictions, useSession, useToasts } from './lib/hooks.js';
 import { Header } from './components/Header.jsx';
@@ -43,6 +45,8 @@ export function App() {
   const [fanTab, setFanTab] = useState('predict');
   const [phoneTab, setPhoneTab] = useState('live');
   const [authOpen, setAuthOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const link = useEmailLink();
   const [askLog, setAskLog] = useState([]);
   const [scrolled, setScrolled] = useState(false);
   const heroEnd = useRef(null);
@@ -52,6 +56,13 @@ export function App() {
   const login = () => setAuthOpen(true);
   const loading = match.status === 'loading' && !match.state;
   const failed = match.status === 'error' && !match.state;
+
+  useEffect(() => {
+    if (link?.kind === 'reset') setAuthOpen(true);
+    if (link?.kind === 'verify') {
+      confirmEmail(link.token).then(() => notify('Email confirmed.', 'good'), (e) => notify(e.message, 'bad'));
+    }
+  }, [link]);
 
   // The score in the browser tab, for fans who are looking at something else.
   useEffect(() => {
@@ -92,6 +103,7 @@ export function App() {
     <>
       <a className="skip" href="#main">Skip to content</a>
       <Header status={match.status} matchNumber={match.state?.run} session={session} onLogin={login}
+        onAccount={() => setAccountOpen(true)}
         onLogout={(options) => signOut(options).catch((e) => notify(e.message, 'bad'))} notify={notify} />
 
       {banner && (
@@ -153,8 +165,9 @@ export function App() {
       )}
 
       <Toasts toasts={toasts} />
-      <AuthDialog open={authOpen} onClose={() => setAuthOpen(false)}
+      <AuthDialog open={authOpen} resetToken={link?.kind === 'reset' ? link.token : null} onClose={() => setAuthOpen(false)}
         onSession={(s) => notify(`Welcome, ${s.user.name}.`, 'good')} />
+      <AccountDialog open={accountOpen} session={session} onClose={() => setAccountOpen(false)} notify={notify} />
     </>
   );
 }

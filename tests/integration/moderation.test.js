@@ -24,7 +24,7 @@ const fan = async (name) => (await server.call('/api/auth/signup', {
 })).body.token;
 const post = (token, text) => server.call('/api/matches/demo/chat', { token, body: { text } });
 const history = async () => (await server.call('/api/matches/demo/chat')).body.messages.map((m) => m.text);
-const jobs = async () => (await sql(url, `SELECT count(*)::int AS n FROM jobs`))[0].n;
+const jobs = async () => (await sql(url, `SELECT count(*)::int AS n FROM jobs WHERE kind = 'moderate'`))[0].n;
 
 test('a message the model could not check in time is posted, then retracted for everyone', async () => {
   const token = await fan('late');

@@ -21,3 +21,8 @@ Things the current README says that are no longer true (branch `production`, Pha
   the UI no longer keeps tokens in storage. New: `/api/auth/refresh`, `/logout`, `/logout-all`.
 - **Database TLS:** verified for hosted databases; `DATABASE_CA` or `DATABASE_TLS_INSECURE`.
 - **Headers:** strict CSP, HSTS in production. `CLIENT_IP_HEADER` behind a proxy.
+- **Accounts:** email verification (never required), forgot/reset, change password, rename,
+  data export, account deletion. New: `/api/auth/{verify,resend,forgot,reset,change-password}`,
+  `PATCH|DELETE /api/me`, `GET /api/me/export`.
+- **Email:** development logs the link; production needs `BREVO_API_KEY`, `EMAIL_FROM` and a public
+  URL. Real delivery has not been tried.

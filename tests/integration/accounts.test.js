@@ -66,7 +66,7 @@ test('an expired link is refused', async () => {
 test('changing the password needs the old one and keeps only this session', async () => {
   const user = await fan();
   const elsewhere = (await login(user.email, 'secret123')).body.token;
-  assert.equal((await post('change-password', { currentPassword: 'wrong-one', newPassword: 'brand-new-pass' }, user.token)).status, 401);
+  assert.equal((await post('change-password', { currentPassword: 'wrong-one', newPassword: 'brand-new-pass' }, user.token)).status, 403);
   assert.equal((await post('change-password', { currentPassword: 'secret123', newPassword: 'brand-new-pass' }, user.token)).status, 200);
   assert.equal((await server.call('/api/auth/me', { token: user.token })).status, 200);
   assert.equal((await server.call('/api/auth/me', { token: elsewhere })).status, 401);
@@ -111,7 +111,7 @@ test('deleting an account removes their data and their messages from open screen
   await new Promise((resolve, reject) => { ws.on('open', resolve); ws.on('error', reject); });
 
   const remove = (password) => server.call('/api/me', { method: 'DELETE', token: user.token, body: { password } });
-  assert.equal((await remove('wrong-one')).status, 401);
+  assert.equal((await remove('wrong-one')).status, 403);
   assert.equal((await remove('secret123')).status, 200);
   await waitFor(() => events.some((e) => e.type === 'chat_removed'));
   ws.close();
@@ -140,7 +140,7 @@ test('in production with no email provider, everyone gets the same answer and no
   assert.doesNotMatch(server.logs(), /#(reset|verify)=/);
 });
 
-test('with a Brevo key, mail goes to their API, within the daily cap and not to test domains', async () => {
+test('with a Brevo key: their API, a daily cap with room kept for resets, no test domains', async () => {
   const sent = [];
   const brevo = http.createServer((req, res) => {
     let body = '';
@@ -150,16 +150,20 @@ test('with a Brevo key, mail goes to their API, within the daily cap and not to 
   await new Promise((resolve) => brevo.listen(0, resolve));
   await server.stop();
   await sql(url, 'DELETE FROM llm_usage');
+  await sql(url, 'DELETE FROM jobs'); // nothing left over from the earlier servers
   server = await startServer(url, {
     ...env, BREVO_API_KEY: 'brevo-test-key', EMAIL_FROM: 'hello@krik.dev', APP_URL: 'https://krik.example.org',
-    BREVO_API_URL: `http://localhost:${brevo.address().port}`, EMAIL_DAILY_CAP: '2',
+    BREVO_API_URL: `http://localhost:${brevo.address().port}`, EMAIL_DAILY_CAP: '3', EMAIL_RESET_RESERVE: '1',
   });
   await server.call('/api/auth/signup', { body: { email: 'robot@load.test', password: 'secret123', name: 'Robot' } });
   const users = [await fan(), await fan(), await fan()];
   await waitFor(() => sent.length >= 2);
   await new Promise((r) => setTimeout(r, 3000));
+  assert.equal(sent.length, 2, 'the last place is kept for resets');
+  await post('forgot', { email: users[2].email });
+  await waitFor(() => sent.length === 3);
+  assert.match(sent[2].textContent, /#reset=/);
   brevo.close();
-  assert.equal(sent.length, 2, 'the cap');
   assert.equal(sent[0].key, 'brevo-test-key');
   assert.equal(sent[0].sender.email, 'hello@krik.dev');
   assert.equal(sent[0].to[0].email, users[0].email);

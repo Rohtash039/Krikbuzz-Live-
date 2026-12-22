@@ -19,7 +19,7 @@ export const session = {
 function adopt(next) {
   token = next?.token ?? null;
   const user = next?.user ?? null;
-  if (user?.id !== current?.user.id || user?.name !== current?.user.name || user?.role !== current?.user.role) {
+  if (['id', 'name', 'role', 'emailVerified'].some((key) => user?.[key] !== current?.user[key])) {
     current = user && { user };
     listeners.forEach((listener) => listener());
   }
@@ -92,5 +92,18 @@ export async function signOut({ everywhere = false } = {}) {
   } catch (e) {
     if (e.status !== 401) throw e; // offline: still signed in, so say so
   }
+  adopt(null);
+}
+
+export const updateUser = (user) => adopt({ token, user });
+
+export async function confirmEmail(linkToken) {
+  await api('/auth/verify', { body: { token: linkToken } });
+  await renewal; // one already under way would still say "not confirmed"
+  await renew();
+}
+
+export async function deleteAccount(password) {
+  await api('/me', { method: 'DELETE', body: { password } });
   adopt(null);
 }

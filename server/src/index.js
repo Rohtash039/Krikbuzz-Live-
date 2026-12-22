@@ -23,6 +23,8 @@ import { leaderboard } from './core/predictions.js';
 import { initPush, notifyWicket } from './push.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
+import { meRoutes } from './routes/me.js';
+import { deliverEmails, mailAvailable } from './core/mail.js';
 
 const report = (label) => (err) => console.error(`${label}:`, err.message);
 
@@ -49,6 +51,18 @@ if (llmEnabled()) {
   setInterval(() => recheck({ onRemove }).catch(report('moderation')), 3000).unref();
 } else {
   console.warn('moderation: no LLM key, so only the local rules apply and nothing is rechecked');
+}
+
+if (mailAvailable()) {
+  let sending = false;
+  setInterval(async () => {
+    if (sending) return;
+    sending = true;
+    await deliverEmails().catch(report('email'));
+    sending = false;
+  }, 1000).unref();
+} else {
+  console.warn('email: no provider configured, so verification and password reset are unavailable');
 }
 
 // Side effects of a new ball. None of these are awaited by the feed.
@@ -95,6 +109,7 @@ app.use(express.json({ limit: '10kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
+app.use('/api/me', meRoutes);
 app.use('/api/matches', matchRoutes);
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 

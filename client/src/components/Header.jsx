@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, MonitorX, User } from 'lucide-react';
+import { LogOut, MonitorX, Settings, User } from 'lucide-react';
 import { Alerts } from './Alerts.jsx';
 import { Avatar } from './ui.jsx';
 
@@ -16,7 +16,7 @@ export function Logo({ size = 30 }) {
 
 const STATUS = { live: 'Live', loading: 'Connecting', reconnecting: 'Reconnecting', error: 'Offline' };
 
-export function Header({ status, matchNumber, session, onLogin, onLogout, notify }) {
+export function Header({ status, matchNumber, session, onLogin, onLogout, onAccount, notify }) {
   const leave = (options) => { setMenu(false); onLogout(options); };
   const [menu, setMenu] = useState(false);
   const box = useRef(null);
@@ -56,6 +56,9 @@ export function Header({ status, matchNumber, session, onLogin, onLogout, notify
                 <strong>{session.user.name}</strong>
                 <span>{session.user.email}</span>
                 {session.user.role === 'admin' && <span className="badge">Admin</span>}
+                <button type="button" onClick={() => { setMenu(false); onAccount(); }}>
+                  <Settings size={16} aria-hidden="true" /> Account settings
+                </button>
                 <button type="button" onClick={() => leave()}>
                   <LogOut size={16} aria-hidden="true" /> Log out
                 </button>

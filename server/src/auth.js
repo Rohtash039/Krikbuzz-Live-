@@ -5,6 +5,8 @@ import { config } from './config.js';
 import { query } from './db/pool.js';
 import { HttpError } from './http.js';
 import { sessionUser, endUserSessions } from './core/sessions.js';
+import { blocklisted } from './ai/moderation.js';
+import { limit } from './limits.js';
 
 // Async scrypt runs on the libuv pool, so signups never stall ball delivery. Only a few run at
 // once: the pool is small and shared, and a burst of signups must not take all of it.
@@ -38,7 +40,36 @@ export async function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(actual, Buffer.from(key, 'hex'));
 }
 
-export const publicUser = ({ id, email, name, role }) => ({ id, email, name, role });
+export const publicUser = (u) => ({
+  id: u.id, email: u.email, name: u.name, role: u.role,
+  emailVerified: Boolean(u.emailVerified ?? u.email_verified_at),
+});
+
+export function newPassword(value) {
+  if (typeof value !== 'string' || value.length < 6 || value.length > 200) {
+    throw new HttpError(400, 'Password must be at least 6 characters');
+  }
+  return value;
+}
+
+export function displayName(value) {
+  const name = typeof value === 'string' ? value.trim() : '';
+  if (!name || name.length > 40) throw new HttpError(400, 'Name is required (up to 40 characters)');
+  // The local rules only: asking the model for every signup would use up its daily allowance.
+  if (blocklisted(name)) throw new HttpError(422, 'Please choose a different name');
+  return name;
+}
+
+const confirmLimit = limit('confirm-password', config.limits.loginPerUser, 'Too many attempts, try again in a minute');
+
+/** For actions that ask for the password again. 403, not 401: the session itself is fine. */
+export async function confirmPassword(userId, password) {
+  await confirmLimit(String(userId));
+  const { rows: [row] } = await query('SELECT password_hash FROM users WHERE id = $1', [userId]);
+  if (typeof password !== 'string' || !row || !(await verifyPassword(password, row.password_hash))) {
+    throw new HttpError(403, 'That password is not right');
+  }
+}
 
 // Checked against when the email is unknown, so that answer takes as long as any other. Made at
 // start-up: made on demand, one "server is busy" would be remembered and repeated for ever.

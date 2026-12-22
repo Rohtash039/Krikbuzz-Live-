@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
 import { HttpError } from './http.js';
+import { securityHeaders, noStore } from './security.js';
 import { pool, query } from './db/pool.js';
 import { migrate } from './db/migrate.js';
 import { seedAdmin } from './auth.js';
@@ -86,10 +87,8 @@ onMessage(async (message) => {
 
 const app = express();
 app.disable('x-powered-by');
-app.use((_req, res, next) => {
-  res.set({ 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' });
-  next();
-});
+app.use(securityHeaders);
+app.use(['/api/auth', '/api/me', '/api/admin'], noStore);
 app.use(express.json({ limit: '10kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));

@@ -17,6 +17,7 @@ function provider(name, baseUrl, apiKey, models) {
 }
 
 export const config = {
+  production,
   port: Number(env.PORT || 3000),
   databaseUrl: env.DATABASE_URL || 'postgres://krik:krik@localhost:5433/krik',
   redisUrl: env.REDIS_URL || null,

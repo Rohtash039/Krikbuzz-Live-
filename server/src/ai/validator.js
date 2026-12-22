@@ -45,7 +45,9 @@ const BY_OUTCOME = {
 export function vocabularyFor(key) {
   const [kind] = key.split(':');
   const specific = BY_OUTCOME[key] ?? BY_OUTCOME[kind] ?? '';
-  return new Set([...COMMON, ...words(specific)]);
+  // An extra worth exactly one run may say so.
+  const one = /^(wide|noball|bye|legbye):1$/.test(key) ? ' one single' : '';
+  return new Set([...COMMON, ...words(specific + one)]);
 }
 
 // A run-out is not the bowler's wicket, so a line about one never names them.

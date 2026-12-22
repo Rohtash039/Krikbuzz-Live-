@@ -80,6 +80,13 @@ test('lines from the pilot that claim things one ball cannot show are rejected',
   assert.equal(templateProblem('{batter} is held scoreless this ball.', 'dot'), null);
 });
 
+test('a one-run extra may say "one", and only when it was one', () => {
+  for (const key of ['wide:1', 'noball:1', 'legbye:1']) {
+    assert.equal(templateProblem('One extra run from {bowler}.', key), null, key);
+  }
+  assert.match(templateProblem('One extra run from {bowler}.', 'wide:5'), /one/);
+});
+
 test('word-salad around "dot" is rejected', () => {
   for (const line of ['{batter} gets a ball from {bowler} had dot.', '{batter} takes a delivery from {bowler} – dot.',
     '{batter} meets {bowler} and the delivery is dot.']) assert.notEqual(templateProblem(line, 'dot'), null, line);

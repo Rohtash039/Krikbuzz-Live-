@@ -10,6 +10,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const arrivals = new Map(); // seq -> arrival times
 let running = true;
+const signed = {}; // signup status -> count
 
 function client(id) {
   const self = { id, last: null, gaps: 0, received: 0, replayed: new Set() };
@@ -42,7 +43,8 @@ async function signups() {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ email: `load-${Date.now()}-${n++}@test.local`, password: 'secret123', name: 'load' }),
-    }).catch(() => {})));
+    }).then((res) => res.status, () => 'network error')
+      .then((status) => { signed[status] = (signed[status] ?? 0) + 1; })));
     await sleep(1000);
   }
 }
@@ -81,8 +83,9 @@ console.log({
   spreadMs: spread,
   delayMsP50: delays[Math.floor(delays.length / 2)],
   delayMsP99: delays[Math.floor(delays.length * 0.99)],
+  signups: signed,
 });
 
-const ok = gaps === 0 && spread < 1000 && full.length > 0 && Math.max(...lasts) - Math.min(...lasts) <= 1;
+const ok = gaps === 0 && Object.keys(signed).join() === '200' && spread < 1000 && full.length > 0 && Math.max(...lasts) - Math.min(...lasts) <= 1;
 console.log(ok ? 'PASS' : 'FAIL');
 process.exit(ok ? 0 : 1);

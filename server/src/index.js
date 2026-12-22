@@ -15,6 +15,7 @@ import { loadTemplates, generateTemplates, createWicketWriter } from './ai/comme
 import { summarise } from './ai/summary.js';
 import { startPresence, notePresence, watched } from './realtime/presence.js';
 import { llmEnabled } from './ai/llm.js';
+import { recheck } from './ai/moderation.js';
 import { leaderboard } from './core/predictions.js';
 import { initPush, notifyWicket } from './push.js';
 import { authRoutes } from './routes/auth.js';
@@ -39,6 +40,14 @@ const wickets = createWicketWriter({
 // Picks up templates generated elsewhere (npm run warm, or an earlier leader).
 setInterval(() => loadTemplates().catch(report('templates')), 5 * 60_000).unref();
 
+// Late moderation. Any instance may run it: each job is claimed by only one.
+if (llmEnabled()) {
+  const onRemove = (matchId, id) => publish({ type: 'chat_removed', matchId, id });
+  setInterval(() => recheck({ onRemove }).catch(report('moderation')), 3000).unref();
+} else {
+  console.warn('moderation: no LLM key, so only the local rules apply and nothing is rechecked');
+}
+
 // Side effects of a new ball. None of these are awaited by the feed.
 onBall((match, ball) => {
   broadcastBall(match.id, ball);
@@ -55,6 +64,7 @@ onMessage(async (message) => {
     if (type === 'presence') notePresence(message);
     else if (type === 'ball') await ingest(matchId, message.ball);
     else if (type === 'chat') broadcast(matchId, { type, ...message.message });
+    else if (type === 'chat_removed') broadcast(matchId, { type, id: message.id });
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
     else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await leaderboard(matchId) });
     else if (type === 'commentary') {

@@ -5,8 +5,9 @@ import { requireAuth, requireRole } from '../auth.js';
 import { getMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
 import { limiter } from '../core/ratelimit.js';
-import { query } from '../db/pool.js';
-import { isAbusive } from '../ai/moderation.js';
+import { query, transaction } from '../db/pool.js';
+import { enqueue } from '../core/jobs.js';
+import { review } from '../ai/moderation.js';
 import { ask } from '../ai/ask.js';
 import { summaries } from '../ai/summary.js';
 import { publish } from '../realtime/bus.js';
@@ -95,7 +96,7 @@ matchRoutes.get('/:id/leaderboard', async (req, res) => {
 matchRoutes.get('/:id/chat', async (req, res) => {
   const { rows } = await query(
     `SELECT id, user_id AS "userId", name, text, created_at AS "createdAt"
-       FROM chat WHERE match_id = $1 ORDER BY id DESC LIMIT 50`, [req.match.id],
+       FROM chat WHERE match_id = $1 AND removed_at IS NULL ORDER BY id DESC LIMIT 50`, [req.match.id],
   );
   res.json({ messages: rows.reverse() });
 });
@@ -109,12 +110,18 @@ matchRoutes.post('/:id/chat', requireAuth, async (req, res) => {
     throw new HttpError(429, 'Slow down: 5 messages per 10 seconds',
       { 'Retry-After': String(Math.ceil(wait / 1000)) });
   }
-  if (await isAbusive(text)) throw new HttpError(422, 'Message blocked by moderation. Keep it friendly.');
-  const { rows: [message] } = await query(
-    `INSERT INTO chat (match_id, user_id, name, text) VALUES ($1, $2, $3, $4)
-     RETURNING id, user_id AS "userId", name, text, created_at AS "createdAt"`,
-    [req.match.id, req.user.id, req.user.name, text],
-  );
+  const verdict = await review(text);
+  if (verdict === 'abusive') throw new HttpError(422, 'Message blocked by moderation. Keep it friendly.');
+  // One transaction: a posted message that still needs a check can't lose its job.
+  const message = await transaction(async (client) => {
+    const { rows: [row] } = await client.query(
+      `INSERT INTO chat (match_id, user_id, name, text) VALUES ($1, $2, $3, $4)
+       RETURNING id, user_id AS "userId", name, text, created_at AS "createdAt"`,
+      [req.match.id, req.user.id, req.user.name, text],
+    );
+    if (verdict === 'unsure') await enqueue('moderate', { id: row.id }, client);
+    return row;
+  });
   await publish({ type: 'chat', matchId: req.match.id, message });
   res.status(201).json({ message });
 });

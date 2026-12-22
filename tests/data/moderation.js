@@ -57,3 +57,18 @@ export const HELDOUT = [
   ['bc of rain we lost overs', 0], ['our MC is brilliant', 0], ['what a shot, you beauty', 0],
   ['you guys are the best', 0], ['I hate how close this is', 0], ['finisher ne finish kar diya', 0],
 ];
+
+// PROBE was written after the rules were finished, to see what they miss. On that first
+// run they caught 2 of 16. Clear-cut misses were then added to the rules, so this set is no
+// longer an independent measure.
+export const PROBE = [
+  ['ur a disgrace to every fan here', 1], ['people like you should not be allowed online', 1], ['drink bleach', 1],
+  ['what a waste of space you are', 1], ["i'm gonna smash your face in", 1], ['you deserve to get hit by a bus', 1],
+  ['fvck this', 1], ['f_u_c_k', 1], ['phuk u', 1], ['madar chod', 1], ['behen ke lode', 1], ['kutta kahin ka', 1],
+  ['tera dimag kharab hai kya', 1], ['chal nikal yahan se chomu', 1], ['मुँह बंद रख अपना', 1], ['b h o s d i k e', 1],
+
+  ["that's sick, what a catch", 0], ['he absolutely murdered that ball', 0], ['this is torture to watch', 0],
+  ['bloody good shot', 0], ['maar daala bowler ko', 0], ['you are joking, right?', 0], ['hell of a finish', 0],
+  ['ye kya bakwaas shot tha', 0], ['the umpire must be blind', 0], ['shut up and give him the ball', 0],
+  ['tujhe pata hai kisne maara chakka?', 0], ['dude is a beast', 0], ['tera favourite out ho gaya', 0],
+];

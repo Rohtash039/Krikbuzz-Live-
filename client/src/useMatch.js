@@ -69,6 +69,8 @@ export function useMatch() {
         patch((d) => ({ balls: d.balls.map((b) => (b.seq === msg.ballSeq ? { ...b, commentary: msg.text, commentarySource: msg.source ?? 'ai_live' } : b)) }));
       } else if (msg.type === 'chat') {
         patch((d) => (d.chat.some((m) => m.id === msg.id) ? {} : { chat: [...d.chat, msg].slice(-CHAT) }));
+      } else if (msg.type === 'chat_removed') {
+        patch((d) => ({ chat: d.chat.filter((m) => m.id !== msg.id) }));
       } else if (msg.type === 'leaderboard') {
         patch(() => ({ leaderboard: msg.leaderboard }));
       } else if (msg.type === 'summary') {

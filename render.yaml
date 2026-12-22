@@ -2,6 +2,7 @@ services:
   - type: web
     name: krikbuzz-live
     runtime: node
+    branch: production
     plan: free
     region: singapore
     buildCommand: npm ci --include=dev && npm run build

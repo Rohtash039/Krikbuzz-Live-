@@ -2,15 +2,19 @@ import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { HttpError } from '../http.js';
 import { hashPassword, checkPassword, publicUser, requireAuth, bearerSession } from '../auth.js';
-import { limiter } from '../core/ratelimit.js';
+import { limit, perAddress, limits } from '../limits.js';
+import { clientIp } from '../client-ip.js';
 import { accessToken, startSession, rotate, sessionUser, sessionOfToken, endSession, endUserSessions } from '../core/sessions.js';
 import { refreshCookie, setRefreshCookie, clearRefreshCookie, sameOrigin } from '../cookies.js';
 
 export const authRoutes = Router();
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// Keyed by email, not IP: many fans (and load tests) share one address.
-const loginLimit = limiter('login', 10, 60_000);
+const TRIES = 'Too many attempts, try again in a minute';
+// By email and address together: guessing from one place cannot lock the owner out elsewhere.
+const loginByUser = limit('login-user', limits.loginPerUser, TRIES);
+const loginByAddress = perAddress('login-ip', limits.loginPerIp, TRIES);
+const signupByAddress = perAddress('signup-ip', limits.signupPerIp, TRIES);
 
 function credentials(body = {}, minLength = 1) {
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
@@ -29,7 +33,7 @@ async function signIn(req, res, user) {
   res.json({ token: accessToken(user.id, sessionId), user: publicUser(user) });
 }
 
-authRoutes.post('/signup', async (req, res) => {
+authRoutes.post('/signup', signupByAddress, async (req, res) => {
   const { email, password } = credentials(req.body, 6);
   const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
   if (!name || name.length > 40) throw new HttpError(400, 'Name is required (up to 40 characters)');
@@ -43,9 +47,9 @@ authRoutes.post('/signup', async (req, res) => {
   await signIn(req, res, rows[0]);
 });
 
-authRoutes.post('/login', async (req, res) => {
+authRoutes.post('/login', loginByAddress, async (req, res) => {
   const { email, password } = credentials(req.body);
-  if (await loginLimit(email)) throw new HttpError(429, 'Too many attempts, try again in a minute');
+  await loginByUser(`${email}|${clientIp(req)}`);
   const { rows: [user] } = await query(
     'SELECT *, (banned_until > now()) IS TRUE AS banned FROM users WHERE email = $1', [email]);
   // The same work and the same answer whether or not the email exists.

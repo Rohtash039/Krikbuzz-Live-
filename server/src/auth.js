@@ -6,8 +6,25 @@ import { query } from './db/pool.js';
 import { HttpError } from './http.js';
 import { sessionUser, endUserSessions } from './core/sessions.js';
 
-// Async scrypt runs on the libuv pool, so signups never stall ball delivery.
-const scrypt = promisify(crypto.scrypt);
+// Async scrypt runs on the libuv pool, so signups never stall ball delivery. Only a few run at
+// once: the pool is small and shared, and a burst of signups must not take all of it.
+const derive = promisify(crypto.scrypt);
+let running = 0;
+const waiting = [];
+
+async function scrypt(...args) {
+  if (running >= config.hashConcurrency) {
+    if (waiting.length >= 500) throw new HttpError(503, 'The server is busy, try again in a moment');
+    await new Promise((resolve) => waiting.push(resolve)); // woken holding the finished one's place
+  } else running++;
+  try {
+    return await derive(...args);
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
 
 export async function hashPassword(password) {
   const salt = crypto.randomBytes(16);

@@ -1,11 +1,11 @@
 import { Router } from 'express';
 import { buildState } from '../../../shared/scorecard.js';
 import { HttpError } from '../http.js';
-import { clientIp } from '../client-ip.js';
 import { requireAuth, requireRole } from '../auth.js';
 import { getMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
 import { limiter } from '../core/ratelimit.js';
+import { perAddress, limits } from '../limits.js';
 import { query, transaction } from '../db/pool.js';
 import { enqueue } from '../core/jobs.js';
 import { review } from '../ai/moderation.js';
@@ -18,7 +18,8 @@ import { subscribe, unsubscribe, vapidPublicKey } from '../push.js';
 export const matchRoutes = Router();
 
 const chatLimit = limiter('chat', 5, 10_000);
-const askLimit = limiter('ask', 120, 60_000);
+const askByAddress = perAddress('ask', limits.askPerIp, 'Too many questions, try again shortly');
+const pushByAddress = perAddress('push', limits.pushPerIp);
 
 matchRoutes.param('id', (req, _res, next, id) => {
   req.match = getMatch(id);
@@ -127,22 +128,21 @@ matchRoutes.post('/:id/chat', requireAuth, async (req, res) => {
   res.status(201).json({ message });
 });
 
-matchRoutes.post('/:id/ask', async (req, res) => {
+matchRoutes.post('/:id/ask', askByAddress, async (req, res) => {
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
   if (!question || question.length > 300) throw new HttpError(400, 'Question must be 1-300 characters');
-  if (await askLimit(clientIp(req))) throw new HttpError(429, 'Too many questions, try again shortly');
   const { state } = req.match;
   res.json(await ask(question, { state, balls: state ? runBalls(req.match) : [] }));
 });
 
 matchRoutes.get('/:id/push-key', (_req, res) => res.json({ publicKey: vapidPublicKey() }));
 
-matchRoutes.post('/:id/push', async (req, res) => {
+matchRoutes.post('/:id/push', pushByAddress, async (req, res) => {
   await subscribe(req.match.id, req.body);
   res.status(201).json({ ok: true });
 });
 
-matchRoutes.delete('/:id/push', async (req, res) => {
+matchRoutes.delete('/:id/push', pushByAddress, async (req, res) => {
   if (typeof req.body?.endpoint === 'string') await unsubscribe(req.body.endpoint);
   res.json({ ok: true });
 });

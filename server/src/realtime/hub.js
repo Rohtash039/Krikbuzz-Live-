@@ -1,8 +1,16 @@
 import { WebSocketServer } from 'ws';
 import { getMatch, ballsSince, wire } from '../core/store.js';
+import { clientIp } from '../client-ip.js';
+import { memoryLimiter } from '../core/ratelimit.js';
+import { config } from '../config.js';
 
 const MAX_BUFFERED = 4_000_000; // a full replay is under 1 MB // bytes queued before a client counts as too slow
 const rooms = new Map(); // matchId -> Set<ws>
+
+const openByAddress = new Map(); // address -> sockets open now, on this instance
+const newSockets = memoryLimiter(config.limits.wsNewPerIp, 60_000);
+
+const refuse = (socket, status, text) => socket.end(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\n\r\n`);
 
 export const viewers = () => [...rooms.values()].reduce((n, set) => n + set.size, 0);
 
@@ -38,9 +46,10 @@ export function attachHub(server) {
       return socket.destroy();
     }
     const match = url.pathname === '/ws' && getMatch(url.searchParams.get('matchId'));
-    if (!match) {
-      socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
-      return;
+    if (!match) return refuse(socket, 404, 'Not Found');
+    const address = clientIp(req);
+    if ((openByAddress.get(address) ?? 0) >= config.limits.wsOpenPerIp || newSockets(address)) {
+      return refuse(socket, 429, 'Too Many Requests');
     }
     const raw = url.searchParams.get('since');
     const since = raw === null || !/^\d+$/.test(raw) ? null : Number(raw);
@@ -49,7 +58,13 @@ export function attachHub(server) {
       ws.alive = true;
       ws.on('pong', () => { ws.alive = true; });
       ws.on('error', () => ws.terminate());
-      ws.on('close', () => rooms.get(match.id)?.delete(ws));
+      openByAddress.set(address, (openByAddress.get(address) ?? 0) + 1);
+      ws.on('close', () => {
+        rooms.get(match.id)?.delete(ws);
+        const left = openByAddress.get(address) - 1;
+        if (left) openByAddress.set(address, left);
+        else openByAddress.delete(address);
+      });
 
       // Replay and join happen in one synchronous block, so no live ball can slip between
       // them: everything missed is queued, in order, ahead of anything new.

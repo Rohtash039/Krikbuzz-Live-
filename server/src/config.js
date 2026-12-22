@@ -45,6 +45,20 @@ export const config = {
       moderation: env.LLM_FALLBACK_MODEL,
     }),
   ].filter(Boolean),
+  // Per minute, except wsOpen (sockets at once). See limits.js.
+  limits: Object.fromEntries(Object.entries({
+    loginPerUser: ['LIMIT_LOGIN_PER_USER', 10], // one email from one address
+    loginPerIp: ['LIMIT_LOGIN_PER_IP', 300],
+    signupPerIp: ['LIMIT_SIGNUP_PER_IP', 900],
+    mailPerUser: ['LIMIT_MAIL_PER_USER', 3],
+    mailPerIp: ['LIMIT_MAIL_PER_IP', 30],
+    askPerIp: ['LIMIT_ASK_PER_IP', 120],
+    pushPerIp: ['LIMIT_PUSH_PER_IP', 30],
+    wsOpenPerIp: ['LIMIT_WS_OPEN_PER_IP', 1000],
+    wsNewPerIp: ['LIMIT_WS_NEW_PER_IP', 3000],
+  }).map(([name, [key, fallback]]) => [name, Number(env[key] ?? fallback)])),
+  // Password hashes computed at once; the rest wait, so sign-ups never starve the server.
+  hashConcurrency: Number(env.HASH_CONCURRENCY || 2),
   // LLM calls allowed per UTC day, counted in the database.
   caps: {
     template: Number(env.LLM_TEMPLATE_DAILY_CAP ?? 40), // writing and proofreading

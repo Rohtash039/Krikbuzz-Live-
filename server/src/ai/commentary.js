@@ -87,7 +87,7 @@ export async function generate(balls) {
   const reply = await complete('commentary', {
     system: SYSTEM,
     user: JSON.stringify(balls.map((b) => ({ ...factsOf(b), over: undefined, ball: undefined }))),
-    maxTokens: 2000,
+    maxTokens: 1500,
     timeoutMs: 20_000,
   });
   const lines = parseJson(reply);
@@ -145,19 +145,25 @@ export function scriptedBalls() {
 }
 
 /** Fills the cache for all scripted balls, slowly. Safe to stop and rerun. */
-export async function warmUp({ pauseMs = 8000, log = console.log } = {}) {
+export async function warmUp({ pauseMs = 15_000, backoffMs = 65_000, log = console.log } = {}) {
   if (!llmEnabled()) return;
   const unique = new Map(scriptedBalls().map((b) => [hashOf(factsOf(b)), b]));
   const missing = () => [...unique].filter(([hash]) => !cache.has(hash)).map(([, ball]) => ball);
-  let todo = missing();
+  const todo = missing();
   if (!todo.length) return;
   log(`commentary warm-up: ${todo.length} balls to generate`);
+  // The pause keeps within tokens-per-minute. A failed batch is retried after a longer wait;
+  // several failures in a row mean the day's quota is gone. Rejected lines keep their template.
   let failures = 0;
-  // Rejected lines keep their template; one pass over the list is enough.
-  for (let i = 0; i < todo.length && failures < 3; i += BATCH) {
+  for (let i = 0; i < todo.length && failures < 5;) {
     const lines = await generate(todo.slice(i, i + BATCH));
-    failures = lines ? 0 : failures + 1;
-    await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    if (lines) {
+      failures = 0;
+      i += BATCH;
+    } else {
+      failures += 1;
+    }
+    await new Promise((resolve) => setTimeout(resolve, lines ? pauseMs : backoffMs));
   }
   log(`commentary warm-up: ${missing().length} balls still on templates`);
 }

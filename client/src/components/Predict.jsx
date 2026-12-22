@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Check, Lock, Target, Trophy } from 'lucide-react';
 import { BUCKETS } from '../../../shared/buckets.js';
 import { MAX_OVERS, currentInnings } from '../../../shared/scorecard.js';
-import { matchApi } from '../api.js';
+import { ballsToNextOver } from '../lib/cricket.js';
+import { Avatar, Empty } from './ui.jsx';
 
 /** The next three overs that have not started yet, rolling into the next innings or match. */
 function upcoming(state) {
@@ -23,86 +24,131 @@ function upcoming(state) {
 }
 
 const same = (a, b) => a.run === b.run && a.innings === b.innings && a.over === b.over;
+const BUCKET_NAMES = { '0-5': 'Tight', '6-10': 'Steady', '11+': 'Big over' };
 
-export function Predict({ state, leaderboard, session, onLogin }) {
-  const [mine, setMine] = useState([]);
-  const [error, setError] = useState('');
-  const token = session?.token;
-  const overs = upcoming(state);
+function Picker({ target, picked, onPick, small }) {
+  return (
+    <div className={`buckets${small ? ' buckets-sm' : ''}`}>
+      {BUCKETS.map((bucket) => (
+        <button key={bucket} type="button" aria-pressed={picked?.bucket === bucket} disabled={Boolean(picked)}
+          onClick={() => onPick(target, bucket)}>
+          <strong>{bucket}</strong>
+          {!small && <span>{picked?.bucket === bucket ? <><Check size={13} aria-hidden="true" /> Locked in</> : BUCKET_NAMES[bucket]}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
 
-  const reload = useCallback(() => {
-    if (!token) return setMine([]);
-    matchApi('/predictions', { token }).then((d) => setMine(d.predictions)).catch((e) => setError(e.message));
-  }, [token]);
+function Result({ p }) {
+  if (p.status === 'pending') return <span className="tag">In play</span>;
+  if (p.status === 'void') return <span className="tag">Void</span>;
+  const tone = p.points === 10 ? 'good' : p.points === 3 ? 'near' : 'miss';
+  return <span className={`tag tag-${tone}`}>{p.actual} runs · +{p.points}</span>;
+}
 
-  // Results can change whenever an over finishes.
-  const oversDone = currentInnings(state)?.overRunsList.length;
-  useEffect(() => { reload(); }, [reload, oversDone, leaderboard]);
-
-  async function choose(target, bucket) {
-    if (!token) return onLogin();
-    setError('');
-    try {
-      await matchApi('/predictions', { token, body: { ...target, bucket } });
-    } catch (e) {
-      setError(e.message);
-    }
-    reload();
-  }
+export function Predict({ state, leaderboard, session, onLogin, predictions }) {
+  const { mine, error, predict } = predictions;
+  const inn = currentInnings(state);
+  const [next, ...later] = upcoming(state);
+  const picked = (t) => mine.find((p) => same(p, t));
+  const inPlay = inn && !inn.complete ? picked({ run: state.run, innings: inn.innings, over: inn.overNumber }) : null;
+  const me = leaderboard.find((r) => r.userId === session?.user.id);
+  const balls = inn && !inn.complete && next.innings === inn.innings ? ballsToNextOver(inn) : null;
+  const choose = (target, bucket) => (session ? predict(target, bucket) : onLogin());
+  const title = (t) => `${t.run !== state?.run ? 'Next match · ' : ''}${t.innings === 1 ? '1st' : '2nd'} innings · Over ${t.over}`;
 
   return (
-    <>
-      <section className="card">
-        <h3>How many runs in the over?</h3>
-        <p className="hint">Locks when the over starts. 10 points for the right range, 3 for the one next to it.</p>
+    <div className="predict">
+      {session && (
+        <dl className="mystats">
+          <div><dt>Rank</dt><dd>{me ? `#${me.rank}` : '—'}</dd></div>
+          <div><dt>Points</dt><dd>{me?.points ?? 0}</dd></div>
+          <div><dt>Exact picks</dt><dd>{me?.exact ?? 0}</dd></div>
+        </dl>
+      )}
+
+      {inPlay && (
+        <p className="inplay">
+          <span className="pulse" aria-hidden="true" />
+          Over {inPlay.over}: you picked <strong>{inPlay.bucket}</strong>
+          <span>{inn.overRuns} runs so far</span>
+        </p>
+      )}
+
+      <section className="card nextover">
+        <header>
+          <div>
+            <h3>How many runs?</h3>
+            <p>{title(next)}</p>
+          </div>
+          <span className="lockin">
+            <Lock size={13} aria-hidden="true" />
+            {balls === null ? 'Open now' : balls > 0 ? `${balls} ball${balls === 1 ? '' : 's'} left` : 'Next ball'}
+          </span>
+        </header>
+        <Picker target={next} picked={picked(next)} onPick={choose} />
         {error && <p className="error" role="alert">{error}</p>}
-        {overs.map((target) => {
-          const picked = mine.find((p) => same(p, target));
-          const label = `${target.innings === 1 ? '1st' : '2nd'} innings, over ${target.over}`;
-          return (
-            <fieldset key={`${target.run}-${target.innings}-${target.over}`}>
-              <legend>{label}{target.run !== state?.run && state ? ' (next match)' : ''}</legend>
-              <div className="buckets">
-                {BUCKETS.map((bucket) => (
-                  <button key={bucket} type="button" aria-pressed={picked?.bucket === bucket}
-                    disabled={Boolean(picked)} onClick={() => choose(target, bucket)}>{bucket}</button>
-                ))}
-              </div>
-            </fieldset>
-          );
-        })}
-        {!token && <p className="hint">Log in to play.</p>}
+        <p className="hint">10 points for the right range, 3 for the one beside it. Locks when the over starts.</p>
+        {!session && <button type="button" className="btn btn-primary wide" onClick={onLogin}>Log in to play</button>}
+      </section>
+
+      <section className="card">
+        <h3>Plan ahead</h3>
+        {later.map((t) => (
+          <fieldset key={`${t.run}-${t.innings}-${t.over}`}>
+            <legend>{title(t)}</legend>
+            <Picker target={t} picked={picked(t)} onPick={choose} small />
+          </fieldset>
+        ))}
       </section>
 
       <section className="card">
         <h3>Leaderboard</h3>
-        {leaderboard.length === 0 ? <p className="empty">No scores yet. Be the first on the board.</p> : (
-          <table>
-            <thead><tr><th scope="col">Fan</th><th scope="col">Exact</th><th scope="col">Points</th></tr></thead>
-            <tbody>
-              {leaderboard.map((row) => (
-                <tr key={row.userId} className={row.userId === session?.user.id ? 'me' : undefined}>
-                  <th scope="row">{row.rank}. {row.name}</th><td>{row.exact}</td><td>{row.points}</td>
-                </tr>
+        {leaderboard.length === 0 ? (
+          <Empty Icon={Trophy} title="No scores yet">Call an over right and take the top spot.</Empty>
+        ) : (
+          <>
+            <ol className="podium">
+              {leaderboard.slice(0, 3).map((row) => (
+                <li key={row.userId} className={`place-${row.rank}`}>
+                  <Avatar name={row.name} seed={row.userId} size={row.rank === 1 ? 52 : 40} />
+                  <span>{row.name}</span>
+                  <strong>{row.points}</strong>
+                  <i>{row.rank}</i>
+                </li>
               ))}
-            </tbody>
-          </table>
+            </ol>
+            {leaderboard.length > 3 && (
+              <ol className="ranks" start={4}>
+                {leaderboard.slice(3, 10).map((row) => (
+                  <li key={row.userId} className={row.userId === session?.user.id ? 'me' : undefined}>
+                    <span className="n">{row.rank}</span>
+                    <Avatar name={row.name} seed={row.userId} size={26} />
+                    <span className="name">{row.name}</span>
+                    <strong>{row.points}</strong>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </>
         )}
       </section>
 
       {mine.length > 0 && (
         <section className="card">
-          <h3>Your predictions</h3>
+          <h3><Target size={16} aria-hidden="true" /> Your picks</h3>
           <ul className="history">
             {mine.slice(0, 10).map((p) => (
               <li key={`${p.run}-${p.innings}-${p.over}`}>
-                <span>Inn {p.innings}, over {p.over}: {p.bucket}</span>
-                <span>{p.status === 'scored' ? `${p.actual} runs, +${p.points}` : p.status}</span>
+                <span>Inn {p.innings}, over {p.over}</span>
+                <strong>{p.bucket}</strong>
+                <Result p={p} />
               </li>
             ))}
           </ul>
         </section>
       )}
-    </>
+    </div>
   );
 }

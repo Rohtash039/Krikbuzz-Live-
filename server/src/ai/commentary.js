@@ -36,22 +36,71 @@ export const factsOf = (ball) => ({
   wicket: ball.wicket,
 });
 
+/** Picks a phrasing from the ball's position, so consecutive balls read differently. */
+const pick = (ball, lines) => lines[((ball.over * 5 + ball.ball + ball.runs) || 0) % lines.length];
+
+/** Varied wording, but only facts the ball records: no invented shots, lines or fielding. */
 export function template(ball) {
   const { striker: bat, bowler, runs, extras, extraType, wicket } = ball;
   if (wicket) {
-    const how = {
-      bowled: 'bowled him', lbw: 'trapped him lbw', caught: `caught by ${wicket.fielder}`,
-      stumped: `stumped by ${wicket.fielder}`, runout: `run out by ${wicket.fielder}`,
-    }[wicket.kind] ?? wicket.kind;
-    return `WICKET! ${wicket.playerOut} is gone, ${how}. ${bowler} was the bowler.`;
+    const out = wicket.playerOut;
+    return {
+      bowled: `${bowler} bowls ${out}. A big breakthrough.`,
+      lbw: `${out} is out lbw to ${bowler}.`,
+      caught: `${out} is caught by ${wicket.fielder} off ${bowler}.`,
+      stumped: `${out} is stumped by ${wicket.fielder} off ${bowler}.`,
+      runout: `${out} is run out by ${wicket.fielder}.`,
+    }[wicket.kind] ?? `${out} is out, ${bowler} bowling.`;
   }
-  if (extraType === 'wide') return `${bowler} strays wide to ${bat}, ${extras} to the total.`;
-  if (extraType === 'noball') return `No ball from ${bowler}! ${bat} and the side collect ${ball.total}.`;
-  if (extraType) return `${extraType === 'bye' ? 'Byes' : 'Leg byes'}: ${extras} off ${bowler}'s delivery to ${bat}.`;
-  if (runs === 6) return `SIX! ${bat} launches ${bowler} over the rope.`;
-  if (runs === 4) return `FOUR! ${bat} finds the boundary off ${bowler}.`;
-  if (runs === 0) return `Dot ball. ${bowler} keeps ${bat} quiet.`;
-  return `${bat} takes ${runs === 1 ? 'a single' : `${runs} runs`} off ${bowler}.`;
+  if (extraType === 'wide') {
+    return pick(ball, [
+      `${bowler} sends down a wide to ${bat}.`,
+      `Wide from ${bowler}, and the batting side gets an extra.`,
+    ]);
+  }
+  if (extraType === 'noball') return `No ball from ${bowler}, worth ${ball.total} to the batting side.`;
+  if (extraType) {
+    return `${extraType === 'bye' ? 'Byes' : 'Leg byes'}: ${extras} off ${bowler}'s delivery to ${bat}.`;
+  }
+  if (runs === 6) {
+    return pick(ball, [
+      `${bat} clears the rope off ${bowler}.`,
+      `Maximum! ${bat} takes on ${bowler} and wins.`,
+      `That has gone all the way. ${bat} takes ${bowler} for six.`,
+    ]);
+  }
+  if (runs === 4) {
+    return pick(ball, [
+      `${bat} finds the boundary off ${bowler}.`,
+      `To the rope! ${bat} gets four off ${bowler}.`,
+      `Boundary for ${bat}, ${bowler} pays the price.`,
+    ]);
+  }
+  if (runs === 0) {
+    return pick(ball, [
+      `Dot ball. ${bowler} keeps ${bat} quiet.`,
+      `No run. ${bat} can't get ${bowler} away.`,
+      `Nothing off that one from ${bowler} to ${bat}.`,
+      `Another dot for ${bowler}.`,
+      `${bat} is held scoreless this ball.`,
+      `${bowler} gives nothing away.`,
+      `No addition to the score as ${bowler} holds firm.`,
+    ]);
+  }
+  if (runs === 1) {
+    return pick(ball, [
+      `${bat} takes a single off ${bowler}.`,
+      `One run to ${bat}.`,
+      `Just the single for ${bat} this time.`,
+      `${bat} picks up one off ${bowler}.`,
+      `A single, and the score ticks along for ${bat}.`,
+    ]);
+  }
+  return pick(ball, [
+    `${bat} takes ${runs} runs off ${bowler}.`,
+    `${runs} more to ${bat}.`,
+    `${bat} comes back for ${runs} off ${bowler}.`,
+  ]);
 }
 
 export function decorate(ball) {

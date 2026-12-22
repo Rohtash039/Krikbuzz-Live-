@@ -1,13 +1,13 @@
 // Offline app shell (the scorecard itself is saved by the page), plus wicket notifications.
-const CACHE = 'krikbuzz-v2';
+const CACHE = 'krikbuzz-__VERSION__';
+const ASSETS = [/* __PRECACHE__ */]; // filled in by the build
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE);
     const page = await fetch('/', { cache: 'reload' });
-    const assets = [...(await page.clone().text()).matchAll(/"(\/assets\/[^"]+)"/g)].map((m) => m[1]);
     await cache.put('/', page);
-    await cache.addAll([...assets, '/manifest.webmanifest', '/icon-192.png']);
+    await cache.addAll([...ASSETS, '/manifest.webmanifest', '/icon-192.png']);
     await self.skipWaiting();
   })());
 });

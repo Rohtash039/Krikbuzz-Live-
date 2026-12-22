@@ -1,7 +1,8 @@
 import { Router } from 'express';
+import { buildState } from '../../../shared/scorecard.js';
 import { HttpError } from '../http.js';
 import { requireAuth, requireRole } from '../auth.js';
-import { getMatch, listMatches, ballsSince, wire } from '../core/store.js';
+import { getMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
 import { limiter } from '../core/ratelimit.js';
 import { query } from '../db/pool.js';
@@ -53,7 +54,8 @@ matchRoutes.get('/:id/scorecard', (req, res) => {
     match: describe(match),
     lastSeq: match.lastSeq,
     state: match.state,
-    recentBalls: match.balls.slice(-36),
+    recentBalls: match.state ? runBalls(match) : [], // the current match, for feed and charts
+    lastResult: match.state ? buildState(runBalls(match, match.state.run - 1))?.result ?? null : null,
   });
 });
 

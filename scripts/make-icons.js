@@ -18,10 +18,10 @@ function png(size) {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const d = Math.hypot(x - mid, y - mid);
-      let colour = [11, 61, 46];
+      let colour = [8, 10, 17];
       if (d < radius) {
         const seam = Math.abs(x - y) / Math.SQRT2;
-        colour = seam < size * 0.012 || Math.abs(seam - size * 0.04) < size * 0.008 ? [250, 240, 220] : [196, 30, 58];
+        colour = seam < size * 0.02 || Math.abs(seam - size * 0.07) < size * 0.008 ? [10, 13, 20] : [195, 245, 60];
       }
       raw.set(colour, y * (size * 3 + 1) + 1 + x * 3);
     }

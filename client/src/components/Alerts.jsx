@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Bell, BellRing } from 'lucide-react';
 import { matchApi } from '../api.js';
 
 const supported = 'serviceWorker' in navigator && 'PushManager' in globalThis;
@@ -7,9 +8,8 @@ const decodeKey = (key) =>
   Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 /** Opt-in wicket notifications. */
-export function Alerts() {
+export function Alerts({ notify }) {
   const [sub, setSub] = useState(null);
-  const [message, setMessage] = useState('');
 
   useEffect(() => {
     if (supported) navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then(setSub);
@@ -18,32 +18,33 @@ export function Alerts() {
   if (!supported) return null;
 
   async function toggle() {
-    setMessage('');
     try {
       const registration = await navigator.serviceWorker.ready;
       if (sub) {
         await matchApi('/push', { method: 'DELETE', body: { endpoint: sub.endpoint } });
         await sub.unsubscribe();
-        return setSub(null);
+        setSub(null);
+        return notify('Wicket alerts are off.');
       }
-      if ((await Notification.requestPermission()) !== 'granted') return setMessage('Notifications are blocked.');
+      if ((await Notification.requestPermission()) !== 'granted') {
+        return notify('Notifications are blocked in your browser.', 'bad');
+      }
       const { publicKey } = await matchApi('/push-key');
       const created = await registration.pushManager.subscribe({
         userVisibleOnly: true, applicationServerKey: decodeKey(publicKey),
       });
       await matchApi('/push', { body: created.toJSON() });
       setSub(created);
+      notify('Wicket alerts are on.', 'good');
     } catch (e) {
-      setMessage(e.message);
+      notify(e.message, 'bad');
     }
   }
 
   return (
-    <>
-      <button type="button" className="ghost" onClick={toggle} aria-pressed={Boolean(sub)}>
-        {sub ? '🔔 Wickets on' : '🔕 Wicket alerts'}
-      </button>
-      {message && <span className="error" role="alert">{message}</span>}
-    </>
+    <button type="button" className="icon-btn" onClick={toggle} aria-pressed={Boolean(sub)} aria-label="Wicket alerts"
+      title={sub ? 'Wicket alerts on' : 'Get wicket alerts'}>
+      {sub ? <BellRing size={19} aria-hidden="true" /> : <Bell size={19} aria-hidden="true" />}
+    </button>
   );
 }

@@ -19,6 +19,15 @@ A real-time cricket match centre: ball-by-ball scores over WebSocket, over-run p
 | G2 Innings summary | `ai/summary.js` |
 | Bonus: wicket push, offline PWA, voice Ask | `push.js`, `client/public/sw.js`, `components/Ask.jsx` |
 
+## The interface
+
+- **Scoreboard:** team crests and colours, live chase meter, batters, bowler and this over, with short bursts for fours, sixes and wickets (off when reduced motion is set).
+- **Match views:** commentary grouped by over with wicket and boundary filters, full scorecard with sharing, and charts (run race, runs per over, head to head) with a table view.
+- **Fan zone:** predictions with a lock countdown and podium, chat, and Ask. A side rail on wide screens; a bottom bar on phones.
+- **Match control:** signed-in admins get buttons for `/simulate`.
+
+Layout and colour live in `client/src/styles`; the six teams' identities in `client/src/lib/teams.js`.
+
 ## Run locally
 
 Needs Node 22+ and Docker.

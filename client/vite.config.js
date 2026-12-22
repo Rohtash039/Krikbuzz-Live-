@@ -1,10 +1,29 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+const root = fileURLToPath(new URL('.', import.meta.url));
+
+/** Gives the service worker the exact build files to cache, so the app works offline after one visit. */
+const precache = () => ({
+  name: 'precache',
+  closeBundle() {
+    const assets = fs.readdirSync(`${root}dist/assets`)
+      .filter((f) => !f.endsWith('.woff2') || f.startsWith('inter-latin-'))
+      .map((f) => `/assets/${f}`);
+    const file = `${root}dist/sw.js`;
+    const version = createHash('sha1').update(assets.join()).digest('hex').slice(0, 8);
+    fs.writeFileSync(file, fs.readFileSync(file, 'utf8')
+      .replace('/* __PRECACHE__ */', assets.map((a) => JSON.stringify(a)).join(', '))
+      .replace('__VERSION__', version));
+  },
+});
+
 export default defineConfig({
-  root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [react()],
+  root,
+  plugins: [react(), precache()],
   server: {
     fs: { allow: ['..'] },
     proxy: { '/api': 'http://localhost:3000', '/ws': { target: 'ws://localhost:3000', ws: true } },

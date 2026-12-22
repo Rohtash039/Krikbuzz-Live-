@@ -93,6 +93,7 @@ test('wides and no balls are never credited to the batter', () => {
     ['Wide from {bowler} gives {batter} one free run.', 'wide:1'],
     ['One bonus run from {bowler}\'s no ball, {batter} takes it.', 'noball:1'],
     ['A no ball by {bowler} adds one run to {batter}\'s tally.', 'noball:1'],
+    ['A leg bye off {bowler} goes to {batter}\'s score.', 'legbye:1'],
   ]) assert.match(templateProblem(line, key) ?? '', /credits the batter/, line);
   assert.equal(templateProblem('{bowler} sends a wide to {batter}.', 'wide:1'), null);
 });

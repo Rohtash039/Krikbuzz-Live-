@@ -14,7 +14,7 @@ const waiting = [];
 
 async function scrypt(...args) {
   if (running >= config.hashConcurrency) {
-    if (waiting.length >= 500) throw new HttpError(503, 'The server is busy, try again in a moment');
+    if (waiting.length >= config.hashQueue) throw new HttpError(503, 'The server is busy, try again in a moment');
     await new Promise((resolve) => waiting.push(resolve)); // woken holding the finished one's place
   } else running++;
   try {
@@ -40,10 +40,10 @@ export async function verifyPassword(password, stored) {
 
 export const publicUser = ({ id, email, name, role }) => ({ id, email, name, role });
 
-// Checked against when the email is unknown, so that answer takes as long as any other.
-let decoy;
+// Checked against when the email is unknown, so that answer takes as long as any other. Made at
+// start-up: made on demand, one "server is busy" would be remembered and repeated for ever.
+const decoy = hashPassword(crypto.randomUUID());
 export async function checkPassword(password, stored) {
-  decoy ??= hashPassword(crypto.randomUUID());
   return verifyPassword(password, stored ?? (await decoy));
 }
 

@@ -59,6 +59,7 @@ export const config = {
   }).map(([name, [key, fallback]]) => [name, Number(env[key] ?? fallback)])),
   // Password hashes computed at once; the rest wait, so sign-ups never starve the server.
   hashConcurrency: Number(env.HASH_CONCURRENCY || 2),
+  hashQueue: Number(env.HASH_QUEUE ?? 500), // beyond this many waiting, answer "busy"
   // LLM calls allowed per UTC day, counted in the database.
   caps: {
     template: Number(env.LLM_TEMPLATE_DAILY_CAP ?? 40), // writing and proofreading

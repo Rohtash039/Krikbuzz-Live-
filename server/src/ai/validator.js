@@ -70,8 +70,9 @@ function scoringProblem(bare, key, line) {
     return said.some((w) => SCORING.has(w)) ? 'claims runs on a wicket' : null;
   }
   // Wide and no-ball penalties are the team's runs, not the batter's.
-  if (/^(wide|noball)/.test(key)
-    && /\b(gives|for) \{batter\}|\{batter\}['’]s (tally|score)|\{batter\} (takes|gets|adds|collects|picks)\b/i.test(line)) {
+  // Byes and leg byes are not the batter's either, though batters are said to take them.
+  if ((/^(wide|noball)/.test(key) && /\b(gives|for) \{batter\}|\{batter\} (takes|gets|adds|collects|picks)\b/i.test(line))
+    || (/^(wide|noball|bye|legbye)/.test(key) && /\{batter\}['’]s (tally|score)/i.test(line))) {
     return 'credits the batter';
   }
   // A single or a three hands the strike over (bar the last ball of an over), so nobody "keeps" it.

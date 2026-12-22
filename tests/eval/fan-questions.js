@@ -1,0 +1,47 @@
+// 40 questions a fan might type, with what a right answer must contain. The figures were read
+// from the scorecard of the match in match.js, not from the Ask code. `null` means the data
+// cannot answer it, so it must be refused. Written and committed before the first run.
+// Match: Mumbai 167/6 (20). Chennai 95/2 after 11, chasing 168.
+export const FAN_QUESTIONS = [
+  ['whats the score now', [/95\/2/]],
+  ['how much did mumbai make', [/167\/6/]],
+  ['how many more runs to win', [/\b73\b/]],
+  ['balls left?', [/\b54\b/]],
+  ['rrr', [/8\.11/]],
+  ['what is the crr', [/8\.64/]],
+  ['how many wkts down', [/\b2\b/]],
+  ['who is the highest scorer for Chennai', [/Adithya Nair/, /\b54\b/]],
+  ['top run getter', [/Aarav Mehta/, /\b64\b/]],
+  ['whos got the most wickets', [/Mithun Raj/, /\b2\b/]],
+  ['most economical bowler', [/Farhan Qazi/, /5\.50/]],
+  ['which bowler has gone for the most runs', [/Sanjay Varma/, /\b44\b/]],
+  ['how many has Aarav Mehta made', [/\b64\b/]],
+  ["how's Nair playing", [/Adithya Nair/, /\b54\b/]],
+  ['how did Rohan Shetty get out', [/Mithun Raj/]],
+  ['who was run out', [/Aarav Mehta/]],
+  ['who got out last', [/Surya Menon/]],
+  ['did anyone get a fifty', [/Aarav Mehta/, /Adithya Nair/]],
+  ['how many fours did Dev Kulkarni hit', [/\b3\b/]],
+  ['how many sixes have Mumbai hit', [/\b6\b/]],
+  ['who has hit the most boundaries', [/Aarav Mehta/, /Adithya Nair/]],
+  ['any no balls?', [/\b2\b/]],
+  ['how many extras did Chennai give away', [/\b8\b/]], // Mumbai's innings: Chennai bowled it
+  ['what happened in the last over', [/\b15\b/]],
+  ['runs in the last 5 overs', [/\b48\b/]],
+  ['score at 10 overs', [/80\/2/]],
+  ['what did chennai score in the powerplay', [/47\/2/]],
+  ['which over went for the most', [/\b16\b/]],
+  ['partnership right now', [/\b66\b/]],
+  ['who is facing', [/Adithya Nair/]],
+  ['who has the ball', [/Yash Thakur/]],
+  ['bowling figures of Yash Thakur', [/3\.0/, /\b36\b/]],
+  ['whats the scor', [/95\/2/]],
+  ['Aarav Mehta ne kitne run banaye', [/\b64\b/]],
+  ['target kya hai', [/\b168\b/]],
+  ['kitne wicket gire', [/\b2 wickets\b/]],
+  ['is Chennai winning', [/95\/2/]],
+
+  ['who will be man of the match', null],
+  ['how many sixes did Dhoni hit', null],
+  ['what was the fastest ball', null],
+];

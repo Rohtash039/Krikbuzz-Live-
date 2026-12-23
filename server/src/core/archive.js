@@ -69,7 +69,14 @@ async function teamsOf(client, state) {
  */
 export async function recordResult(client, channel, state, finishedAt) {
   const teams = await teamsOf(client, state);
-  if (teams.length !== 2) return null;
+  if (teams.length !== 2) {
+    // Called off before a ball: there is nothing to record but the fact.
+    if (!channel.repeats) {
+      await client.query(`UPDATE matches SET status = 'abandoned', result = $2, completed_at = $3 WHERE id = $1`,
+        [channel.id, state.result, new Date(finishedAt)]);
+    }
+    return null;
+  }
   const [a, b] = teams;
   const winner = winnerOf(state);
   const winnerId = teams.find((t) => t.name === winner)?.id ?? null;
@@ -77,7 +84,7 @@ export async function recordResult(client, channel, state, finishedAt) {
 
   if (!channel.repeats) {
     await client.query(
-      `UPDATE matches SET status = $2, winner_team_id = $3, result = $4, scorecard = $5, completed_at = $6,
+      `UPDATE matches SET status = $2, winner_team_id = $3, result = $4, scorecard = $5, completed_at = COALESCE(completed_at, $6),
               team_a_id = $7, team_b_id = $8 WHERE id = $1`,
       [channel.id, status, winnerId, state.result, state, new Date(finishedAt), a.id, b.id]);
     await saveFigures(client, channel.id, channel.id, state, teams);
@@ -95,6 +102,13 @@ export async function recordResult(client, channel, state, finishedAt) {
       state.result, state, new Date(finishedAt), channel.source]);
   if (rowCount) await saveFigures(client, id, id, state, teams);
   return id;
+}
+
+/** A correction can reopen a finished match: its result and figures go. */
+export async function forgetResult(client, matchId) {
+  await client.query(
+    'UPDATE matches SET winner_team_id = NULL, result = NULL, scorecard = NULL, completed_at = NULL WHERE id = $1', [matchId]);
+  await client.query('DELETE FROM player_match_stats WHERE match_id = $1', [matchId]);
 }
 
 /** Records finished runs of repeating matches whose balls are still here but have no record. */

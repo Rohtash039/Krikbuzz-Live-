@@ -14,7 +14,9 @@ import { review } from '../ai/moderation.js';
 import { ask } from '../ai/ask/index.js';
 import { summaries } from '../ai/summary.js';
 import { publish } from '../realtime/bus.js';
-import { bowl } from '../sim/writer.js';
+import { bowl, record } from '../sim/writer.js';
+import { prepare, stateAfter } from '../sources/manual.js';
+import { replay, Impossible } from '../../../shared/corrections.js';
 import { subscribe, unsubscribe, vapidPublicKey } from '../push.js';
 
 export const matchRoutes = Router();
@@ -50,7 +52,11 @@ matchRoutes.get('/:id', (req, res) => res.json({ match: describe(req.match) }));
 matchRoutes.get('/:id/balls', (req, res) => {
   const since = Number(req.query.since ?? 0);
   if (!Number.isInteger(since) || since < 0) throw new HttpError(400, 'since must be a non-negative integer');
-  res.type('json').send(`{"balls":[${ballsSince(req.match, since).map(wire).join(',')}]}`);
+  // `balls` holds balls only, as before; anything else a scorer recorded is listed beside it.
+  const log = ballsSince(req.match, since);
+  const balls = log.filter((e) => e.type === 'ball');
+  const others = log.length === balls.length ? '' : `,"events":[${log.filter((e) => e.type !== 'ball').map(wire).join(',')}]`;
+  res.type('json').send(`{"balls":[${balls.map(wire).join(',')}]${others}}`);
 });
 
 matchRoutes.get('/:id/scorecard', (req, res) => {
@@ -129,6 +135,55 @@ matchRoutes.post('/:id/chat', requireAuth, async (req, res) => {
   });
   await publish({ type: 'chat', matchId: req.match.id, message });
   res.status(201).json({ message });
+});
+
+/** What a source needs to know about a match to check an entry. */
+const context = (match, state) => ({
+  state, run: 1, teams: match.teams, squads: match.squads, maxOvers: match.maxOvers,
+});
+
+function byHand(match) {
+  if (match.source === 'simulator') throw new HttpError(409, 'This match is simulated, not scored by hand');
+  if (match.status === 'scheduled') throw new HttpError(409, 'Start the match first');
+}
+
+const expected = (req) => {
+  if (!Number.isInteger(req.body?.expectedSeq)) throw new HttpError(400, 'expectedSeq is required');
+  return req.body.expectedSeq;
+};
+
+staffRoute(matchRoutes, 'post', '/:id/events', { action: 'match.event' }, async (req) => {
+  byHand(req.match);
+  const event = await record(req.match.id, ({ match }) => prepare(req.body, context(match, match.state)),
+    { expectedSeq: expected(req) });
+  return { body: { event }, target: `match:${req.match.id}`, detail: { seq: event.seq, type: event.type } };
+});
+
+/**
+ * Puts one entry right: `replacement` as a new entry, or null to take it back (undo). The old
+ * one stays in the log, and everything after it is worked out again.
+ */
+function correction({ match }, { target, replacement }) {
+  const log = match.events;
+  const { events } = replay(log);
+  const index = events.findIndex((e) => e.seq === target);
+  if (index < 0) throw new HttpError(404, 'There is no such entry to correct');
+  const fixed = replacement
+    ? prepare(replacement, context(match, stateAfter(events.slice(0, index))))
+    : null;
+  const event = { type: 'correction', run: 1, target, replacement: fixed };
+  replay([...log, { ...event, seq: log.at(-1).seq + 1 }]); // refuses a change that breaks later entries
+  return event;
+}
+
+staffRoute(matchRoutes, 'post', '/:id/corrections', { action: 'match.correct' }, async (req) => {
+  byHand(req.match);
+  const { target, replacement = null } = req.body ?? {};
+  const event = await record(req.match.id, (at) => correction(at, { target, replacement }), { expectedSeq: expected(req) })
+    .catch((err) => {
+      throw err instanceof Impossible ? new HttpError(409, err.message) : err;
+    });
+  return { body: { event }, target: `match:${req.match.id}`, detail: { seq: event.seq, corrected: target } };
 });
 
 staffRoute(matchRoutes, 'delete', '/:id/chat/:messageId', { action: 'chat.remove', roles: ['admin', 'moderator'] },

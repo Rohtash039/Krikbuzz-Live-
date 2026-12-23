@@ -1,7 +1,7 @@
 // Pure ball generator. The next ball depends only on the match state and the run's secret,
 // so it resumes correctly after a restart, and public history says nothing about the future.
 import crypto from 'node:crypto';
-import { newMatchState, currentInnings, MAX_OVERS } from '../../../shared/scorecard.js';
+import { newMatchState, currentInnings, sidesFor, MAX_OVERS } from '../../../shared/scorecard.js';
 import { TEAMS, fixtureFor } from './players.js';
 
 /**
@@ -40,13 +40,6 @@ function pickOutcome(rng) {
 }
 
 const DISMISSALS = ['caught', 'caught', 'caught', 'bowled', 'bowled', 'lbw', 'runout', 'stumped'];
-
-/** Who bats in innings `number`: sides swap, except that a super over pair starts with the last to bat. */
-function sidesFor(state, number, [a, b]) {
-  if (number === 1) return [a, b];
-  const { battingTeam, bowlingTeam } = state.innings[number - 2];
-  return number > 2 && number % 2 ? [battingTeam, bowlingTeam] : [bowlingTeam, battingTeam];
-}
 
 /** Anyone out in an earlier super over sits out the later ones. */
 const outInSuperOvers = (state, team, number) => new Set(state.innings

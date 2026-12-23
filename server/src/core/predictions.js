@@ -6,6 +6,29 @@ import { HttpError } from '../http.js';
 export { openOver };
 
 /**
+ * Works every prediction of a match out again from its scorecard: after a correction, or
+ * anything else that is not a delivery. An over that is no longer complete goes back to pending.
+ */
+export async function resettle(client, matchId, run, state) {
+  const { rows } = await client.query(
+    'SELECT DISTINCT innings, over FROM predictions WHERE match_id = $1 AND run = $2', [matchId, run]);
+  let changed = 0;
+  for (const { innings, over } of rows) {
+    const inn = state?.innings[innings - 1];
+    const bowled = inn?.overRunsList.find((o) => o.over === over);
+    const status = bowled ? 'scored' : state?.complete || inn?.complete ? 'void' : 'pending';
+    const bucket = bowled ? bucketFor(bowled.runs) : null;
+    const { rowCount } = await client.query(
+      `UPDATE predictions SET status = $5, actual = $6,
+              points = CASE WHEN bucket = $7 THEN 10 WHEN bucket = ANY($8) THEN 3 ELSE 0 END
+        WHERE match_id = $1 AND run = $2 AND innings = $3 AND over = $4`,
+      [matchId, run, innings, over, status, bowled?.runs ?? null, bucket, bucket ? adjacentBuckets(bucket) : []]);
+    changed += rowCount;
+  }
+  return changed > 0;
+}
+
+/**
  * Settles predictions touched by a ball. Runs inside the ball writer's transaction.
  * `state` already includes the ball.
  */

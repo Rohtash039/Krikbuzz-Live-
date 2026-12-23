@@ -1,7 +1,8 @@
 // In-memory copy of each active match's balls and live scorecard, so ticks, replays and reads
 // never wait on the database. Every instance keeps its own, fed by the bus and by sync().
 // Finished matches are loaded when somebody asks for them and dropped again afterwards.
-import { applyBall } from '../../../shared/scorecard.js';
+import { applyEvent } from '../../../shared/scorecard.js';
+import { replay } from '../../../shared/corrections.js';
 import { query } from '../db/pool.js';
 
 export const RETAINED_RUNS = 5;
@@ -18,7 +19,7 @@ export const onBall = (fn) => listeners.push(fn);
 
 const serialised = new WeakMap();
 
-/** A ball's JSON, built once however many sockets replay it. */
+/** An event's JSON, built once however many sockets replay it. */
 export function wire(ball) {
   let json = serialised.get(ball);
   if (!json) serialised.set(ball, (json = JSON.stringify(ball)));
@@ -35,21 +36,24 @@ export function getMatch(id) {
 
 export const listMatches = () => [...matches.values()];
 
-function statusOf({ repeats, state, status }) {
+function statusOf({ repeats, state, status, events }) {
   if (repeats) return 'live';
-  if (!state) return status;
+  if (!state) return events.length ? 'live' : status;
   if (state.complete) return state.abandoned ? 'abandoned' : 'completed';
   return state.innings.at(-1).complete ? 'innings_break' : 'live';
 }
 
-function append(match, ball, notify) {
-  match.balls.push(ball);
-  match.state = applyBall(match.state, ball);
+function append(match, event, notify) {
+  match.events.push(event);
+  // A correction changes what came before it, so the run is worked out again from its log.
+  match.state = event.type === 'correction'
+    ? replay(match.events.filter((e) => e.run === event.run)).state
+    : applyEvent(match.state, event);
   match.status = statusOf(match);
-  match.lastSeq = ball.seq;
-  const oldest = ball.run - RETAINED_RUNS + 1;
-  while (match.balls[0].run < oldest) match.balls.shift();
-  if (notify) listeners.forEach((fn) => fn(match, ball));
+  match.lastSeq = event.seq;
+  const oldest = event.run - RETAINED_RUNS + 1;
+  while (match.events[0].run < oldest) match.events.shift();
+  if (notify) listeners.forEach((fn) => fn(match, event));
 }
 
 async function catchUp(match, notify = false) {
@@ -86,7 +90,7 @@ async function load(id) {
   const teams = teamA && teamB ? [teamA, teamB] : null;
   const match = {
     id, ...fields, teams, squads: !row.repeats && teams ? await squadsOf(id, teams) : null,
-    balls: [], state: null, lastSeq: 0, queue: Promise.resolve(), touched: Date.now(),
+    events: [], state: null, lastSeq: 0, queue: Promise.resolve(), touched: Date.now(),
   };
   await catchUp(match);
   matches.set(id, match);
@@ -98,6 +102,13 @@ export function ensureMatch(id) {
   if (matches.has(id)) return Promise.resolve(getMatch(id));
   if (!loading.has(id)) loading.set(id, load(id).finally(() => loading.delete(id)));
   return loading.get(id);
+}
+
+/** Reads a match again after its teams or status were set by hand. */
+export function reload(id) {
+  if (!matches.has(id)) return Promise.resolve();
+  matches.delete(id);
+  return ensureMatch(id);
 }
 
 /**
@@ -116,8 +127,8 @@ export async function sync() {
     }
     match.touched = Date.now();
     if (row.lastSeq > match.lastSeq) await refresh(row.id);
-    // Before the first ball only the row can say what has changed.
-    else if (!match.lastSeq) match.status = match.repeats ? 'live' : row.status;
+    // Before the first event only the row can say what has changed: a toss, or a chosen XI.
+    else if (!match.lastSeq && !match.repeats && match.status !== row.status) await reload(row.id);
   }
   for (const [id, match] of matches) {
     if (!match.repeats && Date.now() - match.touched > IDLE_MS) matches.delete(id);
@@ -145,10 +156,16 @@ export function refresh(matchId) {
   return match.queue;
 }
 
+/** Every event after `since`, as logged. */
 export const ballsSince = (match, since) => {
   // seq is contiguous, so the start index is direct arithmetic.
-  const first = match.balls[0]?.seq ?? 0;
-  return match.balls.slice(Math.max(since - first + 1, 0));
+  const first = match.events[0]?.seq ?? 0;
+  return match.events.slice(Math.max(since - first + 1, 0));
 };
 
-export const runBalls = (match, run = match.state?.run) => match.balls.filter((b) => b.run === run);
+/** The balls of one run as they now stand, corrections applied. */
+export function runBalls(match, run = match.state?.run) {
+  const log = match.events.filter((e) => e.run === run);
+  const events = log.some((e) => e.type === 'correction') ? replay(log).events : log;
+  return events.filter((e) => e.type === 'ball');
+}

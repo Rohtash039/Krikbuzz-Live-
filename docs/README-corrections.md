@@ -29,3 +29,10 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **Roles:** `moderator` added (can remove chat messages). Admin-only API to list users, set roles,
   ban and unban, and read the audit log: `/api/admin/*`. No screens for those yet.
 - **Push:** removing or replacing a subscription now needs its `keys.auth`.
+
+## Phase 3
+- **Matches:** teams, players, tournaments and match history; the demo plays a 15-match round
+  robin, keeps every scorecard and keeps raw balls for `DEMO_BALL_RETENTION_HOURS`.
+- **Scoring by hand:** admin API to create and start matches, `POST /api/matches/:id/events` and
+  `/corrections`; `scripts/replay-provider.js` is the data-provider stub.
+- **Rules:** super overs, free hits, all dismissals, retirements, reduced overs (no DLS).

@@ -11,7 +11,7 @@ import { migrate } from './db/migrate.js';
 import { seedCatalogue } from './core/catalogue.js';
 import { backfill } from './core/archive.js';
 import { seedAdmin } from './auth.js';
-import { sync, onBall, ingest, getMatch, changed } from './core/store.js';
+import { sync, onBall, ingest, getMatch, changed, reload } from './core/store.js';
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
 import { attachHub, broadcast, broadcastBall } from './realtime/hub.js';
 import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
@@ -71,13 +71,18 @@ if (mailAvailable()) {
 }
 
 // Side effects of a new ball. None of these are awaited by the feed.
-onBall((match, ball) => {
-  broadcastBall(match.id, ball);
+onBall((match, event) => {
+  broadcastBall(match.id, event);
   if (!isLeader()) return;
-  wickets.add(ball);
-  const inn = match.state.innings[ball.innings - 1];
-  if (inn.complete) summarise(match.id, ball.run, structuredClone(inn), { watched: watched() }).catch(report('summary'));
-  if (ball.wicket) notifyWicket(match.id, ball, structuredClone(inn)).catch(report('push'));
+  // A correction can change any innings; anything else only the one in progress.
+  const innings = event.type === 'correction' ? match.state?.innings : match.state?.innings.slice(-1);
+  for (const inn of innings ?? []) {
+    if (inn.complete) summarise(match.id, event.run, structuredClone(inn), { watched: watched() }).catch(report('summary'));
+  }
+  if (event.type !== 'ball') return;
+  wickets.add(event);
+  const inn = match.state.innings[event.innings - 1];
+  if (event.wicket) notifyWicket(match.id, event, structuredClone(inn)).catch(report('push'));
 });
 
 onMessage(async (message) => {
@@ -86,13 +91,14 @@ onMessage(async (message) => {
     if (type === 'presence') notePresence(message);
     else if (type === 'auth_changed') forget(message);
     else if (type === 'ball') await ingest(matchId, message.ball);
+    else if (type === 'match_changed') await reload(matchId);
     else if (type === 'chat') broadcast(matchId, { type, ...message.message });
     else if (type === 'chat_removed') broadcast(matchId, { type, id: message.id });
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
     else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await leaderboard(matchId) });
     else if (type === 'commentary') {
       const { ballSeq, text, source } = message;
-      const ball = getMatch(matchId)?.balls.find((b) => b.seq === ballSeq);
+      const ball = getMatch(matchId)?.events.find((b) => b.seq === ballSeq);
       if (!ball) return;
       Object.assign(ball, { commentary: text, commentarySource: source });
       changed(ball);

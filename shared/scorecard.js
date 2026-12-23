@@ -5,6 +5,33 @@ export const MAX_OVERS = 20;
 export const MAX_WICKETS = 10;
 /** Dismissals the bowler is credited with. */
 export const BOWLERS_WICKET = new Set(['bowled', 'caught', 'lbw', 'stumped', 'hitwicket']);
+export const DISMISSAL_KINDS = [...BOWLERS_WICKET, 'runout', 'obstructing', 'hittwice'];
+
+// What can still get a batter out off each kind of delivery.
+const ON_A_NOBALL = new Set(['runout', 'obstructing', 'hittwice']);
+const ON_A_WIDE = new Set(['runout', 'stumped', 'hitwicket', 'obstructing']);
+
+/** Why this ball could not have happened as described, or null. `inn` is as it stood before. */
+export function deliveryProblem(inn, ball) {
+  const { wicket } = ball;
+  if (!wicket) return null;
+  if (![ball.striker, ball.nonStriker].includes(wicket.playerOut)) return 'The batter given out is not at the crease';
+  if (!['runout', 'obstructing'].includes(wicket.kind) && wicket.playerOut !== ball.striker) {
+    return 'Only the striker can be out that way';
+  }
+  if ((ball.extraType === 'noball' || inn?.freeHit) && !ON_A_NOBALL.has(wicket.kind)) {
+    return ball.extraType === 'noball' ? 'A batter cannot be out that way off a no-ball' : 'A batter cannot be out that way on a free hit';
+  }
+  if (ball.extraType === 'wide' && !ON_A_WIDE.has(wicket.kind)) return 'A batter cannot be out that way off a wide';
+  return null;
+}
+
+/** Who bats in innings `number`: sides swap, except that a super over pair starts with the last to bat. */
+export function sidesFor(state, number, [a, b]) {
+  if (number === 1) return [a, b];
+  const { battingTeam, bowlingTeam } = state.innings[number - 2];
+  return number > 2 && number % 2 ? [battingTeam, bowlingTeam] : [bowlingTeam, battingTeam];
+}
 
 export const newMatchState = (run = 1) => ({ run, innings: [], result: null, complete: false });
 
@@ -19,7 +46,7 @@ const newInnings = (state, ball) => ({
   freeHit: false,
   battingTeam: ball.battingTeam,
   bowlingTeam: ball.bowlingTeam,
-  target: ball.target ?? null,
+  target: (ball.innings % 2 === 0 ? state.nextTarget : null) ?? ball.target ?? null,
   runs: 0,
   wickets: 0,
   legalBalls: 0,
@@ -97,6 +124,7 @@ export function applyBall(state, ball) {
   let inn = state.innings[ball.innings - 1];
   if (!inn) {
     inn = state.innings[ball.innings - 1] = newInnings(state, ball);
+    delete state.nextTarget;
   }
 
   if (ball.over !== inn.overNumber) {
@@ -210,7 +238,9 @@ function settleInnings(state, inn, overDone) {
 /** Things that happen between deliveries. Balls go to applyBall. */
 export function applyEvent(state, event) {
   if (!event.type || event.type === 'ball') return applyBall(state, event); // the generator sets no type
-  if (!state || event.run !== state.run) return state; // nothing to apply it to yet
+  // A match can be called off before a ball is bowled; anything else needs one.
+  if (!state && event.type === 'status') state = newMatchState(event.run);
+  if (!state || event.run !== state.run) return state;
   if (event.type === 'status' && event.status === 'abandoned') {
     state.complete = state.abandoned = true;
     state.result = 'Match abandoned';
@@ -224,6 +254,8 @@ export function applyEvent(state, event) {
       if (event.target != null && inn.target != null) inn.target = event.target;
       return settleInnings(state, inn, false);
     }
+    // Between innings: the new target waits for the chase to begin.
+    if (event.target != null) state.nextTarget = event.target;
     return state;
   }
   const inn = state.innings[event.innings - 1];

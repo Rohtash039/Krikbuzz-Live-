@@ -59,6 +59,8 @@ function describe(match) {
     score: state?.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, overs: i.overs, runRate: i.runRate })) ?? [],
     result: state?.result ?? null,
     openPrediction: open,
+    repeats: match.repeats,
+    source: match.source,
   };
 }
 

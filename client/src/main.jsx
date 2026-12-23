@@ -6,6 +6,7 @@ import './styles/layout.css';
 import './styles/hero.css';
 import './styles/match.css';
 import './styles/fan.css';
+import './styles/pages.css';
 
 createRoot(document.getElementById('root')).render(<App />);
 

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, MonitorX, Settings, User } from 'lucide-react';
+import { CalendarDays, LogOut, MonitorX, Settings, User } from 'lucide-react';
 import { Alerts } from './Alerts.jsx';
+import { useApp } from '../lib/app.js';
+import { Link, usePath } from '../lib/router.jsx';
 import { Avatar } from './ui.jsx';
 
 export function Logo({ size = 30 }) {
@@ -14,10 +16,15 @@ export function Logo({ size = 30 }) {
   );
 }
 
-const STATUS = { live: 'Live', loading: 'Connecting', reconnecting: 'Reconnecting', error: 'Offline' };
+const STATUS = {
+  live: 'Live', loading: 'Connecting', reconnecting: 'Reconnecting', error: 'Offline',
+  finished: 'Full time', abandoned: 'Abandoned', upcoming: 'Upcoming',
+};
 
-export function Header({ status, matchNumber, session, onLogin, onLogout, onAccount, notify }) {
-  const leave = (options) => { setMenu(false); onLogout(options); };
+export function Header({ status, subtitle }) {
+  const { session, notify, login, openAccount, logout } = useApp();
+  const path = usePath();
+  const leave = (options) => { setMenu(false); logout(options); };
   const [menu, setMenu] = useState(false);
   const box = useRef(null);
 
@@ -36,14 +43,17 @@ export function Header({ status, matchNumber, session, onLogin, onLogout, onAcco
     <header className="topbar">
       <div className="topbar-in">
         <h1 className="sr-only">Krikbuzz Live match centre</h1>
-        <a className="brand" href="/">
+        <Link className="brand" to="/">
           <Logo />
           <span>krikbuzz</span>
-        </a>
-        <p className="competition">
-          Krikbuzz Premier T20{matchNumber ? <span> · Match {matchNumber}</span> : null}
-        </p>
-        <span className={`status status-${status}`}>{STATUS[status]}</span>
+        </Link>
+        {subtitle && <p className="competition">{subtitle}</p>}
+        <span className="spacer" />
+        {status && <span className={`status status-${status}`}>{STATUS[status]}</span>}
+        <Link className="nav-matches" to="/matches" aria-current={path === '/matches' ? 'page' : undefined}>
+          <CalendarDays size={19} aria-hidden="true" />
+          <span>Matches</span>
+        </Link>
         <Alerts notify={notify} />
         {session ? (
           <div className="account" ref={box}>
@@ -57,7 +67,7 @@ export function Header({ status, matchNumber, session, onLogin, onLogout, onAcco
                 <span>{session.user.email}</span>
                 {session.user.role === 'admin' && <span className="badge">Admin</span>}
                 {session.user.role === 'moderator' && <span className="badge">Moderator</span>}
-                <button type="button" onClick={() => { setMenu(false); onAccount(); }}>
+                <button type="button" onClick={() => { setMenu(false); openAccount(); }}>
                   <Settings size={16} aria-hidden="true" /> Account settings
                 </button>
                 <button type="button" onClick={() => leave()}>
@@ -70,7 +80,7 @@ export function Header({ status, matchNumber, session, onLogin, onLogout, onAcco
             )}
           </div>
         ) : (
-          <button type="button" className="btn btn-primary btn-sm" onClick={onLogin}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={login}>
             <User size={16} aria-hidden="true" /> Log in
           </button>
         )}

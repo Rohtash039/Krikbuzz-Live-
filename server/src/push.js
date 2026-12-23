@@ -68,6 +68,7 @@ export async function notifyWicket(matchId, ball, inn) {
   const payload = JSON.stringify({
     title: `WICKET! ${ball.wicket.playerOut}`,
     body: `${inn.battingTeam} ${inn.runs}/${inn.wickets} (${inn.overs} ov)`,
+    url: `/matches/${matchId}`, // where tapping it goes
   });
   const { rows } = await query('SELECT endpoint, data FROM push_subscriptions WHERE match_id = $1 LIMIT 1000', [matchId]);
   await Promise.allSettled(rows.map(async ({ endpoint, data }) => {

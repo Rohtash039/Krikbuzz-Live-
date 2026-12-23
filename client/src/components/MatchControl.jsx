@@ -1,7 +1,7 @@
 // Admin-only panel over POST /simulate. The server enforces the role; this is just the buttons.
 import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
-import { matchApi } from '../api.js';
+import { useMatchApi } from '../lib/match.js';
 
 const ACTIONS = [
   ['Next ball', {}],
@@ -14,6 +14,7 @@ const ACTIONS = [
 ];
 
 export function MatchControl({ notify }) {
+  const matchApi = useMatchApi();
   const [busy, setBusy] = useState(false);
 
   async function run(body) {

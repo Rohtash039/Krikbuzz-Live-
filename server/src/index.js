@@ -1,9 +1,11 @@
 import http from 'node:http';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
+import { canonicalPath } from '../../shared/site.js';
 import { HttpError } from './http.js';
 import { securityHeaders, noStore } from './security.js';
 import { pool, query } from './db/pool.js';
@@ -129,12 +131,21 @@ app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
 const dist = config.clientDist ? resolve(config.clientDist) : fileURLToPath(new URL('../../client/dist', import.meta.url));
 if (existsSync(dist)) {
+  // The page itself is served below, with its canonical address written in.
   app.use(express.static(dist, {
+    index: false,
     setHeaders: (res, file) => {
       res.set('Cache-Control', file.includes('assets') ? 'public, max-age=31536000, immutable' : 'no-cache');
     },
   }));
-  app.use((req, res, next) => (req.method === 'GET' ? res.sendFile('index.html', { root: dist }) : next()));
+  const site = (config.appUrl ?? '').replace(/\/$/, ''); // never taken from the Host header
+  app.use(async (req, res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    const html = await readFile(join(dist, 'index.html'), 'utf8');
+    const path = canonicalPath(req.path); // only known routes, so nothing to escape
+    res.set('Cache-Control', 'no-cache').type('html')
+      .send(path ? html.replace('</head>', `<link rel="canonical" href="${site}${path}">\n</head>`) : html);
+  });
 }
 
 app.use((err, _req, res, _next) => {

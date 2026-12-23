@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Send, ShieldCheck, Sparkles, Square } from 'lucide-react';
-import { matchApi } from '../api.js';
+import { useMatchApi } from '../lib/match.js';
 
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 const EXAMPLES = [
@@ -10,6 +10,7 @@ const EXAMPLES = [
 
 /** `log` lives with the caller so the conversation survives switching tabs. */
 export function Ask({ log, setLog }) {
+  const matchApi = useMatchApi();
   const [question, setQuestion] = useState('');
   const [pending, setPending] = useState('');
   const [listening, setListening] = useState(false);

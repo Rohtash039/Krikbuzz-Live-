@@ -189,7 +189,8 @@ function Compare({ state, balls }) {
         <span><Crest name={a.name} size={28} />{team(a.name).code}</span>
         {b && <span>{team(b.name).code}<Crest name={b.name} size={28} /></span>}
       </div>
-      {['Fours', 'Sixes', 'Dot balls', 'Extras'].map((key) => {
+      {/* Dot balls need the balls themselves, which old matches no longer have. */}
+      {['Fours', 'Sixes', ...(balls.length ? ['Dot balls'] : []), 'Extras'].map((key) => {
         const max = Math.max(1, a[key], b?.[key] ?? 0);
         return (
           <div className="h2h" key={key}>

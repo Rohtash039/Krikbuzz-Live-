@@ -3,11 +3,21 @@
 .topbar-in { max-width: 1240px; margin: 0 auto; height: 60px; padding: 0 1rem; display: flex; align-items: center; gap: .6rem; }
 .brand { min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: .5rem; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.15rem; letter-spacing: -.04em; }
 .competition { display: none; margin-left: 1rem; padding-left: 1rem; border-left: 1px solid var(--line-strong); color: var(--muted); font-size: .85rem; font-weight: 500; }
-.status { margin-left: auto; display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px; background: var(--raised); font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
+.spacer { margin-left: auto; }
+.status { display: inline-flex; align-items: center; gap: .4rem; padding: .25rem .65rem; border-radius: 999px; background: var(--raised); font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; }
 .status::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); animation: pulse 1s infinite; }
 .status-live::before { background: #ff3b5c; box-shadow: 0 0 0 3px #ff3b5c33; animation-duration: 1.8s; }
 .status-error::before { background: var(--muted); animation: none; }
 .account { position: relative; }
+.nav-matches { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-width: 44px; min-height: 44px; border-radius: 999px; color: var(--muted); font-size: .86rem; font-weight: 600; text-decoration: none; }
+.nav-matches:hover { background: var(--hover); color: var(--ink); }
+.nav-matches[aria-current="page"] { color: var(--accent); }
+/* Phones: the icon alone, its name kept for screen readers. */
+.nav-matches span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (min-width: 800px) {
+  .nav-matches { padding: 0 .8rem; }
+  .nav-matches span { position: static; width: auto; height: auto; clip-path: none; }
+}
 .menu { position: absolute; right: 0; top: 48px; width: 230px; padding: .8rem; display: flex; flex-direction: column; align-items: flex-start; gap: .25rem; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: var(--shadow); animation: rise .2s var(--ease); }
 .menu > span { color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
 .menu > .badge { color: var(--on-accent); }
@@ -55,4 +65,4 @@
 /* On phones the bottom of the screen holds the composer and navigation, so toasts drop from the top. */
 @media (max-width: 799px) { .toasts { top: 68px; bottom: auto; left: 1rem; right: 1rem; max-width: none; } }
 /* Narrow phones keep the logo mark and drop the wordmark. */
-@media (max-width: 380px) { .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 440px) { .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .topbar-in { gap: .35rem; padding: 0 .6rem; } }

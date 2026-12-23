@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellRing } from 'lucide-react';
-import { matchApi } from '../api.js';
+import { useMatchApi } from '../lib/match.js';
 
 const supported = 'serviceWorker' in navigator && 'PushManager' in globalThis;
 
@@ -9,6 +9,7 @@ const decodeKey = (key) =>
 
 /** Opt-in wicket notifications. */
 export function Alerts({ notify }) {
+  const matchApi = useMatchApi();
   const [sub, setSub] = useState(null);
 
   useEffect(() => {

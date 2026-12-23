@@ -1,6 +1,5 @@
 // HTTP and the session. The access token lives only in memory, out of reach of anything that
 // reads storage; the HttpOnly cookie gets a new one after a reload or when it runs out.
-export const MATCH = 'demo';
 
 let token = null;
 let current = null; // { user } while signed in
@@ -77,7 +76,6 @@ export async function api(path, options) {
   }
 }
 
-export const matchApi = (path, options) => api(`/matches/${MATCH}${path}`, options);
 
 /** `mode` is 'login' or 'signup'. */
 export async function signIn(mode, body) {

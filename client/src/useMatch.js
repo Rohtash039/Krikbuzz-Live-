@@ -1,65 +1,79 @@
 // Snapshot over HTTP, then a socket from that sequence number. On any drop the socket
-// reconnects with the last seq it saw, so no ball is ever skipped.
+// reconnects with the last seq it saw, so no ball is ever skipped. Only a match that is
+// being played gets a socket.
 import { useCallback, useEffect, useState } from 'react';
-import { applyBall } from '../../shared/scorecard.js';
-import { MATCH, matchApi } from './api.js';
+import { applyEvent } from '../../shared/scorecard.js';
+import { useMatchApi } from './lib/match.js';
 
 const FEED = 320; // a whole T20 match
 const SAVED_BALLS = 60;
 const CHAT = 100;
-const SAVED = 'last-match';
+const PLAYING = ['live', 'innings_break', 'upcoming', 'scheduled'];
+// Entries a scorer makes between deliveries; they share the balls' sequence.
+const EVENTS = new Set(['over_start', 'retire', 'penalty', 'revise', 'status']);
 
-const save = (state, balls) => {
-  try { localStorage.setItem(SAVED, JSON.stringify({ state, balls: balls.slice(-SAVED_BALLS) })); } catch { /* storage full or blocked */ }
-};
-const restore = () => {
-  try { return JSON.parse(localStorage.getItem(SAVED)); } catch { return null; }
-};
-
-export function useMatch() {
+export function useMatch(id) {
+  const matchApi = useMatchApi(id);
   const [data, setData] = useState({
-    state: null, balls: [], chat: [], leaderboard: [], summaries: [], lastResult: null,
+    match: null, state: null, balls: [], chat: [], leaderboard: [], summaries: [], lastResult: null,
     liveFrom: Infinity, // balls after this seq arrived live, so they may animate
   });
-  const [status, setStatus] = useState('loading'); // loading | live | reconnecting | error
+  const [status, setStatus] = useState('loading'); // loading | live | reconnecting | error | finished | missing
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    const SAVED = `match:${id}`;
+    const save = (match, state, balls) => {
+      try { localStorage.setItem(SAVED, JSON.stringify({ match, state, balls: balls.slice(-SAVED_BALLS) })); } catch { /* storage full or blocked */ }
+    };
+    const restore = () => {
+      try { return JSON.parse(localStorage.getItem(SAVED)); } catch { return null; }
+    };
     let socket;
     let timer;
     let closed = false;
     let lastSeq = 0;
     let state = null;
+    let match = null;
     let delay = 500;
 
     const patch = (change) => !closed && setData((d) => ({ ...d, ...change(d) }));
 
     async function snapshot() {
       const snap = await matchApi('/scorecard');
-      state = snap.state;
+      ({ state, match } = snap);
       lastSeq = snap.lastSeq;
-      save(state, snap.recentBalls);
-      patch(() => ({ state, balls: snap.recentBalls, lastResult: snap.lastResult ?? null }));
+      save(match, state, snap.recentBalls);
+      patch(() => ({ match, state, balls: snap.recentBalls, lastResult: snap.lastResult ?? null }));
     }
 
+    const playing = () => PLAYING.includes(match.status);
+
     function extras() {
+      matchApi('/summaries').then(({ summaries }) => patch(() => ({ summaries }))).catch(() => {});
+      if (!playing()) return;
       matchApi('/chat').then(({ messages }) => patch(() => ({ chat: messages }))).catch(() => {});
       matchApi('/leaderboard').then(({ leaderboard }) => patch(() => ({ leaderboard }))).catch(() => {});
-      matchApi('/summaries').then(({ summaries }) => patch(() => ({ summaries }))).catch(() => {});
+    }
+
+    function onEvent(msg) {
+      if (msg.seq <= lastSeq) return;
+      lastSeq = msg.seq;
+      // A correction changes what came before it, so ask for the match as it now stands.
+      if (msg.type === 'correction') return snapshot().then(extras).catch(() => {});
+      const finished = state && msg.run !== state.run ? state.result : null;
+      state = applyEvent(state && structuredClone(state), msg);
+      const next = state;
+      return patch((d) => {
+        const balls = msg.type === 'ball' ? [...d.balls, msg].slice(-FEED) : d.balls;
+        save(match, next, balls);
+        return { state: next, balls, lastResult: finished ?? d.lastResult };
+      });
     }
 
     function onMessage(msg) {
-      if (msg.type === 'ball') {
-        if (msg.seq <= lastSeq) return;
-        lastSeq = msg.seq;
-        const finished = state && msg.run !== state.run ? state.result : null;
-        state = applyBall(state && structuredClone(state), msg);
-        const next = state;
-        patch((d) => {
-          const balls = [...d.balls, msg].slice(-FEED);
-          save(next, balls);
-          return { state: next, balls, lastResult: finished ?? d.lastResult };
-        });
+      if (msg.type === 'ball' || msg.type === 'correction' || EVENTS.has(msg.type)) {
+        onEvent(msg);
       } else if (msg.type === 'ready') {
         // The server is behind us (its data was reset): start over.
         if (msg.lastSeq < lastSeq) snapshot().catch(() => {});
@@ -82,7 +96,7 @@ export function useMatch() {
 
     function connect() {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${MATCH}&since=${lastSeq}`);
+      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${id}&since=${lastSeq}`);
       socket.onopen = () => {
         delay = 500;
         setStatus('live');
@@ -101,12 +115,24 @@ export function useMatch() {
     async function start() {
       try {
         await snapshot();
-        connect();
-      } catch {
         if (closed) return;
+        if (playing()) connect();
+        else {
+          setStatus('finished');
+          extras();
+        }
+      } catch (e) {
+        if (closed) return;
+        if (e.status === 404) {
+          setStatus('missing');
+          return;
+        }
         const saved = restore();
-        if (saved) patch(() => saved);
-        extras(); // served from the offline cache when there is no network
+        if (saved) {
+          match = saved.match;
+          patch(() => saved);
+          if (match) extras(); // served from the offline cache when there is no network
+        }
         setStatus('error');
         timer = setTimeout(start, 5000);
       }
@@ -131,7 +157,7 @@ export function useMatch() {
       removeEventListener('offline', offline);
       socket?.close();
     };
-  }, [attempt]);
+  }, [id, matchApi, attempt]);
 
   const addChat = useCallback((message) => setData((d) =>
     (d.chat.some((m) => m.id === message.id) ? d : { ...d, chat: [...d.chat, message].slice(-CHAT) })), []);

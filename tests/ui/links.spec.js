@@ -14,6 +14,8 @@ async function signup(request, name) {
 
 /** A link like the emailed one, with a token this test knows. */
 async function linkFor(userId, purpose) {
+  // Signup queued its own verification email. Sending it replaces older links, so let it go first.
+  await expect.poll(async () => (await sql(db, "SELECT count(*)::int AS n FROM jobs WHERE kind = 'email' AND (payload->>'userId')::int = $1", [userId]))[0].n).toBe(0);
   const token = randomBytes(32).toString('base64url');
   await sql(db, `DELETE FROM email_tokens WHERE user_id = $1 AND purpose = $2`, [userId, purpose]);
   await sql(db, `INSERT INTO email_tokens (token_hash, user_id, purpose, expires_at)

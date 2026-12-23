@@ -1,6 +1,6 @@
 // The match centre's scoreboard: the score dominates, everything else supports it.
 import { useEffect, useState } from 'react';
-import { Trophy } from 'lucide-react';
+import { Share2, Trophy } from 'lucide-react';
 import { ballLabel, currentInnings, MAX_OVERS, inningsName } from '../../../shared/scorecard.js';
 import { team } from '../lib/teams.js';
 import { partnershipPair, projected, strikeRate } from '../lib/cricket.js';
@@ -92,7 +92,7 @@ function Player({ inn, name, strike }) {
   );
 }
 
-export function Hero({ state, lastBall, liveFrom, lastResult, compact }) {
+export function Hero({ state, lastBall, liveFrom, lastResult, compact, onShare }) {
   const inn = currentInnings(state);
   if (!inn) {
     return <section className="hero hero-empty"><p>The toss is done. Waiting for the first ball…</p></section>;
@@ -115,7 +115,12 @@ export function Hero({ state, lastBall, liveFrom, lastResult, compact }) {
       <div className="hero-top">
         <span className="pill">{inningsName(inn.innings)} · T20</span>
         {compact && <Moment ball={lastBall} liveFrom={liveFrom} badge />}
-        <span className="crr">CRR <strong>{inn.runRate.toFixed(2)}</strong></span>
+        <span className="hero-right">
+          <span className="crr">CRR <strong>{inn.runRate.toFixed(2)}</strong></span>
+          <button type="button" className="icon-btn share" onClick={onShare} aria-label="Share this match">
+            <Share2 size={17} aria-hidden="true" />
+          </button>
+        </span>
       </div>
 
       <TeamRow name={inn.battingTeam} innings={inn} batting />

@@ -53,14 +53,17 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  const { title, body } = event.data.json();
-  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', tag: 'wicket' }));
+  const { title, body, url } = event.data.json();
+  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', tag: 'wicket', data: { url } }));
 });
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const url = new URL(event.notification.data?.url ?? '/', location.origin).href;
   event.waitUntil((async () => {
-    const [open] = await self.clients.matchAll({ type: 'window' });
-    return open ? open.focus() : self.clients.openWindow('/');
+    const open = await self.clients.matchAll({ type: 'window' });
+    const there = open.find((client) => client.url === url);
+    if (there) return there.focus();
+    return self.clients.openWindow(url);
   })());
 });

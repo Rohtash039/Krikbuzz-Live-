@@ -5,15 +5,17 @@ import { ballsToNextOver } from '../lib/cricket.js';
 import { Avatar, Empty } from './ui.jsx';
 
 /** The next three overs that have not started yet, rolling into the next innings or match. */
-function upcoming(state) {
-  const list = [openOver(state)];
-  while (list.length < 3) {
+function upcoming(state, repeats) {
+  const next = openOver(state, repeats);
+  const list = next ? [next] : [];
+  while (list.length && list.length < 3) {
     const { run, innings, over } = list.at(-1);
     if (innings > 2) break; // only what a tie has already called for
     const overs = state?.innings[innings - 1]?.maxOvers ?? state?.maxOvers ?? MAX_OVERS;
     if (over < overs) list.push({ run, innings, over: over + 1 });
     else if (innings === 1) list.push({ run, innings: 2, over: 1 });
-    else list.push({ run: run + 1, innings: 1, over: 1 });
+    else if (repeats) list.push({ run: run + 1, innings: 1, over: 1 });
+    else break;
   }
   return list;
 }
@@ -42,14 +44,14 @@ function Result({ p }) {
   return <span className={`tag tag-${tone}`}>{p.actual} runs · +{p.points}</span>;
 }
 
-export function Predict({ state, leaderboard, session, onLogin, predictions }) {
+export function Predict({ state, repeats, leaderboard, session, onLogin, predictions }) {
   const { mine, error, predict } = predictions;
   const inn = currentInnings(state);
-  const [next, ...later] = upcoming(state);
+  const [next, ...later] = upcoming(state, repeats);
   const picked = (t) => mine.find((p) => same(p, t));
   const inPlay = inn && !inn.complete ? picked({ run: state.run, innings: inn.innings, over: inn.overNumber }) : null;
   const me = leaderboard.find((r) => r.userId === session?.user.id);
-  const balls = inn && !inn.complete && next.innings === inn.innings ? ballsToNextOver(inn) : null;
+  const balls = next && inn && !inn.complete && next.innings === inn.innings ? ballsToNextOver(inn) : null;
   const choose = (target, bucket) => (session ? predict(target, bucket) : onLogin());
   const title = (t) => `${t.run !== state?.run ? 'Next match · ' : ''}${inningsName(t.innings)} · Over ${t.over}`;
 

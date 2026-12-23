@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { matchApi, renew, session } from '../api.js';
+import { renew, session } from '../api.js';
+import { useMatchApi } from './match.js';
 
 export function useMedia(query) {
   const [matches, setMatches] = useState(() => matchMedia(query).matches);
@@ -36,6 +37,7 @@ export function useToasts() {
 
 /** The fan's own predictions. Lives above the tabs so results are announced from anywhere. */
 export function usePredictions(signedIn, refreshKey, notify) {
+  const matchApi = useMatchApi();
   const [mine, setMine] = useState([]);
   const [error, setError] = useState('');
   const seen = useRef(null);
@@ -58,7 +60,7 @@ export function usePredictions(signedIn, refreshKey, notify) {
     } catch (e) {
       setError(e.message);
     }
-  }, [userId, notify]);
+  }, [userId, notify, matchApi]);
 
   useEffect(() => {
     if (!userId) {
@@ -75,7 +77,7 @@ export function usePredictions(signedIn, refreshKey, notify) {
       setError(e.message);
     }
     await reload();
-  }, [reload]);
+  }, [reload, matchApi]);
 
   return { mine, error, predict };
 }

@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, MessagesSquare, Send, Trash2 } from 'lucide-react';
-import { matchApi } from '../api.js';
+import { useMatchApi } from '../lib/match.js';
 import { Avatar, Empty } from './ui.jsx';
 
 const QUICK = ['What a shot!', 'Howzat!', 'Huge six!', 'Superb bowling', 'Game on!'];
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
 
 export function Chat({ messages, session, onLogin, onSent }) {
+  const matchApi = useMatchApi();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

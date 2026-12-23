@@ -60,3 +60,24 @@ a.btn-primary { color: var(--on-accent); }
 .searchrow { display: flex; align-items: flex-end; gap: .5rem; margin-bottom: .75rem; }
 .searchrow label { flex: 1; }
 .menu a { display: flex; align-items: center; gap: .5rem; width: 100%; min-height: 44px; margin-top: .4rem; border-top: 1px solid var(--line); color: var(--ink); font-weight: 600; text-decoration: none; }
+
+/* Scorer console: big targets, one column, made for a thumb. */
+.page.scorer { max-width: 620px; }
+.scorer .page-title { font-size: 1.15rem; }
+.scoreline strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.entry, .other { display: flex; flex-direction: column; gap: .75rem; }
+.pickrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; }
+.pickrow > label { flex: 1 1 140px; }
+.toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
+.toggles [aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.toggles .btn-danger[aria-pressed="true"] { background: var(--wicket); border-color: var(--wicket); color: #fff; }
+.runpad { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
+.runpad .btn { min-height: 58px; border-radius: var(--r-sm); font-size: 1.35rem; font-weight: 800; }
+.page label.check { flex-direction: row; align-items: center; gap: .6rem; min-height: 44px; }
+.check input { width: 22px; min-height: 22px; accent-color: var(--accent); }
+.other summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.scorer > .btn.wide { margin-bottom: .75rem; }
+.log li { flex-direction: column; align-items: stretch; padding: .35rem 0; }
+.logline { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 44px; }
+.logline small { color: var(--muted); }
+.fix { display: flex; flex-direction: column; gap: .6rem; padding: .5rem 0; }

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { QUESTIONS } from '../data/questions.js';
 import { ask } from '../../server/src/ai/ask/index.js';
 import { nextBall } from '../../server/src/sim/simulator.js';
-import { applyBall } from '../../shared/scorecard.js';
+import { applyBall, buildState } from '../../shared/scorecard.js';
 
 // A first innings and twelve overs of the second.
 const balls = [];
@@ -82,4 +82,22 @@ test('the score answer is the scorecard', async () => {
 
 test('nothing bowled yet is said plainly', async () => {
   assert.equal((await ask('who is the top scorer?', { state: null, balls: [] })).answered, false);
+});
+
+test('a match with its own teams and players is understood by their names', async () => {
+  const delivery = {
+    type: 'ball', run: 1, innings: 1, over: 1, ball: 1, battingTeam: 'Harbour Hawks', bowlingTeam: 'Desert Dunes',
+    target: null, striker: 'Zed Newman', nonStriker: 'Omar Quill', bowler: 'Finn Archer', runs: 6, extras: 0, total: 6,
+    extraType: null, legal: true, wicket: null, maxOvers: 2,
+  };
+  const match = {
+    state: buildState([delivery]), balls: [delivery],
+    squads: { 'Harbour Hawks': ['Zed Newman', 'Omar Quill'], 'Desert Dunes': ['Finn Archer'] },
+  };
+  for (const question of ['how many runs has Newman scored', 'Zed Newman strike rate', 'Harbour Hawks score']) {
+    const { answered, answer } = await ask(question, match);
+    assert.equal(answered, true, question);
+    assert.match(answer, /Zed Newman|Harbour Hawks/);
+  }
+  assert.match((await ask('what happened in over 3', match)).answer, /2 overs/);
 });

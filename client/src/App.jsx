@@ -20,10 +20,11 @@ import { ProfilePage } from './pages/ProfilePage.jsx';
 
 // Only admins need this, so fans never download it.
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx').then((m) => ({ default: m.AdminPage })));
+const ScorePage = lazy(() => import('./pages/ScorePage.jsx').then((m) => ({ default: m.ScorePage })));
 
 const PAGES = {
   match: MatchPage, matches: MatchesPage, team: TeamPage, player: PlayerPage, tournaments: TournamentsPage,
-  tournament: TournamentPage, profile: ProfilePage, admin: AdminPage,
+  tournament: TournamentPage, profile: ProfilePage, admin: AdminPage, score: ScorePage,
 };
 
 export function App() {

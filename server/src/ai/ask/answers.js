@@ -171,7 +171,8 @@ export const ANSWERS = {
   this_over: ({ current }) => `${inningsName(current.innings)}, over ${current.overNumber}: ${current.thisOver.join(' ')} (${plural(current.overRuns, 'run')}).`,
 
   over_runs(ctx, { overNo }) {
-    if (overNo < 1 || overNo > MAX_OVERS) return `An innings has ${MAX_OVERS} overs.`;
+    const length = ctx.state.maxOvers ?? MAX_OVERS;
+    if (overNo < 1 || overNo > length) return `An innings has ${length} overs.`;
     return each(ctx.innings, (i) => overReport(ctx, i, overNo, false));
   },
 
@@ -191,7 +192,8 @@ export const ANSWERS = {
   },
 
   score_after(ctx, { afterOvers }) {
-    if (afterOvers < 1 || afterOvers > MAX_OVERS) return `An innings has ${MAX_OVERS} overs.`;
+    const length = ctx.state.maxOvers ?? MAX_OVERS;
+    if (afterOvers < 1 || afterOvers > length) return `An innings has ${length} overs.`;
     return each(ctx.innings, (i) => scoreAt(ctx, i, afterOvers));
   },
 

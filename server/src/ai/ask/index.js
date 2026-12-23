@@ -46,9 +46,10 @@ const direct = (parsed) => {
 
 const no = (answer) => ({ answer, answered: false });
 
-/** `match` is the current run's scorecard state and its balls. */
-export async function ask(question, { state, balls }) {
-  const parsed = parse(question);
+/** `match` is the current run's scorecard state and its balls, and its squads if it has its own. */
+export async function ask(question, { state, balls, squads }) {
+  const names = squads ? { players: Object.values(squads).flat(), teams: Object.keys(squads) } : undefined;
+  const parsed = parse(question, names);
   if (parsed.refuse) return no(REFUSAL);
   const chosen = parsed.unknown.length ? await classify(question, parsed) : direct(parsed);
   if (!chosen) return no(REFUSAL);

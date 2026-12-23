@@ -111,6 +111,11 @@ matchRoutes.get('/:id/scorecard', async (req, res) => {
     match: describe(match),
     lastSeq: match.lastSeq,
     state: match.state,
+    // For the scorer console: who is playing, and what was entered between deliveries.
+    ...(match.source !== 'simulator' && {
+      squads: match.squads,
+      entries: replay(match.events).events.filter((e) => e.type !== 'ball'),
+    }),
     recentBalls: match.state ? runBalls(match) : [], // the current match, for feed and charts
     lastResult: match.state ? buildState(runBalls(match, match.state.run - 1))?.result ?? null : null,
   });
@@ -257,7 +262,7 @@ matchRoutes.post('/:id/ask', askByAddress, channel, async (req, res) => {
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
   if (!question || question.length > 300) throw new HttpError(400, 'Question must be 1-300 characters');
   const { state } = req.match;
-  res.json(await ask(question, { state, balls: state ? runBalls(req.match) : [] }));
+  res.json(await ask(question, { state, balls: state ? runBalls(req.match) : [], squads: req.match.squads }));
 });
 
 matchRoutes.get('/:id/push-key', channel, (_req, res) => res.json({ publicKey: vapidPublicKey() }));

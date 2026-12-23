@@ -71,14 +71,28 @@ const STOP = new Set(fold(`a an the is are was were be been of in on at for to a
 const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
   'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
-const TEAM_ALIASES = Object.keys(TEAMS).map((name) => {
-  const [city, nickname] = name.toLowerCase().split(' ');
-  const hindi = { mumbai: 'मुंबई', chennai: 'चेन्नई', delhi: 'दिल्ली', kolkata: 'कोलकाता', bengaluru: 'बेंगलुरु', punjab: 'पंजाब' }[city];
-  const code = { mumbai: 'mum', chennai: 'che', delhi: 'del', kolkata: 'kol', bengaluru: 'blr', punjab: 'pun' }[city];
-  return { name, phrases: [[city, nickname], [city], [nickname], [code], [fold(hindi)]] };
-});
+const HINDI = {
+  'Mumbai Monsoon': 'मुंबई', 'Chennai Cyclones': 'चेन्नई', 'Delhi Falcons': 'दिल्ली', 'Kolkata Comets': 'कोलकाता',
+  'Bengaluru Blazers': 'बेंगलुरु', 'Punjab Panthers': 'पंजाब',
+};
+const CODES = {
+  'Mumbai Monsoon': 'mum', 'Chennai Cyclones': 'che', 'Delhi Falcons': 'del', 'Kolkata Comets': 'kol',
+  'Bengaluru Blazers': 'blr', 'Punjab Panthers': 'pun',
+};
 
-const PLAYERS = ALL_PLAYERS.map((name) => ({ name, parts: name.toLowerCase().split(' ') }));
+/** Ways to name a team: in full, by either half of its name, by code and in Hindi. */
+function aliases(name) {
+  const words = fold(name).split(/\s+/);
+  // A short or everyday word of a new team's name would swallow part of a question.
+  const halves = [words[0], words.at(-1)].filter((w) => CODES[name] || (w.length > 3 && !STOP.has(w) && !SYNONYMS.has(w)));
+  return {
+    name,
+    phrases: [words, ...halves.map((w) => [w]), ...(CODES[name] ? [[CODES[name]]] : []), ...(HINDI[name] ? [[fold(HINDI[name])]] : [])],
+  };
+}
+
+/** The seeded six and their players: what a question can name when a match brings nothing else. */
+const BUILT_IN = { players: ALL_PLAYERS, teams: Object.keys(TEAMS) };
 
 /** Removes each occurrence of `phrase` from the words, returning how many there were. */
 function take(words, phrase) {
@@ -127,7 +141,10 @@ const SHORTHAND = {
   whats: 'what is', hows: 'how is', whos: 'who is',
 };
 
-export function parse(question) {
+/** `names` are the players and teams of the match asked about. */
+export function parse(question, names = BUILT_IN) {
+  const PLAYERS = names.players.map((name) => ({ name, parts: fold(name).split(/\s+/) }));
+  const TEAM_ALIASES = names.teams.map(aliases);
   const text = fold(question)
     .replace(/(?<![\p{L}])(rrr|crr|wkts?|sr|econ|whats|hows|whos)(?![\p{L}])/gu, (w) => SHORTHAND[w])
     .replace(/['’]s(?![\p{L}])/gu, '').trim();

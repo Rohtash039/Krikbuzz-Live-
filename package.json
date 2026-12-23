@@ -15,6 +15,7 @@
     "test": "node --import ./tests/unit/no-db.js --test \"tests/unit/*.test.js\"",
     "test:contract": "node --env-file-if-exists=.env --test --test-concurrency=1 \"tests/contract/*.test.js\"",
     "test:load": "node --env-file-if-exists=.env tests/load/fifty-clients.js",
+    "test:regression": "node tests/regression.js",
     "test:scale": "node tests/load/two-instances.js",
     "warm": "node --env-file-if-exists=.env scripts/warm-commentary.js",
     "test:integration": "node --test --test-concurrency=1 \"tests/integration/*.test.js\"",

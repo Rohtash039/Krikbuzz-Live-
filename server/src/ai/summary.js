@@ -85,9 +85,10 @@ async function upgrade(matchId, run, innings) {
 }
 
 /** Latest summaries. Opening them is what asks for the AI version of the current match's. */
-export async function summaries(matchId, currentRun) {
+export async function summaries(matchId, currentRun, { only = false } = {}) {
   const { rows } = await query(
-    'SELECT data FROM summaries WHERE match_id = $1 ORDER BY run DESC, innings DESC LIMIT 4', [matchId],
+    `SELECT data FROM summaries WHERE match_id = $1 AND ($2::int IS NULL OR run = $2)
+      ORDER BY run DESC, innings DESC LIMIT 4`, [matchId, only ? currentRun : null],
   );
   for (const { data } of rows) {
     if (data.run === currentRun && data.source === 'template') {

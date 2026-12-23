@@ -4,6 +4,8 @@ import { HttpError } from '../http.js';
 import { requireAuth, signedInId } from '../auth.js';
 import { staffRoute } from '../staff.js';
 import { idFrom } from './admin.js';
+import { findRecord, scheduledMatches, finishedMatches, summaryOf } from '../core/records.js';
+import { fixtureFor } from '../sim/players.js';
 import { ensureMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
 import { limiter } from '../core/ratelimit.js';
@@ -25,10 +27,25 @@ const chatLimit = limiter('chat', 5, 10_000);
 const askByAddress = perAddress('ask', limits.askPerIp, 'Too many questions, try again shortly');
 const pushByAddress = perAddress('push', limits.pushPerIp);
 
+// An id is a live channel, or failing that the record of a finished or scheduled match.
 matchRoutes.param('id', async (req, _res, next, id) => {
   req.match = await ensureMatch(id);
-  next(req.match ? undefined : new HttpError(404, 'Match not found'));
+  if (!req.match) req.record = await findRecord(id);
+  next(req.match || req.record ? undefined : new HttpError(404, 'Match not found'));
 });
+
+/** For everything only a live match can do. */
+function channel(req, _res, next) {
+  next(req.match ? undefined : new HttpError(409, 'This match is not being played'));
+}
+
+/** The logged events of a recorded run, or of a match that never had a channel. */
+async function recordedEvents(record, since = 0) {
+  const { rows } = await query(
+    'SELECT data FROM balls WHERE match_id = $1 AND run = $2 AND seq > $3 ORDER BY seq',
+    [record.channelId ?? record.id, record.run ?? 1, since]);
+  return rows.map((r) => r.data);
+}
 
 function describe(match) {
   const { state } = match;
@@ -45,23 +62,49 @@ function describe(match) {
   };
 }
 
-matchRoutes.get('/', (_req, res) => res.json({ matches: listMatches().map(describe) }));
+/** What is live, then what is scheduled, then results. `before` pages back through results. */
+matchRoutes.get('/', async (req, res) => {
+  const before = req.query.before ? new Date(req.query.before) : null;
+  if (before && Number.isNaN(before.getTime())) throw new HttpError(400, 'before is not a date');
+  const playing = listMatches().filter((m) => m.repeats || ['live', 'innings_break'].includes(m.status));
+  const results = await finishedMatches({ before });
+  const demo = playing.find((m) => m.repeats);
+  const run = demo?.state?.run ?? 1;
+  res.json({
+    matches: [
+      ...(before ? [] : [...playing.sort((x, y) => Number(y.repeats) - Number(x.repeats)).map(describe),
+        ...(await scheduledMatches()).map(summaryOf)]),
+      ...results.map(summaryOf),
+    ],
+    // The demo's schedule is fixed, so its next matches are known.
+    fixtures: before ? [] : [1, 2, 3].map((n) => ({ run: run + n, teams: fixtureFor(run + n) })),
+    nextBefore: results.length === 20 ? results.at(-1).completedAt : null,
+  });
+});
 
-matchRoutes.get('/:id', (req, res) => res.json({ match: describe(req.match) }));
+matchRoutes.get('/:id', (req, res) => res.json({ match: req.match ? describe(req.match) : summaryOf(req.record) }));
 
-matchRoutes.get('/:id/balls', (req, res) => {
+matchRoutes.get('/:id/balls', async (req, res) => {
   const since = Number(req.query.since ?? 0);
   if (!Number.isInteger(since) || since < 0) throw new HttpError(400, 'since must be a non-negative integer');
   // `balls` holds balls only, as before; anything else a scorer recorded is listed beside it.
-  const log = ballsSince(req.match, since);
+  const log = req.match ? ballsSince(req.match, since) : await recordedEvents(req.record, since);
   const balls = log.filter((e) => e.type === 'ball');
   const others = log.length === balls.length ? '' : `,"events":[${log.filter((e) => e.type !== 'ball').map(wire).join(',')}]`;
   res.type('json').send(`{"balls":[${balls.map(wire).join(',')}]${others}}`);
 });
 
-matchRoutes.get('/:id/scorecard', (req, res) => {
-  const { match } = req;
-  res.json({
+matchRoutes.get('/:id/scorecard', async (req, res) => {
+  const { match, record } = req;
+  if (!match) {
+    const log = await recordedEvents(record);
+    return res.json({
+      match: summaryOf(record), lastSeq: 0, state: record.scorecard,
+      recentBalls: replay(log).events.filter((e) => e.type === 'ball'), // empty once they are past retention
+      lastResult: null,
+    });
+  }
+  return res.json({
     match: describe(match),
     lastSeq: match.lastSeq,
     state: match.state,
@@ -70,9 +113,15 @@ matchRoutes.get('/:id/scorecard', (req, res) => {
   });
 });
 
-matchRoutes.get('/:id/summaries', async (req, res) => res.json({ summaries: await summaries(req.match.id, req.match.state?.run) }));
+matchRoutes.get('/:id/summaries', async (req, res) => {
+  const found = req.match
+    ? await summaries(req.match.id, req.match.state?.run)
+    : await summaries(req.record.channelId ?? req.record.id, req.record.run ?? 1, { only: true });
+  res.json({ summaries: found });
+});
 
 staffRoute(matchRoutes, 'post', '/:id/simulate', { action: 'match.simulate' }, async (req) => {
+  if (!req.match) throw new HttpError(409, 'This match is over');
   if (req.match.source !== 'simulator') throw new HttpError(409, 'This match is scored by hand');
   const body = req.body ?? {};
   const count = Number(body.count ?? 1);
@@ -92,19 +141,19 @@ staffRoute(matchRoutes, 'post', '/:id/simulate', { action: 'match.simulate' }, a
   return { body: { balls }, target: `match:${req.match.id}`, detail: { count, ...override } };
 });
 
-matchRoutes.post('/:id/predictions', requireAuth, async (req, res) => {
+matchRoutes.post('/:id/predictions', requireAuth, channel, async (req, res) => {
   res.status(201).json({ prediction: await predict(req.user.id, req.match.id, req.body) });
 });
 
-matchRoutes.get('/:id/predictions', requireAuth, async (req, res) => {
+matchRoutes.get('/:id/predictions', requireAuth, channel, async (req, res) => {
   res.json({ predictions: await myPredictions(req.user.id, req.match.id) });
 });
 
-matchRoutes.get('/:id/leaderboard', async (req, res) => {
+matchRoutes.get('/:id/leaderboard', channel, async (req, res) => {
   res.json({ leaderboard: await leaderboard(req.match.id) });
 });
 
-matchRoutes.get('/:id/chat', async (req, res) => {
+matchRoutes.get('/:id/chat', channel, async (req, res) => {
   const { rows } = await query(
     `SELECT id, user_id AS "userId", name, text, created_at AS "createdAt"
        FROM chat WHERE match_id = $1 AND removed_at IS NULL ORDER BY id DESC LIMIT 50`, [req.match.id],
@@ -112,7 +161,7 @@ matchRoutes.get('/:id/chat', async (req, res) => {
   res.json({ messages: rows.reverse() });
 });
 
-matchRoutes.post('/:id/chat', requireAuth, async (req, res) => {
+matchRoutes.post('/:id/chat', requireAuth, channel, async (req, res) => {
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   if (!text || text.length > 300) throw new HttpError(400, 'Message must be 1-300 characters');
   // Rate limit first, on receipt, so slow moderation can't stretch the window.
@@ -143,6 +192,7 @@ const context = (match, state) => ({
 });
 
 function byHand(match) {
+  if (!match) throw new HttpError(409, 'This match is over');
   if (match.source === 'simulator') throw new HttpError(409, 'This match is simulated, not scored by hand');
   if (match.status === 'scheduled') throw new HttpError(409, 'Start the match first');
 }
@@ -188,6 +238,7 @@ staffRoute(matchRoutes, 'post', '/:id/corrections', { action: 'match.correct' },
 
 staffRoute(matchRoutes, 'delete', '/:id/chat/:messageId', { action: 'chat.remove', roles: ['admin', 'moderator'] },
   async (req) => {
+    if (!req.match) throw new HttpError(404, 'Message not found');
     const id = idFrom(req.params.messageId);
     // Hidden, not destroyed: what was said stays on record.
     const { rowCount } = await query(
@@ -199,21 +250,21 @@ staffRoute(matchRoutes, 'delete', '/:id/chat/:messageId', { action: 'chat.remove
     return { body: { ok: true }, target: `message:${id}`, detail: { match: req.match.id } };
   });
 
-matchRoutes.post('/:id/ask', askByAddress, async (req, res) => {
+matchRoutes.post('/:id/ask', askByAddress, channel, async (req, res) => {
   const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
   if (!question || question.length > 300) throw new HttpError(400, 'Question must be 1-300 characters');
   const { state } = req.match;
   res.json(await ask(question, { state, balls: state ? runBalls(req.match) : [] }));
 });
 
-matchRoutes.get('/:id/push-key', (_req, res) => res.json({ publicKey: vapidPublicKey() }));
+matchRoutes.get('/:id/push-key', channel, (_req, res) => res.json({ publicKey: vapidPublicKey() }));
 
-matchRoutes.post('/:id/push', pushByAddress, async (req, res) => {
+matchRoutes.post('/:id/push', pushByAddress, channel, async (req, res) => {
   await subscribe(req.match.id, req.body, await signedInId(req));
   res.status(201).json({ ok: true });
 });
 
-matchRoutes.delete('/:id/push', pushByAddress, async (req, res) => {
+matchRoutes.delete('/:id/push', pushByAddress, channel, async (req, res) => {
   await unsubscribe(req.body);
   res.json({ ok: true });
 });

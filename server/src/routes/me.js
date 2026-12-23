@@ -17,6 +17,15 @@ meRoutes.patch('/', async (req, res) => {
   res.json({ user: publicUser({ ...req.user, name }) });
 });
 
+meRoutes.get('/predictions', async (req, res) => {
+  const { rows } = await query(
+    `SELECT p.match_id AS "matchId", m.name AS "matchName", p.run, p.innings, p.over, p.bucket, p.status, p.points,
+            p.actual, p.created_at AS "createdAt"
+       FROM predictions p JOIN matches m ON m.id = p.match_id WHERE p.user_id = $1 ORDER BY p.id DESC LIMIT 50`,
+    [req.user.id]);
+  res.json({ predictions: rows });
+});
+
 meRoutes.get('/export', async (req, res) => {
   const rows = async (sql) => (await query(sql, [req.user.id])).rows;
   const [account] = await rows(

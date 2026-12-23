@@ -172,3 +172,20 @@ test('the open over follows a super over, and a one-off match then has none', ()
   assert.deepEqual(openOver(state), { run: 2, innings: 1, over: 1 });
   assert.equal(openOver(state, false), null);
 });
+
+test('announcing the bowler closes that over, even before the first ball', () => {
+  const announce = (over, bowler = 'b1') => ({ type: 'over_start', run: 1, innings: 1, over, bowler });
+  const state = applyEvent(null, announce(1));
+  assert.deepEqual(openOver(state), { run: 1, innings: 1, over: 2 });
+  assert.equal(state.nextOver.bowler, 'b1');
+  for (let i = 0; i < 6; i++) applyEvent(state, ball());
+  assert.deepEqual(openOver(state), { run: 1, innings: 1, over: 2 });
+  applyEvent(state, announce(2, 'b2'));
+  assert.deepEqual(openOver(state), { run: 1, innings: 1, over: 3 });
+});
+
+test('a change of bowler during an over takes over from there', () => {
+  const state = buildState([ball()]);
+  applyEvent(state, { type: 'over_start', run: 1, innings: 1, over: 1, bowler: 'b9' });
+  assert.equal(state.innings[0].bowler, 'b9');
+});

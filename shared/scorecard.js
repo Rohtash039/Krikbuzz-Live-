@@ -238,9 +238,15 @@ function settleInnings(state, inn, overDone) {
 /** Things that happen between deliveries. Balls go to applyBall. */
 export function applyEvent(state, event) {
   if (!event.type || event.type === 'ball') return applyBall(state, event); // the generator sets no type
-  // A match can be called off before a ball is bowled; anything else needs one.
-  if (!state && event.type === 'status') state = newMatchState(event.run);
+  // A match can be called off, or its first bowler named, before a ball is bowled.
+  if (!state && (event.type === 'status' || event.type === 'over_start')) state = newMatchState(event.run);
   if (!state || event.run !== state.run) return state;
+  if (event.type === 'over_start') {
+    state.nextOver = { innings: event.innings, over: event.over, bowler: event.bowler };
+    const inn = state.innings[event.innings - 1];
+    if (inn && inn.overNumber === event.over) inn.bowler = event.bowler; // a change during the over
+    return state;
+  }
   if (event.type === 'status' && event.status === 'abandoned') {
     state.complete = state.abandoned = true;
     state.result = 'Match abandoned';
@@ -313,16 +319,20 @@ export const inningsName = (n) =>
  */
 export function openOver(state, repeats = true) {
   if (!state) return { run: 1, innings: 1, over: 1 };
+  // An over is closed once its bowler has been named, even before the first ball.
+  const named = (innings) => (state.nextOver?.innings === innings ? state.nextOver.over : 0);
+  if (!state.innings.length) return { run: state.run, innings: 1, over: named(1) + 1 };
   const nextMatch = repeats ? { run: state.run + 1, innings: 1, over: 1 } : null;
   if (state.complete) return nextMatch;
   const inn = state.innings.at(-1);
-  if (!inn.complete && inn.overNumber < (inn.maxOvers ?? MAX_OVERS)) {
-    return { run: state.run, innings: inn.innings, over: inn.overNumber + 1 };
+  const started = Math.max(inn.overNumber, named(inn.innings));
+  if (!inn.complete && started < (inn.maxOvers ?? MAX_OVERS)) {
+    return { run: state.run, innings: inn.innings, over: started + 1 };
   }
   // The second innings, or the second half of a super over, follows; after that another
   // super over if it is still level, and otherwise the next match.
   if (inn.innings % 2 === 1 || inn.innings < 2 + 2 * (state.superOvers ?? 0)) {
-    return { run: state.run, innings: inn.innings + 1, over: 1 };
+    return { run: state.run, innings: inn.innings + 1, over: named(inn.innings + 1) + 1 };
   }
   return nextMatch;
 }

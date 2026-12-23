@@ -40,7 +40,7 @@ function statusOf({ repeats, state, status, events }) {
   if (repeats) return 'live';
   if (!state) return events.length ? 'live' : status;
   if (state.complete) return state.abandoned ? 'abandoned' : 'completed';
-  return state.innings.at(-1).complete ? 'innings_break' : 'live';
+  return state.innings.at(-1)?.complete ? 'innings_break' : 'live';
 }
 
 function append(match, event, notify) {

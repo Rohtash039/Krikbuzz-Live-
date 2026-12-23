@@ -22,8 +22,12 @@ function position({ state, teams, squads, maxOvers }) {
   const pair = opening ? [opening.battingTeam, opening.bowlingTeam] : teams;
   const [battingTeam, bowlingTeam] = sidesFor(state ?? { innings: [] }, number, pair);
   const inn = fresh ? null : last;
+  // Super overs: those out in an earlier one sit out, and nobody bowls two running.
+  const earlier = number > 2 ? state.innings.slice(2, number - 1) : [];
   return {
     inn, number, battingTeam, bowlingTeam,
+    barred: new Set(earlier.filter((i) => i.battingTeam === battingTeam).flatMap((i) => i.fallOfWickets.map((w) => w.player))),
+    restingBowler: earlier.filter((i) => i.bowlingTeam === bowlingTeam).at(-1)?.bowler ?? null,
     batting: squads[battingTeam], fielding: squads[bowlingTeam],
     overs: number > 2 ? 1 : inn?.maxOvers ?? state?.maxOvers ?? maxOvers ?? MAX_OVERS,
     over: Math.floor((inn?.legalBalls ?? 0) / 6) + 1,
@@ -38,6 +42,7 @@ function bowlerFor(at, named, state) {
   const bowler = named ?? announced ?? (underWay ? inn.bowler : null);
   if (!bowler) fail('Choose the bowler');
   if (!fielding.includes(bowler)) fail(`${bowler} is not in the fielding side`);
+  if (bowler === at.restingBowler) fail(`${bowler} bowled their side's last super over`);
   if (!underWay && inn) {
     if (inn.lastOver?.over === over - 1 && inn.lastOver.bowler === bowler) fail('A bowler cannot bowl two overs running');
     const bowled = inn.overRunsList.filter((o) => o.bowler === bowler).length;
@@ -54,6 +59,7 @@ function batters(at, entry) {
   if (striker === nonStriker) fail('The two batters must be different');
   for (const name of [striker, nonStriker]) {
     if (!batting.includes(name)) fail(`${name} is not in the batting side`);
+    if (at.barred.has(name)) fail(`${name} was out in an earlier super over`);
     if (inn?.batters[name]?.out) fail(`${name} is already out`);
   }
   for (const name of [inn?.striker, inn?.nonStriker]) {

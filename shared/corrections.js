@@ -46,6 +46,9 @@ function placeBall(state, ball) {
 
 function place(state, event) {
   if (event.type === 'ball') return placeBall(state, event);
+  if (event.type === 'over_start') {
+    return { ...event, over: Math.floor((state?.innings[event.innings - 1]?.legalBalls ?? 0) / 6) + 1 };
+  }
   if (event.type === 'retire') {
     const inn = state?.innings[event.innings - 1];
     const there = inn && [inn.striker, inn.nonStriker].includes(event.player);

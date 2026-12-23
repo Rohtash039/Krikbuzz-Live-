@@ -94,7 +94,7 @@ test('an over, scored: the lock, the extras, a wicket and the rules', async () =
   assert.deepEqual(first, { status: 'scored', actual: 16 });
   const match = (await server.call(`/api/matches/${id}`)).body.match;
   assert.equal(match.status, 'live');
-  assert.deepEqual(match.openPrediction, { run: 1, innings: 1, over: 2 });
+  assert.deepEqual(match.openPrediction, { run: 1, innings: 1, over: 3 }, 'over 2 closed when its bowler was named');
 });
 
 test('a correction is a new event: scorecard, predictions and open screens follow', async () => {
@@ -203,4 +203,30 @@ test('the provider stub replays a local file through the same path', async () =>
 test('every entry and correction is audited', async () => {
   const actions = new Set((await sql(url, 'SELECT action FROM audit_log')).map((r) => r.action));
   for (const action of ['match.create', 'match.start', 'match.event', 'match.correct']) assert.ok(actions.has(action), action);
+});
+
+test('a scored super over holds its batters and bowlers to the rules', async () => {
+  const id = await newMatch(1);
+  const over = async (striker, nonStriker, bowler, first = 4) => {
+    await ok(id, { type: 'ball', striker, nonStriker, bowler, runs: first });
+    for (let i = 0; i < 5; i++) await ok(id, { type: 'ball', runs: 0 });
+  };
+  await over(bat[0], bat[1], field[10]);
+  await over(field[0], field[1], bat[10]);
+  assert.equal((await server.call(`/api/matches/${id}`)).body.match.status, 'innings_break', 'tied: a super over is due');
+
+  // Super over 1: the side that batted second goes first and loses a batter. Level again.
+  await ok(id, { type: 'ball', striker: field[0], nonStriker: field[1], bowler: bat[9], wicket: { kind: 'bowled' } });
+  for (let i = 0; i < 5; i++) await ok(id, { type: 'ball', ...(i === 0 && { striker: field[2], nonStriker: field[1] }), runs: 0 });
+  await over(bat[0], bat[1], field[9], 0);
+
+  // Super over 2: the order swaps, the batter who was out stays out, and the bowler changes.
+  const out = await send(id, { type: 'ball', striker: bat[0], nonStriker: bat[1], bowler: field[9], runs: 0 });
+  assert.equal(out.status, 400, 'bowled the last super over');
+  await over(bat[0], bat[1], field[8]);
+  const barred = await send(id, { type: 'ball', striker: field[0], nonStriker: field[1], bowler: bat[8], runs: 0 });
+  assert.match(barred.body.error, /earlier super over/);
+  await ok(id, { type: 'ball', striker: field[1], nonStriker: field[2], bowler: bat[8], runs: 6 });
+  const { state } = await scorecard(id);
+  assert.equal(state.result, `${away.name} won the Super Over`.replace(/^/, 'Match tied (') + ')');
 });

@@ -41,7 +41,7 @@ export const rate = (runs, legalBalls) => (legalBalls ? Math.round((runs * 600) 
 // Innings after the second are super overs: one over, two wickets.
 const newInnings = (state, ball) => ({
   innings: ball.innings,
-  maxOvers: ball.innings > 2 ? 1 : ball.maxOvers ?? state.maxOvers ?? MAX_OVERS,
+  maxOvers: ball.innings > 2 ? 1 : state.maxOvers ?? ball.maxOvers ?? MAX_OVERS,
   maxWickets: ball.innings > 2 ? 2 : MAX_WICKETS,
   freeHit: false,
   battingTeam: ball.battingTeam,
@@ -67,7 +67,7 @@ const newInnings = (state, ball) => ({
   partnership: { runs: 0, balls: 0 },
   fallOfWickets: [],
   requiredRuns: null,
-  ballsRemaining: (ball.innings > 2 ? 1 : ball.maxOvers ?? state.maxOvers ?? MAX_OVERS) * 6,
+  ballsRemaining: (ball.innings > 2 ? 1 : state.maxOvers ?? ball.maxOvers ?? MAX_OVERS) * 6,
   requiredRate: null,
   complete: false,
 });
@@ -238,8 +238,8 @@ function settleInnings(state, inn, overDone) {
 /** Things that happen between deliveries. Balls go to applyBall. */
 export function applyEvent(state, event) {
   if (!event.type || event.type === 'ball') return applyBall(state, event); // the generator sets no type
-  // A match can be called off, or its first bowler named, before a ball is bowled.
-  if (!state && (event.type === 'status' || event.type === 'over_start')) state = newMatchState(event.run);
+  // Before a ball is bowled a match can be called off, shortened by rain, or given a bowler.
+  if (!state && ['status', 'revise', 'over_start'].includes(event.type)) state = newMatchState(event.run);
   if (!state || event.run !== state.run) return state;
   if (event.type === 'over_start') {
     state.nextOver = { innings: event.innings, over: event.over, bowler: event.bowler };

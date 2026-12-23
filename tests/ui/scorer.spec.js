@@ -31,6 +31,12 @@ test('score a short match on a phone, put a ball right, and watch it change else
 
   await runs(1);
   await expect(score).toContainText('1/0');
+  // After the single the partner faces; swapping gives the strike back.
+  const facing = scorer.getByText(/^On strike:/);
+  await expect(facing).toContainText(bat[1]);
+  await scorer.getByRole('button', { name: 'Swap ends' }).click();
+  await expect(facing).toContainText(bat[0]);
+  await scorer.getByRole('button', { name: 'Swap ends' }).click();
   await runs(4);
   await expect(score).toContainText('5/0');
   await scorer.getByRole('button', { name: 'Wide', exact: true }).click();

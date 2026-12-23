@@ -42,7 +42,9 @@ const Select = ({ label, value, options, onChange, placeholder = 'Choose' }) => 
   </label>
 );
 
-const NOTHING = { extra: null, noballRuns: 'bat', wicket: false, kind: 'bowled', out: 'striker', fielder: '', allRun: false, picks: {} };
+const NOTHING = {
+  extra: null, noballRuns: 'bat', wicket: false, kind: 'bowled', out: 'striker', fielder: '', allRun: false, swapped: false, picks: {},
+};
 
 /** Tap the extra or wicket that applies, then the runs: the tap on runs records the ball. */
 function Entry({ card, now, busy, send }) {
@@ -50,13 +52,15 @@ function Entry({ card, now, busy, send }) {
   const set = (changes) => setForm((f) => ({ ...f, ...changes }));
   const pick = (changes) => setForm((f) => ({ ...f, picks: { ...f.picks, ...changes } }));
   const { inn, number, batting, fielding, bowler } = now;
-  const striker = form.picks.striker || inn?.striker || '';
-  const nonStriker = form.picks.nonStriker || inn?.nonStriker || '';
+  const ends = [form.picks.striker || inn?.striker || '', form.picks.nonStriker || inn?.nonStriker || ''];
+  // Who faces can differ from what the runs suggest, as after batters cross on a run out.
+  const [striker, nonStriker] = form.swapped ? [ends[1], ends[0]] : ends;
   const bowling = form.picks.bowler || bowler || '';
   // In a super over, anyone out in an earlier one sits out.
   const barred = new Set(number > 2 ? card.state.innings.slice(2, number - 1)
     .filter((i) => i.battingTeam === batting).flatMap((i) => i.fallOfWickets.map((w) => w.player)) : []);
   const available = (other) => card.squads[batting].filter((n) => !inn?.batters[n]?.out && !barred.has(n) && n !== other);
+  const [first, second] = ends;
   const arriving = inn && (!inn.striker || !inn.nonStriker);
 
   async function record(runs) {
@@ -85,14 +89,20 @@ function Entry({ card, now, busy, send }) {
     <section className="card entry" aria-label="Next ball">
       {!inn && (
         <div className="pickrow">
-          <Select label="Striker" value={striker} options={available(nonStriker)} onChange={(v) => pick({ striker: v })} />
-          <Select label="Non-striker" value={nonStriker} options={available(striker)} onChange={(v) => pick({ nonStriker: v })} />
+          <Select label="Striker" value={first} options={available(second)} onChange={(v) => pick({ striker: v })} />
+          <Select label="Non-striker" value={second} options={available(first)} onChange={(v) => pick({ nonStriker: v })} />
         </div>
       )}
       {arriving && (
         <Select label="New batter" value={form.picks[inn.striker ? 'nonStriker' : 'striker']}
           options={available(inn.striker ?? inn.nonStriker)}
           onChange={(v) => pick({ [inn.striker ? 'nonStriker' : 'striker']: v })} />
+      )}
+      {inn && (
+        <div className="facing">
+          <span>On strike: <strong>{striker || 'new batter'}</strong></span>
+          <button type="button" className="btn btn-sm" aria-pressed={form.swapped} onClick={() => set({ swapped: !form.swapped })}>Swap ends</button>
+        </div>
       )}
       {!bowler && (
         <div className="pickrow">
@@ -190,9 +200,12 @@ const describe = (e) => {
 
 /** Changing a ball already entered. */
 function Fix({ ball, fielding, busy, onSave, onRemove, onCancel }) {
+  const offNoBall = ball.breakdown?.bye ? 'byes' : ball.breakdown?.legbye ? 'legbyes' : 'bat';
   const [form, setForm] = useState({
     extra: ball.extraType ?? '',
-    runs: ball.extraType === 'wide' ? ball.extras - 1 : ball.extraType === 'bye' || ball.extraType === 'legbye' ? ball.extras : ball.runs,
+    off: offNoBall,
+    runs: ball.extraType === 'wide' ? ball.extras - 1 : ball.extraType === 'bye' || ball.extraType === 'legbye' ? ball.extras
+      : offNoBall === 'byes' ? ball.breakdown.bye : offNoBall === 'legbyes' ? ball.breakdown.legbye : ball.runs,
     kind: ball.wicket?.kind ?? '',
     out: ball.wicket?.playerOut ?? ball.striker,
     fielder: ball.wicket?.fielder ?? '',
@@ -207,7 +220,7 @@ function Fix({ ball, fielding, busy, onSave, onRemove, onCancel }) {
       bowler: ball.bowler,
       runs: Number(form.runs),
       extraType: form.extra || null,
-      ...(form.extra === 'noball' && ball.breakdown && { runs: 0, byes: ball.breakdown.bye ?? 0, legbyes: ball.breakdown.legbye ?? 0 }),
+      ...(form.extra === 'noball' && form.off !== 'bat' && { runs: 0, [form.off]: Number(form.runs) }),
       ...(ball.boundary === false && { boundary: false }),
       ...(form.kind && { wicket: { kind: form.kind, playerOut: form.out, fielder: form.fielder || undefined } }),
     });
@@ -217,6 +230,10 @@ function Fix({ ball, fielding, busy, onSave, onRemove, onCancel }) {
       <div className="pickrow">
         <Select label="Runs" value={String(form.runs)} options={['0', '1', '2', '3', '4', '5', '6']} onChange={(v) => set({ runs: v || 0 })} />
         <Select label="Extra" value={form.extra} placeholder="None" options={EXTRAS} onChange={(v) => set({ extra: v })} />
+        {form.extra === 'noball' && (
+          <Select label="Runs were" value={form.off} placeholder="off the bat" onChange={(v) => set({ off: v || 'bat' })}
+            options={[['bat', 'off the bat'], ['byes', 'byes'], ['legbyes', 'leg byes']]} />
+        )}
         <Select label="Dismissal" value={form.kind} placeholder="Not out" options={DISMISSAL_KINDS.map((k) => [k, KIND_NAMES[k]])} onChange={(v) => set({ kind: v })} />
         {form.kind && <Select label="Batter out" value={form.out} options={[ball.striker, ball.nonStriker]} onChange={(v) => set({ out: v || ball.striker })} />}
         {FIELDED.includes(form.kind) && <Select label="Fielder" value={form.fielder} options={fielding} onChange={(v) => set({ fielder: v })} />}

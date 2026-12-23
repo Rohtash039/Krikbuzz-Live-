@@ -33,6 +33,7 @@ export function useMatch(id) {
     let timer;
     let closed = false;
     let lastSeq = 0;
+    let seen = 0; // the newest entry the socket has delivered
     let state = null;
     let match = null;
     let delay = 500;
@@ -47,6 +48,14 @@ export function useMatch(id) {
       patch(() => ({ match, state, balls: snap.recentBalls, lastResult: snap.lastResult ?? null }));
     }
 
+    // Entries can arrive while a snapshot is on its way; take another if it is behind them.
+    async function resync() {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await snapshot();
+        if (lastSeq >= seen) return;
+      }
+    }
+
     const playing = () => PLAYING.includes(match.status);
 
     function extras() {
@@ -59,8 +68,9 @@ export function useMatch(id) {
     function onEvent(msg) {
       if (msg.seq <= lastSeq) return;
       lastSeq = msg.seq;
+      seen = Math.max(seen, msg.seq);
       // A correction changes what came before it, so ask for the match as it now stands.
-      if (msg.type === 'correction') return snapshot().then(extras).catch(() => {});
+      if (msg.type === 'correction') return resync().then(extras).catch(() => {});
       const finished = state && msg.run !== state.run ? state.result : null;
       state = applyEvent(state && structuredClone(state), msg);
       const next = state;

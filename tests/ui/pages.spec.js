@@ -74,6 +74,20 @@ test('sharing a match copies its own address', async ({ page, context }) => {
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/matches\/demo$/);
 });
 
+test('a match that has ended offers no alerts and no fan zone', async ({ page, request }) => {
+  const { token } = await (await request.post('/api/auth/login', { data: ADMIN })).json();
+  const headers = { authorization: `Bearer ${token}` };
+  const { teams } = await (await request.get('/api/teams')).json();
+  const { id } = await (await request.post('/api/admin/matches', { headers, data: { teamAId: teams[0].id, teamBId: teams[1].id } })).json();
+  await request.patch(`/api/admin/matches/${id}`, { headers, data: { action: 'abandon' } });
+  await page.goto('/matches/demo');
+  await expect(page.getByRole('button', { name: 'Wicket alerts' })).toBeVisible();
+  await page.goto(`/matches/${id}`);
+  await expect(page.getByRole('banner').getByText('Abandoned')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Wicket alerts' })).toHaveCount(0);
+  await expect(page.getByRole('complementary', { name: 'Fan zone' })).toHaveCount(0);
+});
+
 test('an address that leads nowhere says so', async ({ page }) => {
   await page.goto('/matches/no-such-match');
   await expect(page.getByText('That match does not exist')).toBeVisible();

@@ -272,7 +272,7 @@ matchRoutes.post('/:id/push', pushByAddress, channel, async (req, res) => {
   res.status(201).json({ ok: true });
 });
 
-matchRoutes.delete('/:id/push', pushByAddress, channel, async (req, res) => {
+matchRoutes.delete('/:id/push', pushByAddress, async (req, res) => {
   await unsubscribe(req.body);
   res.json({ ok: true });
 });

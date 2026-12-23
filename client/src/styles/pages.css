@@ -68,6 +68,8 @@ a.btn-primary { color: var(--on-accent); }
 .entry, .other { display: flex; flex-direction: column; gap: .75rem; }
 .pickrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; }
 .pickrow > label { flex: 1 1 140px; }
+.facing { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .9rem; }
+.facing [aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .toggles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
 .toggles [aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .toggles .btn-danger[aria-pressed="true"] { background: var(--wicket); border-color: var(--wicket); color: #fff; }

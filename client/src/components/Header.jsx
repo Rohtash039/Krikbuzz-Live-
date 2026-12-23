@@ -54,7 +54,7 @@ export function Header({ status, subtitle }) {
           <CalendarDays size={19} aria-hidden="true" />
           <span>Matches</span>
         </Link>
-        <Alerts notify={notify} />
+        <Alerts notify={notify} open={!['finished', 'abandoned'].includes(status)} />
         {session ? (
           <div className="account" ref={box}>
             <button type="button" className="icon-btn avatar-btn" aria-haspopup="true" aria-expanded={menu}

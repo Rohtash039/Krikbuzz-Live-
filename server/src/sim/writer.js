@@ -66,6 +66,9 @@ async function write(matchId, prepare, { expectedSeq }) {
       : applyEvent(match.state ? structuredClone(match.state) : null, event);
     await saveRow(client, row, event, state);
 
+    // Summaries of the run are written again from the corrected scorecard, or not at all.
+    if (correction) await client.query('DELETE FROM summaries WHERE match_id = $1 AND run = $2', [matchId, run]);
+
     let scored = false;
     if (event.type === 'ball') scored = await settle(client, matchId, event, state);
     else if (event.type !== 'over_start') scored = await resettle(client, matchId, run, state);

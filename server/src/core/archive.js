@@ -2,7 +2,7 @@
 // Raw balls of the repeating demo are thrown away after a while; this is not.
 import { buildState, winnerOf } from '../../../shared/scorecard.js';
 import { query, transaction } from '../db/pool.js';
-import { FIXTURES, fixtureFor } from '../sim/players.js';
+import { FIXTURES, TEAMS, fixtureFor } from '../sim/players.js';
 
 export const LEAGUE = 'Krikbuzz Premier T20';
 
@@ -33,18 +33,20 @@ function figures(state, team, squad) {
   });
 }
 
-/** The XI chosen for the match, or else the team's squad. */
-async function squadOf(client, matchId, teamId) {
+/** The XI chosen for the match, or the given line-up, or else the whole squad. */
+async function squadOf(client, matchId, teamId, lineup) {
   const chosen = await client.query(
     'SELECT player_id AS id, name FROM match_players WHERE match_id = $1 AND team_id = $2', [matchId, teamId]);
   if (chosen.rows.length) return chosen.rows;
-  return (await client.query('SELECT id, name FROM players WHERE team_id = $1', [teamId])).rows;
+  return (await client.query(
+    'SELECT id, name FROM players WHERE team_id = $1 AND ($2::text[] IS NULL OR name = ANY($2))',
+    [teamId, lineup ?? null])).rows;
 }
 
-async function saveFigures(client, recordId, xiOf, state, teams) {
+async function saveFigures(client, recordId, xiOf, state, teams, { fixedLineups = false } = {}) {
   await client.query('DELETE FROM player_match_stats WHERE match_id = $1', [recordId]);
   for (const team of teams) {
-    const rows = figures(state, team.name, await squadOf(client, xiOf, team.id));
+    const rows = figures(state, team.name, await squadOf(client, xiOf, team.id, fixedLineups ? TEAMS[team.name] : null));
     await client.query(
       `INSERT INTO player_match_stats (match_id, team_id, player_id, batted, runs, balls, fours, sixes, dismissed,
                                        balls_bowled, runs_conceded, wickets)
@@ -100,7 +102,7 @@ export async function recordResult(client, channel, state, finishedAt) {
      ON CONFLICT DO NOTHING`,
     [id, `${a.name} vs ${b.name}`, status, channel.id, state.run, season, a.id, b.id, winnerId,
       state.result, state, new Date(finishedAt), channel.source]);
-  if (rowCount) await saveFigures(client, id, id, state, teams);
+  if (rowCount) await saveFigures(client, id, id, state, teams, { fixedLineups: true });
   return id;
 }
 

@@ -8,7 +8,8 @@ const decodeKey = (key) =>
   Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
 
 /** Opt-in wicket notifications. */
-export function Alerts({ notify }) {
+/** `open` is false where there will be no more wickets; then it can only be turned off. */
+export function Alerts({ notify, open = true }) {
   const matchApi = useMatchApi();
   const [sub, setSub] = useState(null);
 
@@ -16,7 +17,7 @@ export function Alerts({ notify }) {
     if (supported) navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then(setSub);
   }, []);
 
-  if (!supported) return null;
+  if (!supported || (!open && !sub)) return null;
 
   async function toggle() {
     try {

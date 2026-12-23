@@ -41,8 +41,11 @@ function pickOutcome(rng) {
 
 const DISMISSALS = ['caught', 'caught', 'caught', 'bowled', 'bowled', 'lbw', 'runout', 'stumped'];
 
-/** Returns the next ball (without seq/ts) given the current match state. */
-export function nextBall(state, override = {}, secret) {
+/**
+ * Returns the next ball (without seq/ts) given the current match state. A one-off match brings
+ * its own `teams` and `squads`; the demo follows the schedule.
+ */
+export function nextBall(state, override = {}, secret, { teams = null, squads = null } = {}) {
   if (!secret?.length) throw new Error('nextBall needs the match secret');
   if (!state || state.complete) state = newMatchState(runFor(state, override.run ?? 1));
   const run = state.run;
@@ -52,15 +55,15 @@ export function nextBall(state, override = {}, secret) {
   const number = newInnings ? (inn ? inn.innings + 1 : 1) : inn.innings;
   // Once a match has begun its own teams count, whatever the schedule says.
   const opening = state.innings[0];
-  const [a, b] = opening ? [opening.battingTeam, opening.bowlingTeam] : fixtureFor(run);
+  const [a, b] = opening ? [opening.battingTeam, opening.bowlingTeam] : teams ?? fixtureFor(run);
   const battingTeam = number === 1 ? a : b;
   const bowlingTeam = number === 1 ? b : a;
   const target = number === 2 ? state.innings[0].runs + 1 : null;
   if (newInnings) inn = null;
 
   const rng = randomFor(secret, `${run}:${number}:${inn?.deliveries ?? 0}`);
-  const lineup = TEAMS[battingTeam];
-  const fielders = TEAMS[bowlingTeam];
+  const lineup = squads?.[battingTeam] ?? TEAMS[battingTeam];
+  const fielders = squads?.[bowlingTeam] ?? TEAMS[bowlingTeam];
   const unused = lineup.filter((n) => !inn?.batters[n]);
   const striker = inn?.striker ?? unused.shift();
   const nonStriker = inn?.nonStriker ?? unused.shift();

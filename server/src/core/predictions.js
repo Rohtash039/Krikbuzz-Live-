@@ -32,16 +32,19 @@ export async function settle(client, matchId, ball, state) {
   return scored.rowCount > 0;
 }
 
-/** The next over that has not started: the one the UI offers first. */
-export function openOver(state) {
-  if (!state || state.complete) return { run: (state?.run ?? 0) + 1, innings: 1, over: 1 };
+/**
+ * The next over that has not started: the one the UI offers first. Only a repeating channel has
+ * a next match; otherwise null once there is nothing left to predict.
+ */
+export function openOver(state, repeats = true) {
+  if (!state) return { run: 1, innings: 1, over: 1 };
+  const nextMatch = repeats ? { run: state.run + 1, innings: 1, over: 1 } : null;
+  if (state.complete) return nextMatch;
   const inn = state.innings.at(-1);
   if (!inn.complete && inn.overNumber < MAX_OVERS) {
     return { run: state.run, innings: inn.innings, over: inn.overNumber + 1 };
   }
-  return inn.innings === 1
-    ? { run: state.run, innings: 2, over: 1 }
-    : { run: state.run + 1, innings: 1, over: 1 };
+  return inn.innings === 1 ? { run: state.run, innings: 2, over: 1 } : nextMatch;
 }
 
 export async function predict(userId, matchId, body = {}) {
@@ -57,17 +60,20 @@ export async function predict(userId, matchId, body = {}) {
   return transaction(async (client) => {
     // FOR SHARE blocks the ball writer until we commit, so an over cannot start mid-insert.
     const { rows: [match] } = await client.query(
-      'SELECT run, cur_innings, cur_over, complete FROM matches WHERE id = $1 FOR SHARE', [matchId],
+      'SELECT run, cur_innings, cur_over, complete, repeats, status FROM matches WHERE id = $1 FOR SHARE', [matchId],
     );
     if (!match) throw new HttpError(404, 'Match not found');
+    if (!match.repeats && ['completed', 'abandoned'].includes(match.status)) throw new HttpError(409, 'This match is over');
 
     const started = match.complete || innings < match.cur_innings ||
       (innings === match.cur_innings && over <= match.cur_over);
     // Without a run, honour the advertised open over, which may belong to the next match.
-    const rollsOver = match.complete ||
-      (match.cur_innings === 2 && match.cur_over >= MAX_OVERS && innings === 1 && over === 1);
+    const rollsOver = match.repeats && (match.complete ||
+      (match.cur_innings === 2 && match.cur_over >= MAX_OVERS && innings === 1 && over === 1));
     const run = body.run == null ? match.run + (rollsOver ? 1 : 0) : Number(body.run);
-    if (![match.run, match.run + 1].includes(run)) throw new HttpError(409, 'Predictions for that match are closed');
+    if (run !== match.run && !(match.repeats && run === match.run + 1)) {
+      throw new HttpError(409, 'Predictions for that match are closed');
+    }
     if (run === match.run && started) throw new HttpError(409, 'Predictions for that over are locked');
 
     const { rows } = await client.query(

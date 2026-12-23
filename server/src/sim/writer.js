@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import { applyBall } from '../../../shared/scorecard.js';
 import { transaction } from '../db/pool.js';
 import { settle } from '../core/predictions.js';
-import { getMatch, ingest, RETAINED_RUNS } from '../core/store.js';
+import { ensureMatch, ingest, refresh, RETAINED_RUNS } from '../core/store.js';
+import { HttpError } from '../http.js';
 import { publish } from '../realtime/bus.js';
 import { decorate } from '../ai/commentary.js';
 import { recordResult } from '../core/archive.js';
@@ -14,20 +15,25 @@ const chains = new Map();
 
 /** Serialises writes per match; resolves with the committed ball. */
 export function bowl(matchId, override) {
-  const result = (chains.get(matchId) ?? Promise.resolve()).then(() => write(matchId, override));
+  const result = (chains.get(matchId) ?? Promise.resolve()).then(() => write(matchId, override).catch(async (err) => {
+    // Another instance wrote since we last looked: catch up and try once more.
+    if (!(err instanceof StaleStateError)) throw err;
+    await refresh(matchId);
+    return write(matchId, override);
+  }));
   chains.set(matchId, result.catch(() => {}));
   return result;
 }
 
 async function write(matchId, override) {
-  const match = getMatch(matchId);
+  const match = await ensureMatch(matchId);
   await match.queue;
 
   const { ball, scored } = await transaction(async (client) => {
     const { rows: [row] } = await client.query(
-      'SELECT id, repeats, source, last_seq, seed, seed_run FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
-    // Another instance wrote since we last looked; drop out and catch up first.
+      'SELECT id, repeats, source, status, last_seq, seed, seed_run FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
     if (row.last_seq !== match.lastSeq) throw new StaleStateError();
+    if (!row.repeats && ['completed', 'abandoned'].includes(row.status)) throw new HttpError(409, 'This match is over');
 
     // A new run gets its own secret, created under the row lock. A new leader reads it back.
     const run = runFor(match.state);
@@ -41,7 +47,7 @@ async function write(matchId, override) {
       type: 'ball',
       matchId,
       seq: match.lastSeq + 1,
-      ...nextBall(match.state, override, secret),
+      ...nextBall(match.state, override, secret, match),
       ts: Date.now(),
     };
     decorate(ball, match.balls.slice(-19).map((b) => b.templateId));
@@ -50,8 +56,10 @@ async function write(matchId, override) {
       [matchId, ball.seq, ball.run, ball]);
     const state = applyBall(match.state ? structuredClone(match.state) : null, ball);
     await client.query(
-      'UPDATE matches SET run = $2, cur_innings = $3, cur_over = $4, complete = $5, last_seq = $6 WHERE id = $1',
-      [matchId, ball.run, ball.innings, ball.over, state.complete, ball.seq],
+      `UPDATE matches SET run = $2, cur_innings = $3, cur_over = $4, complete = $5, last_seq = $6, status = $7
+        WHERE id = $1`,
+      [matchId, ball.run, ball.innings, ball.over, state.complete, ball.seq,
+        row.repeats || !state.innings[ball.innings - 1].complete ? 'live' : 'innings_break'],
     );
     const scored = await settle(client, matchId, ball, state);
     // With the last ball, so a match can never end without being recorded.

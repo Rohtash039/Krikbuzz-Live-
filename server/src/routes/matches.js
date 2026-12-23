@@ -4,7 +4,7 @@ import { HttpError } from '../http.js';
 import { requireAuth, signedInId } from '../auth.js';
 import { staffRoute } from '../staff.js';
 import { idFrom } from './admin.js';
-import { getMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
+import { ensureMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
 import { limiter } from '../core/ratelimit.js';
 import { perAddress, limits } from '../limits.js';
@@ -23,20 +23,20 @@ const chatLimit = limiter('chat', 5, 10_000);
 const askByAddress = perAddress('ask', limits.askPerIp, 'Too many questions, try again shortly');
 const pushByAddress = perAddress('push', limits.pushPerIp);
 
-matchRoutes.param('id', (req, _res, next, id) => {
-  req.match = getMatch(id);
+matchRoutes.param('id', async (req, _res, next, id) => {
+  req.match = await ensureMatch(id);
   next(req.match ? undefined : new HttpError(404, 'Match not found'));
 });
 
 function describe(match) {
   const { state } = match;
-  const open = openOver(state);
+  const open = openOver(state, match.repeats);
   return {
     id: match.id,
     name: match.name,
-    status: state ? 'live' : 'upcoming',
+    status: match.repeats ? (state ? 'live' : 'upcoming') : match.status,
     lastSeq: match.lastSeq,
-    teams: state?.innings[0] ? [state.innings[0].battingTeam, state.innings[0].bowlingTeam] : [],
+    teams: state?.innings[0] ? [state.innings[0].battingTeam, state.innings[0].bowlingTeam] : match.teams ?? [],
     score: state?.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, overs: i.overs, runRate: i.runRate })) ?? [],
     result: state?.result ?? null,
     openPrediction: open,
@@ -67,6 +67,7 @@ matchRoutes.get('/:id/scorecard', (req, res) => {
 matchRoutes.get('/:id/summaries', async (req, res) => res.json({ summaries: await summaries(req.match.id, req.match.state?.run) }));
 
 staffRoute(matchRoutes, 'post', '/:id/simulate', { action: 'match.simulate' }, async (req) => {
+  if (req.match.source !== 'simulator') throw new HttpError(409, 'This match is scored by hand');
   const body = req.body ?? {};
   const count = Number(body.count ?? 1);
   if (!Number.isInteger(count) || count < 1 || count > 36) throw new HttpError(400, 'count must be 1-36');

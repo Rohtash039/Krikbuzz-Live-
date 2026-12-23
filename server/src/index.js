@@ -11,7 +11,7 @@ import { migrate } from './db/migrate.js';
 import { seedCatalogue } from './core/catalogue.js';
 import { backfill } from './core/archive.js';
 import { seedAdmin } from './auth.js';
-import { loadMatches, onBall, ingest, getMatch, changed } from './core/store.js';
+import { sync, onBall, ingest, getMatch, changed } from './core/store.js';
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
 import { attachHub, broadcast, broadcastBall } from './realtime/hub.js';
 import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
@@ -39,7 +39,7 @@ await loadTemplates();
 await initPush();
 startBus();
 startPresence();
-await loadMatches();
+await sync();
 
 const wickets = createWicketWriter({
   isWatched: () => isLeader() && watched(),

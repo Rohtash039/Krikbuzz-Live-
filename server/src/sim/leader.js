@@ -1,19 +1,54 @@
 // Exactly one instance runs the simulator: whoever holds a Postgres advisory lock on a
 // dedicated connection. Followers keep retrying and take over if the leader goes away.
+// Every simulated match has its own timer, so none can hold up another.
 import pg from 'pg';
 import { connectionOptions } from '../db/pool.js';
 import { config } from '../config.js';
-import { listMatches, refresh } from '../core/store.js';
+import { listMatches, getMatch, refresh, sync } from '../core/store.js';
 import { bowl, StaleStateError } from './writer.js';
 
 const LOCK_ID = 727002;
+const timers = new Map(); // matchId -> timeout
+let term = 0; // bumped on losing the lock, so a ball in flight cannot restart an old timer
 let client = null;
 let leading = false;
 let stopped = false;
-let timer = null;
 let poller = null;
 
 export const isLeader = () => leading;
+
+const simulated = (match) => match.source === 'simulator' && ['live', 'innings_break'].includes(match.status);
+
+/** Starts a timer for any simulated match that has none. */
+function arrange() {
+  if (!leading || stopped) return;
+  for (const match of listMatches()) {
+    if (simulated(match) && !timers.has(match.id)) tick(match.id, Date.now(), term);
+  }
+}
+
+/** Schedules against target times, so a slow database write does not stretch the interval. */
+function tick(id, due, mine) {
+  timers.set(id, setTimeout(async () => {
+    try {
+      await bowl(id);
+    } catch (err) {
+      if (err instanceof StaleStateError) await refresh(id);
+      else console.error(`simulator ${id}:`, err.message);
+    }
+    if (mine !== term) return;
+    const match = getMatch(id);
+    if (match && simulated(match)) tick(id, Math.max(due + config.tickMs, Date.now()), mine);
+    else timers.delete(id);
+  }, Math.max(due - Date.now(), 0)));
+}
+
+function halt() {
+  term++;
+  leading = false;
+  for (const timer of timers.values()) clearTimeout(timer);
+  timers.clear();
+}
 
 async function campaign() {
   if (stopped || leading) return;
@@ -30,7 +65,7 @@ async function campaign() {
       leading = true;
       console.log('simulator: this instance is the leader');
       for (const match of listMatches()) await refresh(match.id);
-      tick(Date.now());
+      arrange();
     }
   } catch (err) {
     console.error('simulator election:', err.message);
@@ -40,41 +75,27 @@ async function campaign() {
 
 function demote(source) {
   if (source !== client) return;
-  leading = false;
-  clearTimeout(timer);
+  halt();
   client?.end().catch(() => {});
   client = null;
 }
 
-/** Schedules against target times, so a slow database write does not stretch the interval. */
-function tick(due) {
-  timer = setTimeout(async () => {
-    for (const match of listMatches()) {
-      try {
-        await bowl(match.id);
-      } catch (err) {
-        if (err instanceof StaleStateError) await refresh(match.id);
-        else console.error('simulator:', err.message);
-      }
-    }
-    if (leading && !stopped) tick(Math.max(due + config.tickMs, Date.now()));
-  }, Math.max(due - Date.now(), 0));
-}
-
 export function startSimulator() {
-  // Followers without Redis learn of new balls by polling; with Redis the bus delivers them
-  // and this only covers missed pub/sub messages.
-  poller = setInterval(() => {
+  let busy = false;
+  poller = setInterval(async () => {
     if (config.simEnabled) campaign();
-    if (!leading) for (const match of listMatches()) refresh(match.id);
+    if (busy) return;
+    busy = true;
+    await sync().catch((err) => console.error('sync:', err.message));
+    busy = false;
+    arrange();
   }, 1000);
   if (config.simEnabled) campaign();
 }
 
 export async function stopSimulator() {
   stopped = true;
-  clearTimeout(timer);
+  halt();
   clearInterval(poller);
-  leading = false;
   await client?.end().catch(() => {});
 }

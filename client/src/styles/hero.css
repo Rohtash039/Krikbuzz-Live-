@@ -13,6 +13,7 @@
 .hero-empty { text-align: center; color: var(--muted); padding: 3rem 1rem; }
 .lastresult { display: flex; align-items: center; gap: .4rem; margin-bottom: .75rem; font-size: .78rem; font-weight: 600; color: var(--accent); }
 .hero-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: .9rem; }
+.matchline { margin-top: .5rem; text-align: center; }
 .hero-right { display: inline-flex; align-items: center; gap: .25rem; margin: -10px -10px -10px 0; }
 .pill { padding: .2rem .6rem; border-radius: 999px; background: #ffffff12; font-size: .75rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
 .crr { font-size: .75rem; color: var(--muted); font-weight: 600; letter-spacing: .06em; }

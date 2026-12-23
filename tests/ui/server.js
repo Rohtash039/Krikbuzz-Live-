@@ -12,6 +12,7 @@ Object.assign(process.env, {
   ADMIN_EMAIL: ADMIN.email,
   ADMIN_PASSWORD: ADMIN.password,
   SIM_ENABLED: 'false',
+  LIMIT_LOGIN_PER_USER: '200', // every spec signs the same admin in, within a minute or two
   COMMENTARY_WARMUP: 'false',
 });
 execSync('npx vite build --config client/vite.config.js', { stdio: 'inherit' });

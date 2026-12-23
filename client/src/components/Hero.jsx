@@ -125,6 +125,12 @@ export function Hero({ state, lastBall, liveFrom, lastResult, compact, onShare }
 
       <TeamRow name={inn.battingTeam} innings={inn} batting />
       <TeamRow name={inn.bowlingTeam} innings={earlier} />
+      {inn.innings > 2 && (
+        // The boxes above are the super over; keep the match itself in view.
+        <p className="hint matchline">
+          Match: {state.innings.slice(0, 2).map((i) => `${team(i.battingTeam).code} ${i.runs}/${i.wickets} (${i.overs})`).join(' · ')}
+        </p>
+      )}
 
       {state.result
         ? <p className="result"><Trophy size={18} aria-hidden="true" /> {state.result}</p>

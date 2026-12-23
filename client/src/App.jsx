@@ -1,7 +1,8 @@
 // The shell: picks the page for the address, and holds what all pages share.
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { canonicalPath, routeFor } from '../../shared/site.js';
-import { confirmEmail, signOut } from './api.js';
+import { api, confirmEmail, signOut } from './api.js';
+import { registerTeams } from './lib/teams.js';
 import { AppContext } from './lib/app.js';
 import { MatchId } from './lib/match.js';
 import { usePath } from './lib/router.jsx';
@@ -35,6 +36,15 @@ export function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const link = useEmailLink();
+  const [, setTeams] = useState(0);
+
+  // Colours of teams beyond the built-in six; re-fetched as pages change, so new ones appear.
+  useEffect(() => {
+    api('/teams').then(({ teams }) => {
+      registerTeams(teams);
+      setTeams(teams.length);
+    }).catch(() => {});
+  }, [path]);
 
   useEffect(() => {
     if (link?.kind === 'reset') setAuthOpen(true);

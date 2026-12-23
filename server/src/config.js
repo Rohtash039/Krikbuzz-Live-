@@ -52,6 +52,8 @@ export const config = {
   emailFrom: env.EMAIL_FROM || null,
   emailDailyCap: Number(env.EMAIL_DAILY_CAP ?? 300),
   emailResetReserve: Number(env.EMAIL_RESET_RESERVE ?? 50),
+  // Hours that the demo's raw balls are kept. Results and scorecards are kept for good.
+  demoBallHours: Number(env.DEMO_BALL_RETENTION_HOURS ?? 24),
   // Per minute, except wsOpen (sockets at once). See limits.js.
   limits: Object.fromEntries(Object.entries({
     loginPerUser: ['LIMIT_LOGIN_PER_USER', 10], // one email from one address

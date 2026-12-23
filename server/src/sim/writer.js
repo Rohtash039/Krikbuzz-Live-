@@ -6,6 +6,8 @@ import { settle } from '../core/predictions.js';
 import { getMatch, ingest, RETAINED_RUNS } from '../core/store.js';
 import { publish } from '../realtime/bus.js';
 import { decorate } from '../ai/commentary.js';
+import { recordResult } from '../core/archive.js';
+import { config } from '../config.js';
 import { nextBall, runFor } from './simulator.js';
 
 const chains = new Map();
@@ -23,7 +25,7 @@ async function write(matchId, override) {
 
   const { ball, scored } = await transaction(async (client) => {
     const { rows: [row] } = await client.query(
-      'SELECT last_seq, seed, seed_run FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
+      'SELECT id, repeats, source, last_seq, seed, seed_run FROM matches WHERE id = $1 FOR UPDATE', [matchId]);
     // Another instance wrote since we last looked; drop out and catch up first.
     if (row.last_seq !== match.lastSeq) throw new StaleStateError();
 
@@ -52,9 +54,9 @@ async function write(matchId, override) {
       [matchId, ball.run, ball.innings, ball.over, state.complete, ball.seq],
     );
     const scored = await settle(client, matchId, ball, state);
-    if (ball.ball === 1 && ball.over === 1 && ball.innings === 1) {
-      await client.query('DELETE FROM balls WHERE match_id = $1 AND run <= $2', [matchId, ball.run - RETAINED_RUNS]);
-    }
+    // With the last ball, so a match can never end without being recorded.
+    if (state.complete) await recordResult(client, row, state, ball.ts);
+    if (row.repeats && ball.ball === 1 && ball.over === 1 && ball.innings === 1) await discardOldBalls(client, matchId, ball.run);
     return { ball, scored };
   });
 
@@ -65,6 +67,15 @@ async function write(matchId, override) {
   if (scored) await publish({ type: 'scored', matchId });
   return ball;
 }
+
+/**
+ * Drops whole runs past their retention, never the ones still served to reconnecting clients.
+ * Their results and scorecards stay.
+ */
+const discardOldBalls = (client, matchId, run) => client.query(
+  `DELETE FROM balls WHERE match_id = $1 AND run <=
+     (SELECT max(run) FROM balls WHERE match_id = $1 AND run <= $2 AND (data->>'ts')::bigint < $3)`,
+  [matchId, run - RETAINED_RUNS, Date.now() - config.demoBallHours * 3_600_000]);
 
 export class StaleStateError extends Error {
   constructor() {

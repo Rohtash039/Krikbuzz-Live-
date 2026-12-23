@@ -26,7 +26,8 @@ export const getMatch = (id) => matches.get(id);
 export const listMatches = () => [...matches.values()];
 
 export async function loadMatches() {
-  const { rows } = await query('SELECT id, name FROM matches');
+  // Records of finished runs are not channels: nothing is written to them.
+  const { rows } = await query('SELECT id, name FROM matches WHERE channel_id IS NULL');
   for (const { id, name } of rows) {
     const match = { id, name, balls: [], state: null, lastSeq: 0, queue: Promise.resolve() };
     matches.set(id, match);

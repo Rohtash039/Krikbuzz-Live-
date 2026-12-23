@@ -187,6 +187,14 @@ function resultText({ innings: [first, second] }) {
   return `${first.battingTeam} won by ${margin} run${margin === 1 ? '' : 's'}`;
 }
 
+/** The winning team, or null for a tie, no result, or a match still going. */
+export function winnerOf(state) {
+  if (!state?.complete || state.abandoned || state.innings.length < 2) return null;
+  const [first, second] = state.innings.slice(-2);
+  if (second.runs >= second.target) return second.battingTeam;
+  return second.runs === second.target - 1 ? null : first.battingTeam;
+}
+
 export const currentInnings = (state) => state?.innings.at(-1) ?? null;
 
 export const buildState = (balls, state = null) => balls.reduce(applyBall, state);

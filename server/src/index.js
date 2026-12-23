@@ -8,6 +8,8 @@ import { HttpError } from './http.js';
 import { securityHeaders, noStore } from './security.js';
 import { pool, query } from './db/pool.js';
 import { migrate } from './db/migrate.js';
+import { seedCatalogue } from './core/catalogue.js';
+import { backfill } from './core/archive.js';
 import { seedAdmin } from './auth.js';
 import { loadMatches, onBall, ingest, getMatch, changed } from './core/store.js';
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
@@ -30,6 +32,8 @@ import { deliverEmails, mailAvailable } from './core/mail.js';
 const report = (label) => (err) => console.error(`${label}:`, err.message);
 
 await migrate();
+await seedCatalogue();
+await backfill();
 await seedAdmin();
 await loadTemplates();
 await initPush();

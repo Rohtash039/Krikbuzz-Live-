@@ -50,7 +50,9 @@ export function nextBall(state, override = {}, secret) {
   let inn = currentInnings(state);
   const newInnings = !inn || inn.complete;
   const number = newInnings ? (inn ? inn.innings + 1 : 1) : inn.innings;
-  const [a, b] = fixtureFor(run);
+  // Once a match has begun its own teams count, whatever the schedule says.
+  const opening = state.innings[0];
+  const [a, b] = opening ? [opening.battingTeam, opening.bowlingTeam] : fixtureFor(run);
   const battingTeam = number === 1 ? a : b;
   const bowlingTeam = number === 1 ? b : a;
   const target = number === 2 ? state.innings[0].runs + 1 : null;

@@ -34,7 +34,7 @@ test('the list: demo first, then what is scheduled, then results, with the demo\
   assert.deepEqual([next.id, next.venue, next.startsAt], [scheduled, 'Harbour Oval', '2027-01-02T14:00:00.000Z']);
   assert.deepEqual([latest.id, earlier.id], ['demo-2', 'demo-1']);
   assert.ok(latest.result);
-  assert.equal(latest.score.length, 2);
+  assert.ok(latest.score.length >= 2); // more if it took a super over
   assert.equal(body.fixtures.length, 3);
   assert.equal(body.fixtures[0].run, (await get('/api/matches/demo/scorecard')).state.run + 1);
   assert.equal(body.fixtures[0].teams.length, 2);

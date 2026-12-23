@@ -53,7 +53,7 @@ test('a finished run is recorded with its result, scorecard and player figures',
   assert.ok(match.completed_at);
   const teams = await sql(url, 'SELECT id, name FROM teams WHERE id IN ($1, $2)', [match.team_a_id, match.team_b_id]);
   assert.equal(teams.find((t) => t.id === match.team_a_id).name, state.innings[0].battingTeam);
-  if (match.winner_team_id) assert.ok(state.result.startsWith(teams.find((t) => t.id === match.winner_team_id).name));
+  if (match.winner_team_id) assert.ok(state.result.includes(`${teams.find((t) => t.id === match.winner_team_id).name} won`));
   const [season] = await sql(url, 'SELECT season FROM tournaments WHERE id = $1', [match.tournament_id]);
   assert.equal(season.season, 1);
 
@@ -61,7 +61,7 @@ test('a finished run is recorded with its result, scorecard and player figures',
   const [totals] = await sql(url, `SELECT sum(runs)::int AS runs, sum(wickets)::int AS wickets FROM player_match_stats WHERE match_id = 'demo-1'`);
   const [first, second] = state.innings;
   assert.equal(totals.runs, first.runs + second.runs - first.extras.total - second.extras.total);
-  const runOuts = body.balls.filter((b) => b.run === 1 && b.wicket?.kind === 'runout').length;
+  const runOuts = body.balls.filter((b) => b.run === 1 && b.innings <= 2 && b.wicket?.kind === 'runout').length;
   assert.equal(totals.wickets, first.wickets + second.wickets - runOuts);
 });
 

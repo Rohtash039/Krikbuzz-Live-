@@ -36,3 +36,5 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **Scoring by hand:** admin API to create and start matches, `POST /api/matches/:id/events` and
   `/corrections`; `scripts/replay-provider.js` is the data-provider stub.
 - **Rules:** super overs, free hits, all dismissals, retirements, reduced overs (no DLS).
+- **Pages:** real URLs (`/matches`, `/matches/:id`, teams, players, tournaments, profile, admin,
+  scorer console). `shared/site.js` sets what `/` shows. New: `npm run test:regression`.

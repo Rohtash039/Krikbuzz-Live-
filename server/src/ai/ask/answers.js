@@ -1,18 +1,17 @@
 // Every number here is computed from the scorecard or the stored balls, and every answer says
 // which innings it is about.
-import { rate, oversText, MAX_OVERS, MAX_WICKETS } from '../../../../shared/scorecard.js';
+import { rate, oversText, inningsName, MAX_OVERS } from '../../../../shared/scorecard.js';
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const list = (items) => (items.length > 1 ? `${items.slice(0, -1).join(', ')} and ${items.at(-1)}` : items[0]);
-const nth = (n) => (n === 1 ? '1st' : '2nd');
-const label = (inn) => `${inn.battingTeam} (${nth(inn.innings)} innings)`;
+const label = (inn) => `${inn.battingTeam} (${inningsName(inn.innings)})`;
 const score = (inn) => `${label(inn)}: ${inn.runs}/${inn.wickets} in ${inn.overs} overs`;
 const strikeRate = (b) => (b.balls ? ((b.runs * 100) / b.balls).toFixed(1) : '0.0');
 const each = (innings, fn) => innings.map(fn).join(' ');
 
 const batters = (innings) => innings.flatMap((i) => Object.values(i.batters).map((b) => ({ ...b, team: i.battingTeam, inn: i })));
 const bowlers = (innings) => innings.flatMap((i) => Object.values(i.bowlers).map((b) => ({ ...b, team: i.bowlingTeam, inn: i })));
-const who = (p) => `${p.name} (${p.team}, ${nth(p.inn.innings)} innings)`;
+const who = (p) => `${p.name} (${p.team}, ${inningsName(p.inn.innings)})`;
 
 /** Everyone level for first place. */
 function leaders(rows, value, tiebreak = () => 0) {
@@ -49,9 +48,9 @@ const describeBall = (b) => {
 /** Runs and wickets in one over of one innings, or why there are none. */
 function overReport(ctx, inn, over, ofWickets) {
   const balls = ballsOf(ctx, inn).filter((b) => b.over === over);
-  if (!balls.length) return `Over ${over} has not been bowled in the ${nth(inn.innings)} innings.`;
+  if (!balls.length) return `Over ${over} has not been bowled in the ${inningsName(inn.innings)}.`;
   const inPlay = !inn.complete && inn.overNumber === over && !(inn.lastOver?.over === over);
-  const where = `${nth(inn.innings)} innings, over ${over}${inPlay ? ' (in play)' : ''}`;
+  const where = `${inningsName(inn.innings)}, over ${over}${inPlay ? ' (in play)' : ''}`;
   if (ofWickets) {
     const out = balls.filter((b) => b.wicket).map((b) => b.wicket.playerOut);
     return out.length ? `${where}: ${plural(out.length, 'wicket')} (${list(out)}).` : `${where}: no wicket fell.`;
@@ -138,7 +137,7 @@ export const ANSWERS = {
     const faced = balls.filter((x) => x.extraType !== 'wide');
     const runs = balls.reduce((n, x) => n + x.runs, 0);
     const out = balls.some((x) => x.wicket && x.wicket.kind !== 'runout' && x.wicket.playerOut === batter);
-    return `In the ${nth(balls[0].innings)} innings, ${batter} has ${plural(runs, 'run')} off ${plural(faced.length, 'ball')} against ${bowler}${out ? ', who got them out' : ''}.`;
+    return `In the ${inningsName(balls[0].innings)}, ${batter} has ${plural(runs, 'run')} off ${plural(faced.length, 'ball')} against ${bowler}${out ? ', who got them out' : ''}.`;
   },
 
   compare: ({ state }) => (state.innings.length < 2
@@ -152,7 +151,7 @@ export const ANSWERS = {
     });
   },
 
-  wickets_left: ({ current }) => `${label(current)} have ${plural(MAX_WICKETS - current.wickets, 'wicket')} left.`,
+  wickets_left: ({ current }) => `${label(current)} have ${plural(current.maxWickets - current.wickets, 'wicket')} left.`,
 
   last_wicket({ innings }) {
     const inn = [...innings].reverse().find((i) => i.fallOfWickets.length);
@@ -165,11 +164,11 @@ export const ANSWERS = {
   last_over({ current }) {
     const over = current.lastOver;
     return over
-      ? `${nth(current.innings)} innings, over ${over.over}, bowled by ${over.bowler}, went for ${plural(over.runs, 'run')}.`
-      : `No over has been completed in the ${nth(current.innings)} innings yet.`;
+      ? `${inningsName(current.innings)}, over ${over.over}, bowled by ${over.bowler}, went for ${plural(over.runs, 'run')}.`
+      : `No over has been completed in the ${inningsName(current.innings)} yet.`;
   },
 
-  this_over: ({ current }) => `${nth(current.innings)} innings, over ${current.overNumber}: ${current.thisOver.join(' ')} (${plural(current.overRuns, 'run')}).`,
+  this_over: ({ current }) => `${inningsName(current.innings)}, over ${current.overNumber}: ${current.thisOver.join(' ')} (${plural(current.overRuns, 'run')}).`,
 
   over_runs(ctx, { overNo }) {
     if (overNo < 1 || overNo > MAX_OVERS) return `An innings has ${MAX_OVERS} overs.`;
@@ -180,14 +179,14 @@ export const ANSWERS = {
     if (overNo != null) return each(ctx.innings, (i) => overReport(ctx, i, overNo, true));
     const { current } = ctx;
     const over = concepts.has('LAST') ? current.lastOver?.over : current.overNumber;
-    return over ? overReport(ctx, current, over, true) : `No over has been completed in the ${nth(current.innings)} innings yet.`;
+    return over ? overReport(ctx, current, over, true) : `No over has been completed in the ${inningsName(current.innings)} yet.`;
   },
 
   best_over({ innings }) {
     const overs = innings.flatMap((i) => i.overRunsList.map((o) => ({ ...o, inn: i })));
     if (!overs.length) return 'No over has been completed yet.';
     return leaders(overs, (o) => o.runs)
-      .map((o) => `The most expensive over was over ${o.over} of the ${nth(o.inn.innings)} innings: ${plural(o.runs, 'run')}, bowled by ${o.bowler}.`)
+      .map((o) => `The most expensive over was over ${o.over} of the ${inningsName(o.inn.innings)}: ${plural(o.runs, 'run')}, bowled by ${o.bowler}.`)
       .join(' ');
   },
 
@@ -207,7 +206,7 @@ export const ANSWERS = {
   last_ball(ctx) {
     const balls = ballsOf(ctx, ctx.current);
     const b = balls.at(-1);
-    return `Last ball, ${nth(b.innings)} innings, ${b.over - 1}.${b.ball}: ${b.bowler} to ${b.striker}, ${describeBall(b)}.`;
+    return `Last ball, ${inningsName(b.innings)}, ${b.over - 1}.${b.ball}: ${b.bowler} to ${b.striker}, ${describeBall(b)}.`;
   },
 
   dot_balls(ctx, { players: [player], concepts }) {
@@ -229,13 +228,13 @@ export const ANSWERS = {
   highest_partnership(ctx) {
     const all = ctx.innings.flatMap((i) => partnerships(ballsOf(ctx, i), i));
     return leaders(all, (p) => p.runs)
-      .map((p) => `The highest partnership is ${plural(p.runs, 'run')} off ${plural(p.balls, 'ball')}, between ${list(p.pair)} (${p.inn.battingTeam}, ${nth(p.inn.innings)} innings).`)
+      .map((p) => `The highest partnership is ${plural(p.runs, 'run')} off ${plural(p.balls, 'ball')}, between ${list(p.pair)} (${p.inn.battingTeam}, ${inningsName(p.inn.innings)}).`)
       .join(' ');
   },
 
   partnership({ current }) {
     const at = [current.striker, current.nonStriker].filter(Boolean);
-    return `The current partnership${at.length === 2 ? ` between ${list(at)}` : ''} is ${plural(current.partnership.runs, 'run')} off ${plural(current.partnership.balls, 'ball')} (${current.battingTeam}, ${nth(current.innings)} innings).`;
+    return `The current partnership${at.length === 2 ? ` between ${list(at)}` : ''} is ${plural(current.partnership.runs, 'run')} off ${plural(current.partnership.balls, 'ball')} (${current.battingTeam}, ${inningsName(current.innings)}).`;
   },
 
   required({ state }) {
@@ -257,7 +256,7 @@ export const ANSWERS = {
 
   on_strike({ current }) {
     const b = current.batters[current.striker];
-    return b ? `${b.name} is on strike with ${plural(b.runs, 'run')} off ${plural(b.balls, 'ball')} (${current.battingTeam}, ${nth(current.innings)} innings).` : 'A new batter is on the way.';
+    return b ? `${b.name} is on strike with ${plural(b.runs, 'run')} off ${plural(b.balls, 'ball')} (${current.battingTeam}, ${inningsName(current.innings)}).` : 'A new batter is on the way.';
   },
 
   current_bowler({ current }) {
@@ -268,14 +267,14 @@ export const ANSWERS = {
   extras({ innings }, { concepts }) {
     const detail = (e) => `(${e.wide} wides, ${e.noball} no balls, ${e.bye} byes, ${e.legbye} leg byes)`;
     return each(innings, (i) => (concepts.has('CONCEDED')
-      ? `${i.bowlingTeam} conceded ${i.extras.total} extras in the ${nth(i.innings)} innings ${detail(i.extras)}.`
+      ? `${i.bowlingTeam} conceded ${i.extras.total} extras in the ${inningsName(i.innings)} ${detail(i.extras)}.`
       : `${label(i)}: ${i.extras.total} extras ${detail(i.extras)}.`));
   },
 
   last_overs(ctx, { lastOvers }) {
     const { current } = ctx;
     const overs = current.overRunsList.slice(-Math.max(lastOvers, 0));
-    if (!overs.length) return `No over has been completed in the ${nth(current.innings)} innings yet.`;
+    if (!overs.length) return `No over has been completed in the ${inningsName(current.innings)} yet.`;
     const [from, to] = [overs[0].over, overs.at(-1).over];
     const { wickets } = tally(ballsOf(ctx, current).filter((b) => b.over >= from && b.over <= to));
     const runs = overs.reduce((n, o) => n + o.runs, 0);

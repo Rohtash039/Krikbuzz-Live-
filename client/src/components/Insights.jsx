@@ -26,7 +26,7 @@ const niceMax = (v) => Math.ceil(v / stepFor(v)) * stepFor(v);
 const overPoint = (legalBalls) => legalBalls / 6;
 
 function seriesOf(state) {
-  return state.innings.map((inn) => {
+  return state.innings.slice(0, 2).map((inn) => {
     const overs = overByOver(inn);
     const wickets = inn.fallOfWickets.map((w) => {
       const [o, b] = w.overs.split('.').map(Number);
@@ -45,8 +45,11 @@ function seriesOf(state) {
   });
 }
 
-function Axes({ width, max, y }) {
-  const x = (over) => PAD.left + (over / MAX_OVERS) * (width - PAD.left - PAD.right);
+/** Length of the match in overs, for the x axis. */
+const oversOf = (series) => series[0]?.inn.maxOvers ?? MAX_OVERS;
+
+function Axes({ width, max, y, overs }) {
+  const x = (over) => PAD.left + (over / overs) * (width - PAD.left - PAD.right);
   return (
     <g className="axis">
       {Array.from({ length: max / stepFor(max) + 1 }, (_, i) => i * stepFor(max)).map((tick) => (
@@ -55,7 +58,7 @@ function Axes({ width, max, y }) {
           <text x={PAD.left - 8} y={y(tick) + 4} textAnchor="end">{tick}</text>
         </g>
       ))}
-      {[0, 5, 10, 15, 20].map((o) => <text key={o} x={x(o)} y={H - 8} textAnchor="middle">{o}</text>)}
+      {Array.from({ length: Math.floor(overs / 5) + 1 }, (_, i) => i * 5).map((o) => <text key={o} x={x(o)} y={H - 8} textAnchor="middle">{o}</text>)}
     </g>
   );
 }
@@ -66,11 +69,11 @@ function Plot({ width, label, series, slots, children, value }) {
   const inner = width - PAD.left - PAD.right;
   const last = Math.max(1, ...series.map((s) => s.overs.length));
   const pick = (clientX, box) => {
-    const at = ((clientX - box.left - PAD.left) / inner) * MAX_OVERS;
+    const at = ((clientX - box.left - PAD.left) / inner) * oversOf(series);
     setOver(Math.min(last, Math.max(1, slots ? Math.ceil(at) : Math.round(at))));
   };
   const rows = over ? series.map((s) => ({ s, o: s.overs[over - 1] })).filter((r) => r.o) : [];
-  const cx = over ? PAD.left + ((slots ? over - 0.5 : over) / MAX_OVERS) * inner : 0;
+  const cx = over ? PAD.left + ((slots ? over - 0.5 : over) / oversOf(series)) * inner : 0;
   return (
     <div className="plot">
       <svg width={width} height={H} role="img" aria-label={label} tabIndex={0}
@@ -112,7 +115,7 @@ function Legend({ series }) {
 
 function Worm({ series, width, target }) {
   const max = niceMax(Math.max(20, target ?? 0, ...series.map((s) => s.inn.runs)));
-  const x = (over) => PAD.left + (over / MAX_OVERS) * (width - PAD.left - PAD.right);
+  const x = (over) => PAD.left + (over / oversOf(series)) * (width - PAD.left - PAD.right);
   const y = (runs) => PAD.top + (1 - runs / max) * (H - PAD.top - PAD.bottom);
   // End labels sit apart vertically when the two lines finish close together.
   const ends = series.map((s) => ({ s, x: x(s.points.at(-1).x), y: y(s.points.at(-1).y) }));
@@ -123,7 +126,7 @@ function Worm({ series, width, target }) {
   }
   return (
     <Plot width={width} label="Cumulative runs by over for each team" series={series} value={(o) => o.total}>
-      <Axes width={width} max={max} y={y} />
+      <Axes width={width} max={max} y={y} overs={oversOf(series)} />
       {target && (
         <g className="reference">
           <line x1={PAD.left} x2={width - PAD.right} y1={y(target)} y2={y(target)} />
@@ -144,13 +147,13 @@ function Worm({ series, width, target }) {
 
 function PerOver({ series, width }) {
   const max = niceMax(Math.max(10, ...series.flatMap((s) => s.overs.map((o) => o.runs + 3 * o.wickets.length))));
-  const slot = (width - PAD.left - PAD.right) / MAX_OVERS;
+  const slot = (width - PAD.left - PAD.right) / oversOf(series);
   const bar = Math.max(2, Math.min(12, (slot - 4) / series.length));
   const y = (runs) => PAD.top + (1 - runs / max) * (H - PAD.top - PAD.bottom);
   const base = y(0);
   return (
     <Plot width={width} label="Runs scored in each over" series={series} slots value={(o) => o.runs}>
-      <Axes width={width} max={max} y={y} />
+      <Axes width={width} max={max} y={y} overs={oversOf(series)} />
       {series.map((s, i) => s.overs.map((o) => {
         const x = PAD.left + (o.over - 1) * slot + (slot - bar * series.length - 2 * (series.length - 1)) / 2 + i * (bar + 2);
         const top = y(o.runs);
@@ -167,7 +170,7 @@ function PerOver({ series, width }) {
 }
 
 function Compare({ state, balls }) {
-  const figures = state.innings.map((inn) => {
+  const figures = state.innings.slice(0, 2).map((inn) => {
     const mine = balls.filter((b) => b.run === state.run && b.innings === inn.innings);
     const batters = Object.values(inn.batters);
     return {
@@ -207,7 +210,7 @@ function Performers({ state }) {
     <section className="card">
       <h3>Top performers</h3>
       <div className="performers">
-        {state.innings.flatMap((inn) => {
+        {state.innings.slice(0, 2).flatMap((inn) => {
           const bat = Object.values(inn.batters).sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
           const bowl = Object.values(inn.bowlers).sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
           return [

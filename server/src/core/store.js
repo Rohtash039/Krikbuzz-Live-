@@ -78,7 +78,7 @@ async function squadsOf(id, teams) {
 
 async function load(id) {
   const { rows: [row] } = await query(
-    `SELECT m.name, m.source, m.repeats, m.status, a.name AS "teamA", b.name AS "teamB"
+    `SELECT m.name, m.source, m.repeats, m.status, m.max_overs AS "maxOvers", a.name AS "teamA", b.name AS "teamB"
        FROM matches m LEFT JOIN teams a ON a.id = m.team_a_id LEFT JOIN teams b ON b.id = m.team_b_id
       WHERE m.id = $1 AND m.channel_id IS NULL`, [id]);
   if (!row) return null;

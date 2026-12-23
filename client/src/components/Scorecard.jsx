@@ -43,7 +43,7 @@ function Innings({ inn }) {
       </div>
       <p className="extras">
         <span>Extras <strong>{inn.extras.total}</strong></span>
-        <span>w {inn.extras.wide} · nb {inn.extras.noball} · b {inn.extras.bye} · lb {inn.extras.legbye}</span>
+        <span>w {inn.extras.wide} · nb {inn.extras.noball} · b {inn.extras.bye} · lb {inn.extras.legbye}{inn.extras.penalty ? ` · pen ${inn.extras.penalty}` : ''}</span>
       </p>
 
       <div className="tablewrap">
@@ -87,7 +87,7 @@ export function Scorecard({ state, notify }) {
         <div className="segmented" role="group" aria-label="Choose an innings">
           {state.innings.map((inn, i) => (
             <button key={inn.innings} type="button" aria-pressed={active === inn} onClick={() => setPicked(i)}>
-              {team(inn.battingTeam).code} innings
+              {team(inn.battingTeam).code} {inn.innings > 2 ? 'super over' : 'innings'}
             </button>
           ))}
         </div>

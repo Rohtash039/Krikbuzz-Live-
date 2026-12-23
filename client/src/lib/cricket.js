@@ -4,7 +4,7 @@ import { MAX_OVERS } from '../../../shared/scorecard.js';
 export const strikeRate = (b) => (b?.balls ? ((b.runs * 100) / b.balls).toFixed(1) : '0.0');
 
 export const projected = (inn) =>
-  (inn.legalBalls >= 6 ? Math.round((inn.runs / inn.legalBalls) * MAX_OVERS * 6) : null);
+  (inn.legalBalls >= 6 ? Math.round((inn.runs / inn.legalBalls) * (inn.maxOvers ?? MAX_OVERS) * 6) : null);
 
 /** Over number a wicket fell in, from its "overs.balls" text. */
 const overOf = (text) => {

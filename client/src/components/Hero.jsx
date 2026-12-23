@@ -1,7 +1,7 @@
 // The match centre's scoreboard: the score dominates, everything else supports it.
 import { useEffect, useState } from 'react';
 import { Trophy } from 'lucide-react';
-import { ballLabel, currentInnings, MAX_OVERS } from '../../../shared/scorecard.js';
+import { ballLabel, currentInnings, MAX_OVERS, inningsName } from '../../../shared/scorecard.js';
 import { team } from '../lib/teams.js';
 import { partnershipPair, projected, strikeRate } from '../lib/cricket.js';
 import { Chip, Crest } from './ui.jsx';
@@ -69,7 +69,7 @@ const Stat = ({ label, value }) => (
 
 function Chase({ inn }) {
   const done = Math.min(100, (inn.runs / inn.target) * 100);
-  const used = (inn.legalBalls / (MAX_OVERS * 6)) * 100;
+  const used = (inn.legalBalls / ((inn.maxOvers ?? MAX_OVERS) * 6)) * 100;
   return (
     <div className="chase">
       <p><strong>{inn.requiredRuns}</strong> needed from <strong>{inn.ballsRemaining}</strong> balls</p>
@@ -97,8 +97,9 @@ export function Hero({ state, lastBall, liveFrom, lastResult, compact }) {
   if (!inn) {
     return <section className="hero hero-empty"><p>The toss is done. Waiting for the first ball…</p></section>;
   }
-  const second = state.innings.length > 1;
-  const first = state.innings[0];
+  // The second half of a pair is a chase; the first half's figures sit under it.
+  const chasing = inn.innings % 2 === 0;
+  const earlier = chasing ? state.innings[inn.innings - 2] : null;
   const tone = team(inn.battingTeam);
   const bowler = inn.bowlers[inn.bowler];
   const pair = partnershipPair(inn);
@@ -107,29 +108,29 @@ export function Hero({ state, lastBall, liveFrom, lastResult, compact }) {
   return (
     <section className={`hero${compact ? ' hero-compact' : ''}`} aria-label="Scoreboard"
       style={{ '--team': tone.color, '--team-deep': tone.deep }}>
-      {lastResult && !state.result && first.legalBalls < 36 && !second && (
+      {lastResult && !state.result && inn.innings === 1 && inn.legalBalls < 36 && (
         <p className="lastresult"><Trophy size={14} aria-hidden="true" /> Last match: {lastResult}</p>
       )}
 
       <div className="hero-top">
-        <span className="pill">{second ? '2nd innings' : '1st innings'} · T20</span>
+        <span className="pill">{inningsName(inn.innings)} · T20</span>
         {compact && <Moment ball={lastBall} liveFrom={liveFrom} badge />}
         <span className="crr">CRR <strong>{inn.runRate.toFixed(2)}</strong></span>
       </div>
 
       <TeamRow name={inn.battingTeam} innings={inn} batting />
-      <TeamRow name={inn.bowlingTeam} innings={second ? first : null} />
+      <TeamRow name={inn.bowlingTeam} innings={earlier} />
 
       {state.result
         ? <p className="result"><Trophy size={18} aria-hidden="true" /> {state.result}</p>
-        : second && <Chase inn={inn} />}
+        : chasing && <Chase inn={inn} />}
 
       {!compact && (
         <div className="hero-detail">
           <Moment ball={lastBall} liveFrom={liveFrom} />
           <dl className="stats">
             {state.result ? <Stat label="Balls to spare" value={inn.ballsRemaining} />
-              : second ? <Stat label="Required rate" value={inn.requiredRate.toFixed(2)} />
+              : chasing ? <Stat label="Required rate" value={inn.requiredRate.toFixed(2)} />
                 : <Stat label="Projected" value={projection ?? '—'} />}
             <Stat label="Partnership" value={`${inn.partnership.runs} (${inn.partnership.balls})`} />
             <Stat label="Extras" value={inn.extras.total} />

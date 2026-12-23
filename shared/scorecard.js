@@ -3,14 +3,20 @@
 
 export const MAX_OVERS = 20;
 export const MAX_WICKETS = 10;
+/** Dismissals the bowler is credited with. */
+export const BOWLERS_WICKET = new Set(['bowled', 'caught', 'lbw', 'stumped', 'hitwicket']);
 
 export const newMatchState = (run = 1) => ({ run, innings: [], result: null, complete: false });
 
 export const oversText = (legalBalls) => `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 export const rate = (runs, legalBalls) => (legalBalls ? Math.round((runs * 600) / legalBalls) / 100 : 0);
 
-const newInnings = (ball) => ({
+// Innings after the second are super overs: one over, two wickets.
+const newInnings = (state, ball) => ({
   innings: ball.innings,
+  maxOvers: ball.innings > 2 ? 1 : ball.maxOvers ?? state.maxOvers ?? MAX_OVERS,
+  maxWickets: ball.innings > 2 ? 2 : MAX_WICKETS,
+  freeHit: false,
   battingTeam: ball.battingTeam,
   bowlingTeam: ball.bowlingTeam,
   target: ball.target ?? null,
@@ -20,7 +26,7 @@ const newInnings = (ball) => ({
   deliveries: 0,
   overs: '0.0',
   runRate: 0,
-  extras: { wide: 0, noball: 0, bye: 0, legbye: 0, total: 0 },
+  extras: { wide: 0, noball: 0, bye: 0, legbye: 0, penalty: 0, total: 0 },
   batters: {},
   bowlers: {},
   striker: null,
@@ -34,7 +40,7 @@ const newInnings = (ball) => ({
   partnership: { runs: 0, balls: 0 },
   fallOfWickets: [],
   requiredRuns: null,
-  ballsRemaining: MAX_OVERS * 6,
+  ballsRemaining: (ball.innings > 2 ? 1 : ball.maxOvers ?? state.maxOvers ?? MAX_OVERS) * 6,
   requiredRate: null,
   complete: false,
 });
@@ -42,7 +48,7 @@ const newInnings = (ball) => ({
 const batter = (inn, name) => {
   inn.batters[name] ??= {
     name, order: Object.keys(inn.batters).length + 1,
-    runs: 0, balls: 0, fours: 0, sixes: 0, out: false, howOut: null,
+    runs: 0, balls: 0, fours: 0, sixes: 0, out: false, howOut: null, retired: false,
   };
   return inn.batters[name];
 };
@@ -59,12 +65,16 @@ const dismissalText = (w, bowler) => {
     case 'caught': return `c ${w.fielder} b ${bowler}`;
     case 'stumped': return `st ${w.fielder} b ${bowler}`;
     case 'runout': return `run out (${w.fielder})`;
+    case 'hitwicket': return `hit wicket b ${bowler}`;
+    case 'obstructing': return 'obstructing the field';
+    case 'hittwice': return 'hit the ball twice';
     default: return w.kind;
   }
 };
 
 /** Runs physically completed between the wickets; odd means the batters swapped ends. */
 const runsRun = (ball) => {
+  if (ball.breakdown) return ball.runs + (ball.breakdown.bye ?? 0) + (ball.breakdown.legbye ?? 0);
   if (ball.extraType === 'wide') return ball.extras - 1;
   if (ball.extraType === 'bye' || ball.extraType === 'legbye') return ball.extras;
   return ball.runs;
@@ -81,10 +91,12 @@ export const ballLabel = (ball) => {
 /** Applies one ball, mutating and returning `state`. A ball from a newer run starts a fresh match. */
 export function applyBall(state, ball) {
   if (!state || ball.run !== state.run) state = newMatchState(ball.run);
+  state.maxOvers ??= ball.maxOvers ?? MAX_OVERS;
+  if (ball.superOver) state.superOver = true;
 
   let inn = state.innings[ball.innings - 1];
   if (!inn) {
-    inn = state.innings[ball.innings - 1] = newInnings(ball);
+    inn = state.innings[ball.innings - 1] = newInnings(state, ball);
   }
 
   if (ball.over !== inn.overNumber) {
@@ -94,11 +106,13 @@ export function applyBall(state, ball) {
   }
 
   const striker = batter(inn, ball.striker);
-  batter(inn, ball.nonStriker);
+  const partner = batter(inn, ball.nonStriker);
+  striker.retired = partner.retired = false;
   const bowler = bowlerRec(inn, ball.bowler);
 
   const wide = ball.extraType === 'wide';
-  const legal = !wide && ball.extraType !== 'noball';
+  const noball = ball.extraType === 'noball';
+  const legal = !wide && !noball;
   const total = ball.runs + ball.extras;
 
   inn.runs += total;
@@ -109,17 +123,19 @@ export function applyBall(state, ball) {
     bowler.legalBalls += 1;
   }
   if (ball.extraType) {
-    inn.extras[ball.extraType] += ball.extras;
+    for (const [kind, runs] of Object.entries(ball.breakdown ?? { [ball.extraType]: ball.extras })) inn.extras[kind] += runs;
     inn.extras.total += ball.extras;
   }
+  // After a no-ball the next delivery is a free hit, and stays one through a wide or no-ball.
+  inn.freeHit = noball || (wide && inn.freeHit);
 
   striker.runs += ball.runs;
   if (!wide) striker.balls += 1;
-  if (ball.runs === 4) striker.fours += 1;
-  if (ball.runs === 6) striker.sixes += 1;
+  if (ball.runs === 4 && ball.boundary !== false) striker.fours += 1;
+  if (ball.runs === 6 && ball.boundary !== false) striker.sixes += 1;
 
-  // Byes and leg byes are not charged to the bowler.
-  bowler.runs += ball.runs + (wide || ball.extraType === 'noball' ? ball.extras : 0);
+  // Byes and leg byes are not charged to the bowler, even off a no-ball.
+  bowler.runs += ball.runs + (wide ? ball.extras : noball ? ball.breakdown?.noball ?? ball.extras : 0);
   bowler.overs = oversText(bowler.legalBalls);
   bowler.economy = rate(bowler.runs, bowler.legalBalls);
 
@@ -129,63 +145,123 @@ export function applyBall(state, ball) {
   let onStrike = ball.striker;
   let offStrike = ball.nonStriker;
   if (runsRun(ball) % 2 === 1) [onStrike, offStrike] = [offStrike, onStrike];
+  inn.striker = onStrike;
+  inn.nonStriker = offStrike;
 
   if (ball.wicket) {
-    const out = batter(inn, ball.wicket.playerOut);
-    out.out = true;
-    out.howOut = dismissalText(ball.wicket, ball.bowler);
-    inn.wickets += 1;
-    if (ball.wicket.kind !== 'runout') bowler.wickets += 1;
-    inn.fallOfWickets.push({
-      wicket: inn.wickets, runs: inn.runs, overs: oversText(inn.legalBalls), player: out.name,
-    });
-    inn.partnership = { runs: 0, balls: 0 };
-    if (onStrike === out.name) onStrike = null;
-    if (offStrike === out.name) offStrike = null;
+    fallOfWicket(inn, ball.wicket.playerOut, dismissalText(ball.wicket, ball.bowler));
+    if (BOWLERS_WICKET.has(ball.wicket.kind)) bowler.wickets += 1;
   }
 
   inn.thisOver.push(ballLabel(ball));
   const overDone = legal && inn.legalBalls % 6 === 0;
-  if (overDone) [onStrike, offStrike] = [offStrike, onStrike];
-
-  inn.striker = onStrike;
-  inn.nonStriker = offStrike;
+  if (overDone) [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
   inn.bowler = ball.bowler;
+
+  return settleInnings(state, inn, overDone);
+}
+
+function leaveCrease(inn, name) {
+  if (inn.striker === name) inn.striker = null;
+  if (inn.nonStriker === name) inn.nonStriker = null;
+  inn.partnership = { runs: 0, balls: 0 };
+}
+
+function fallOfWicket(inn, name, howOut) {
+  const out = batter(inn, name);
+  out.out = true;
+  out.howOut = howOut;
+  inn.wickets += 1;
+  inn.fallOfWickets.push({ wicket: inn.wickets, runs: inn.runs, overs: oversText(inn.legalBalls), player: name });
+  leaveCrease(inn, name);
+}
+
+/** Brings the figures up to date and decides whether the innings, or the match, is over. */
+function settleInnings(state, inn, overDone) {
   inn.overs = oversText(inn.legalBalls);
   inn.runRate = rate(inn.runs, inn.legalBalls);
-  inn.ballsRemaining = MAX_OVERS * 6 - inn.legalBalls;
-
+  inn.ballsRemaining = Math.max(inn.maxOvers * 6 - inn.legalBalls, 0);
   if (inn.target != null) {
     inn.requiredRuns = Math.max(inn.target - inn.runs, 0);
     inn.requiredRate = inn.requiredRuns ? rate(inn.requiredRuns, inn.ballsRemaining) : 0;
   }
 
-  inn.complete =
-    inn.wickets >= MAX_WICKETS || inn.ballsRemaining === 0 ||
+  const wasComplete = inn.complete;
+  inn.complete = inn.wickets >= inn.maxWickets || inn.ballsRemaining === 0 ||
     (inn.target != null && inn.runs >= inn.target);
 
-  if (overDone || inn.complete) {
-    const summary = { over: ball.over, runs: inn.overRuns, bowler: ball.bowler };
-    inn.lastOver = summary;
-    inn.overRunsList.push(summary);
+  if ((overDone || inn.complete) && !wasComplete && inn.overNumber && inn.lastOver?.over !== inn.overNumber) {
+    inn.lastOver = { over: inn.overNumber, runs: inn.overRuns, bowler: inn.bowler };
+    inn.overRunsList.push(inn.lastOver);
   }
 
-  if (inn.complete && ball.innings === 2) {
-    state.complete = true;
-    state.result = resultText(state);
+  // Every second innings ends a match, or a super over that may need another.
+  if (inn.complete && !wasComplete && inn.innings % 2 === 0) {
+    if (state.superOver && inn.runs === inn.target - 1) {
+      state.superOvers = (state.superOvers ?? 0) + 1;
+    } else {
+      state.complete = true;
+      state.result = resultText(state);
+    }
   }
   return state;
 }
 
-function resultText({ innings: [first, second] }) {
+/** Things that happen between deliveries. Balls go to applyBall. */
+export function applyEvent(state, event) {
+  if (!event.type || event.type === 'ball') return applyBall(state, event); // the generator sets no type
+  if (!state || event.run !== state.run) return state; // nothing to apply it to yet
+  if (event.type === 'status' && event.status === 'abandoned') {
+    state.complete = state.abandoned = true;
+    state.result = 'Match abandoned';
+    return state;
+  }
+  if (event.type === 'revise') {
+    state.maxOvers = event.maxOvers;
+    const inn = state.innings.at(-1);
+    if (inn && !inn.complete) {
+      inn.maxOvers = event.maxOvers;
+      if (event.target != null && inn.target != null) inn.target = event.target;
+      return settleInnings(state, inn, false);
+    }
+    return state;
+  }
+  const inn = state.innings[event.innings - 1];
+  if (!inn) return state;
+  if (event.type === 'penalty') {
+    inn.runs += event.runs;
+    inn.extras.penalty += event.runs;
+    inn.extras.total += event.runs;
+    return settleInnings(state, inn, false);
+  }
+  if (event.type === 'retire') {
+    if (event.kind === 'hurt') {
+      batter(inn, event.player).retired = true;
+      leaveCrease(inn, event.player);
+      return state;
+    }
+    fallOfWicket(inn, event.player, event.kind === 'timedout' ? 'timed out' : 'retired out');
+    return settleInnings(state, inn, false);
+  }
+  return state;
+}
+
+function resultText(state) {
+  if (state.innings.length > 2) return `Match tied (${superOverWinner(state)} won the Super Over)`;
+  const [first, second] = state.innings;
   if (second.runs >= second.target) {
-    const left = MAX_WICKETS - second.wickets;
+    const left = second.maxWickets - second.wickets;
     return `${second.battingTeam} won by ${left} wicket${left === 1 ? '' : 's'}`;
   }
   const margin = second.target - 1 - second.runs;
   if (margin === 0) return 'Match tied';
   return `${first.battingTeam} won by ${margin} run${margin === 1 ? '' : 's'}`;
 }
+
+const superOverWinner = ({ innings }) => {
+  const [first, second] = innings.slice(-2);
+  return second.runs >= second.target ? second.battingTeam : first.battingTeam;
+};
 
 /** The winning team, or null for a tie, no result, or a match still going. */
 export function winnerOf(state) {
@@ -195,6 +271,30 @@ export function winnerOf(state) {
   return second.runs === second.target - 1 ? null : first.battingTeam;
 }
 
+/** "1st innings", "2nd innings", then "Super Over", "Super Over 2"… */
+export const inningsName = (n) =>
+  (n <= 2 ? `${n === 1 ? '1st' : '2nd'} innings` : `Super Over${n > 4 ? ` ${Math.ceil((n - 2) / 2)}` : ''}`);
+
+/**
+ * The next over that has not started. Only a repeating channel has a next match; otherwise null
+ * once there is nothing left to predict.
+ */
+export function openOver(state, repeats = true) {
+  if (!state) return { run: 1, innings: 1, over: 1 };
+  const nextMatch = repeats ? { run: state.run + 1, innings: 1, over: 1 } : null;
+  if (state.complete) return nextMatch;
+  const inn = state.innings.at(-1);
+  if (!inn.complete && inn.overNumber < (inn.maxOvers ?? MAX_OVERS)) {
+    return { run: state.run, innings: inn.innings, over: inn.overNumber + 1 };
+  }
+  // The second innings, or the second half of a super over, follows; after that another
+  // super over if it is still level, and otherwise the next match.
+  if (inn.innings % 2 === 1 || inn.innings < 2 + 2 * (state.superOvers ?? 0)) {
+    return { run: state.run, innings: inn.innings + 1, over: 1 };
+  }
+  return nextMatch;
+}
+
 export const currentInnings = (state) => state?.innings.at(-1) ?? null;
 
-export const buildState = (balls, state = null) => balls.reduce(applyBall, state);
+export const buildState = (events, state = null) => events.reduce(applyEvent, state);

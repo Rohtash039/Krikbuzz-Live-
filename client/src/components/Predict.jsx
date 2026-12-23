@@ -1,26 +1,21 @@
 import { Check, Lock, Target, Trophy } from 'lucide-react';
 import { BUCKETS } from '../../../shared/buckets.js';
-import { MAX_OVERS, currentInnings } from '../../../shared/scorecard.js';
+import { MAX_OVERS, currentInnings, inningsName, openOver } from '../../../shared/scorecard.js';
 import { ballsToNextOver } from '../lib/cricket.js';
 import { Avatar, Empty } from './ui.jsx';
 
 /** The next three overs that have not started yet, rolling into the next innings or match. */
 function upcoming(state) {
-  const inn = currentInnings(state);
-  let run = state?.run ?? 1;
-  let innings = inn?.innings ?? 1;
-  let over = inn?.overNumber ?? 0;
-  if (state?.complete) [run, innings, over] = [run + 1, 1, 0];
-  else if (inn?.complete) [innings, over] = [2, 0];
-  return Array.from({ length: 3 }, () => {
-    over += 1;
-    if (over > MAX_OVERS) {
-      over = 1;
-      if (innings === 1) innings = 2;
-      else [run, innings] = [run + 1, 1];
-    }
-    return { run, innings, over };
-  });
+  const list = [openOver(state)];
+  while (list.length < 3) {
+    const { run, innings, over } = list.at(-1);
+    if (innings > 2) break; // only what a tie has already called for
+    const overs = state?.innings[innings - 1]?.maxOvers ?? state?.maxOvers ?? MAX_OVERS;
+    if (over < overs) list.push({ run, innings, over: over + 1 });
+    else if (innings === 1) list.push({ run, innings: 2, over: 1 });
+    else list.push({ run: run + 1, innings: 1, over: 1 });
+  }
+  return list;
 }
 
 const same = (a, b) => a.run === b.run && a.innings === b.innings && a.over === b.over;
@@ -56,7 +51,7 @@ export function Predict({ state, leaderboard, session, onLogin, predictions }) {
   const me = leaderboard.find((r) => r.userId === session?.user.id);
   const balls = inn && !inn.complete && next.innings === inn.innings ? ballsToNextOver(inn) : null;
   const choose = (target, bucket) => (session ? predict(target, bucket) : onLogin());
-  const title = (t) => `${t.run !== state?.run ? 'Next match · ' : ''}${t.innings === 1 ? '1st' : '2nd'} innings · Over ${t.over}`;
+  const title = (t) => `${t.run !== state?.run ? 'Next match · ' : ''}${inningsName(t.innings)} · Over ${t.over}`;
 
   return (
     <div className="predict">
@@ -142,7 +137,7 @@ export function Predict({ state, leaderboard, session, onLogin, predictions }) {
           <ul className="history">
             {mine.slice(0, 10).map((p) => (
               <li key={`${p.run}-${p.innings}-${p.over}`}>
-                <span>Inn {p.innings}, over {p.over}</span>
+                <span>{p.innings > 2 ? 'Super Over' : `Inn ${p.innings}, over ${p.over}`}</span>
                 <strong>{p.bucket}</strong>
                 <Result p={p} />
               </li>

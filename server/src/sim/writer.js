@@ -56,10 +56,10 @@ async function write(matchId, override) {
       [matchId, ball.seq, ball.run, ball]);
     const state = applyBall(match.state ? structuredClone(match.state) : null, ball);
     await client.query(
-      `UPDATE matches SET run = $2, cur_innings = $3, cur_over = $4, complete = $5, last_seq = $6, status = $7
-        WHERE id = $1`,
+      `UPDATE matches SET run = $2, cur_innings = $3, cur_over = $4, complete = $5, last_seq = $6, status = $7,
+              super_overs = $8 WHERE id = $1`,
       [matchId, ball.run, ball.innings, ball.over, state.complete, ball.seq,
-        row.repeats || !state.innings[ball.innings - 1].complete ? 'live' : 'innings_break'],
+        row.repeats || !state.innings[ball.innings - 1].complete ? 'live' : 'innings_break', state.superOvers ?? 0],
     );
     const scored = await settle(client, matchId, ball, state);
     // With the last ball, so a match can never end without being recorded.

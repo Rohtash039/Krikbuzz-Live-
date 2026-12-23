@@ -1,7 +1,9 @@
 import { BUCKETS, bucketFor, adjacentBuckets } from '../../../shared/buckets.js';
-import { MAX_OVERS } from '../../../shared/scorecard.js';
+import { MAX_OVERS, openOver } from '../../../shared/scorecard.js';
 import { query, transaction } from '../db/pool.js';
 import { HttpError } from '../http.js';
+
+export { openOver };
 
 /**
  * Settles predictions touched by a ball. Runs inside the ball writer's transaction.
@@ -32,44 +34,33 @@ export async function settle(client, matchId, ball, state) {
   return scored.rowCount > 0;
 }
 
-/**
- * The next over that has not started: the one the UI offers first. Only a repeating channel has
- * a next match; otherwise null once there is nothing left to predict.
- */
-export function openOver(state, repeats = true) {
-  if (!state) return { run: 1, innings: 1, over: 1 };
-  const nextMatch = repeats ? { run: state.run + 1, innings: 1, over: 1 } : null;
-  if (state.complete) return nextMatch;
-  const inn = state.innings.at(-1);
-  if (!inn.complete && inn.overNumber < MAX_OVERS) {
-    return { run: state.run, innings: inn.innings, over: inn.overNumber + 1 };
-  }
-  return inn.innings === 1 ? { run: state.run, innings: 2, over: 1 } : nextMatch;
-}
-
 export async function predict(userId, matchId, body = {}) {
   const { bucket } = body;
   const innings = Number(body.innings);
   const over = Number(body.over);
   if (!BUCKETS.includes(bucket)) throw new HttpError(400, `bucket must be one of ${BUCKETS.join(', ')}`);
-  if (![1, 2].includes(innings)) throw new HttpError(400, 'innings must be 1 or 2');
-  if (!Number.isInteger(over) || over < 1 || over > MAX_OVERS) {
-    throw new HttpError(400, `over must be between 1 and ${MAX_OVERS}`);
-  }
+  if (!Number.isInteger(innings) || innings < 1) throw new HttpError(400, 'innings must be 1 or 2');
+  if (!Number.isInteger(over) || over < 1) throw new HttpError(400, `over must be between 1 and ${MAX_OVERS}`);
 
   return transaction(async (client) => {
     // FOR SHARE blocks the ball writer until we commit, so an over cannot start mid-insert.
     const { rows: [match] } = await client.query(
-      'SELECT run, cur_innings, cur_over, complete, repeats, status FROM matches WHERE id = $1 FOR SHARE', [matchId],
+      `SELECT run, cur_innings, cur_over, complete, repeats, status, max_overs, super_overs
+         FROM matches WHERE id = $1 FOR SHARE`, [matchId],
     );
     if (!match) throw new HttpError(404, 'Match not found');
+    // Innings 3 and up are super overs, open only once a tie has called for them.
+    if (innings > 2 + 2 * match.super_overs) throw new HttpError(400, 'innings must be 1 or 2');
+    const overs = innings > 2 ? 1 : match.max_overs;
+    if (over > overs) throw new HttpError(400, `over must be between 1 and ${overs}`);
     if (!match.repeats && ['completed', 'abandoned'].includes(match.status)) throw new HttpError(409, 'This match is over');
 
     const started = match.complete || innings < match.cur_innings ||
       (innings === match.cur_innings && over <= match.cur_over);
     // Without a run, honour the advertised open over, which may belong to the next match.
-    const rollsOver = match.repeats && (match.complete ||
-      (match.cur_innings === 2 && match.cur_over >= MAX_OVERS && innings === 1 && over === 1));
+    // The last over of a match is under way, so "innings 1, over 1" means the next one.
+    const lastOver = match.cur_innings > 2 || (match.cur_innings === 2 && match.cur_over >= match.max_overs);
+    const rollsOver = match.repeats && (match.complete || (lastOver && innings === 1 && over === 1));
     const run = body.run == null ? match.run + (rollsOver ? 1 : 0) : Number(body.run);
     if (run !== match.run && !(match.repeats && run === match.run + 1)) {
       throw new HttpError(409, 'Predictions for that match are closed');

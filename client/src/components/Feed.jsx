@@ -1,7 +1,7 @@
 // Ball-by-ball commentary, grouped into overs, newest first.
 import { memo, useState } from 'react';
 import { Radio, Sparkles, Trophy } from 'lucide-react';
-import { ballLabel } from '../../../shared/scorecard.js';
+import { ballLabel, inningsName } from '../../../shared/scorecard.js';
 import { team } from '../lib/teams.js';
 import { overByOver } from '../lib/cricket.js';
 import { Chip, Crest, Empty, chipTone } from './ui.jsx';
@@ -38,7 +38,7 @@ function Summary({ summary }) {
       <header>
         <Crest name={summary.team} size={34} />
         <div>
-          <h3>Innings {summary.innings} summary</h3>
+          <h3>{inningsName(summary.innings)} summary</h3>
           <p>{summary.headline}</p>
         </div>
         {summary.source === 'ai' && <span className="ai"><Sparkles size={11} aria-hidden="true" /> AI</span>}
@@ -82,7 +82,7 @@ export function Feed({ state, balls, summaries, liveFrom }) {
       {nothing && <Empty Icon={Radio} title={`No ${filter} yet`}>They will appear here as they happen.</Empty>}
 
       {sections.map(({ inn, overs, byOver, summary }) => (
-        <section key={inn.innings} aria-label={`${inn.battingTeam} innings`}>
+        <section key={inn.innings} aria-label={`${inn.battingTeam}, ${inningsName(inn.innings)}`}>
           {summary && <Summary summary={summary} />}
           {overs.map((over) => (
             <div className="overblock" key={over.over}>

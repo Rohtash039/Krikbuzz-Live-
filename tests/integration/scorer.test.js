@@ -36,6 +36,8 @@ async function newMatch(maxOvers = 20) {
   const id = made.body.id;
   const started = await boss('PATCH', `/api/admin/matches/${id}`, { action: 'start', xiA: home.ids, xiB: away.ids, battingFirst: home.id });
   assert.equal(started.status, 200, JSON.stringify(started.body));
+  const list = (await server.call('/api/matches')).body.matches;
+  assert.equal(list.find((m) => m.id === id)?.status, 'live', 'listed as soon as it starts');
   return id;
 }
 

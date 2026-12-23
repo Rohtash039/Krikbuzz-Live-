@@ -61,6 +61,7 @@ function describe(match) {
     openPrediction: open,
     repeats: match.repeats,
     source: match.source,
+    venue: match.venue,
   };
 }
 

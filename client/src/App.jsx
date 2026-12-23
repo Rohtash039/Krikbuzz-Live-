@@ -1,5 +1,5 @@
 // The shell: picks the page for the address, and holds what all pages share.
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { canonicalPath, routeFor } from '../../shared/site.js';
 import { confirmEmail, signOut } from './api.js';
 import { AppContext } from './lib/app.js';
@@ -13,8 +13,18 @@ import { Toasts } from './components/ui.jsx';
 import { MatchPage } from './pages/MatchPage.jsx';
 import { MatchesPage } from './pages/MatchesPage.jsx';
 import { NotFound } from './pages/NotFound.jsx';
+import { TeamPage } from './pages/TeamPage.jsx';
+import { PlayerPage } from './pages/PlayerPage.jsx';
+import { TournamentsPage, TournamentPage } from './pages/TournamentsPage.jsx';
+import { ProfilePage } from './pages/ProfilePage.jsx';
 
-const PAGES = { match: MatchPage, matches: MatchesPage };
+// Only admins need this, so fans never download it.
+const AdminPage = lazy(() => import('./pages/AdminPage.jsx').then((m) => ({ default: m.AdminPage })));
+
+const PAGES = {
+  match: MatchPage, matches: MatchesPage, team: TeamPage, player: PlayerPage, tournaments: TournamentsPage,
+  tournament: TournamentPage, profile: ProfilePage, admin: AdminPage,
+};
 
 export function App() {
   const path = usePath();
@@ -58,7 +68,9 @@ export function App() {
     <AppContext.Provider value={app}>
       <MatchId.Provider value={route.page === 'match' ? route.id : 'demo'}>
         {/* A new key starts a page afresh, so nothing of one match shows on another. */}
-        <Page key={`${route.page}/${route.id ?? ''}`} id={route.id} />
+        <Suspense fallback={<div className="page skeleton" role="status" aria-label="Loading"><div className="bone" /></div>}>
+          <Page key={`${route.page}/${route.id ?? ''}`} id={route.id} />
+        </Suspense>
       </MatchId.Provider>
       <Toasts toasts={toasts} />
       <AuthDialog open={authOpen} resetToken={link?.kind === 'reset' ? link.token : null} onClose={() => setAuthOpen(false)}

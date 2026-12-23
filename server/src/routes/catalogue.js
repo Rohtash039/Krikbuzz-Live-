@@ -86,5 +86,6 @@ catalogueRoutes.get('/tournaments/:tournamentId', async (req, res) => {
   const table = standings(finished.map((m) => ({
     status: m.status, winner: m.winner, teams: [m.teamA, m.teamB], scorecard: m.scorecard,
   })));
-  res.json({ tournament, table, matches: finished.map(summaryOf) });
+  const { rows: teams } = await query('SELECT id, name FROM teams WHERE name = ANY($1)', [table.map((r) => r.team)]);
+  res.json({ tournament, table, teams, matches: finished.map(summaryOf) });
 });

@@ -82,7 +82,7 @@ async function squadsOf(id, teams) {
 
 async function load(id) {
   const { rows: [row] } = await query(
-    `SELECT m.name, m.source, m.repeats, m.status, m.max_overs AS "maxOvers", a.name AS "teamA", b.name AS "teamB"
+    `SELECT m.name, m.source, m.repeats, m.status, m.venue, m.max_overs AS "maxOvers", a.name AS "teamA", b.name AS "teamB"
        FROM matches m LEFT JOIN teams a ON a.id = m.team_a_id LEFT JOIN teams b ON b.id = m.team_b_id
       WHERE m.id = $1 AND m.channel_id IS NULL`, [id]);
   if (!row) return null;
@@ -104,11 +104,9 @@ export function ensureMatch(id) {
   return loading.get(id);
 }
 
-/** Reads a match again after its teams or status were set by hand. */
+/** Reads a match (again) after it was created, or its teams or status were set by hand. */
 export function reload(id) {
-  if (!matches.has(id)) return Promise.resolve();
-  matches.delete(id);
-  return ensureMatch(id);
+  return load(id); // swaps the fresh copy in when ready, so the match never drops out of lists
 }
 
 /**

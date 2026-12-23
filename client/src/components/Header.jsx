@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, LogOut, MonitorX, Settings, User } from 'lucide-react';
+import { CalendarDays, CircleUser, LogOut, MonitorX, Settings, User, Wrench } from 'lucide-react';
 import { Alerts } from './Alerts.jsx';
 import { useApp } from '../lib/app.js';
 import { Link, usePath } from '../lib/router.jsx';
@@ -67,6 +67,14 @@ export function Header({ status, subtitle }) {
                 <span>{session.user.email}</span>
                 {session.user.role === 'admin' && <span className="badge">Admin</span>}
                 {session.user.role === 'moderator' && <span className="badge">Moderator</span>}
+                <Link to="/profile" onClick={() => setMenu(false)}>
+                  <CircleUser size={16} aria-hidden="true" /> Profile
+                </Link>
+                {session.user.role === 'admin' && (
+                  <Link to="/admin" onClick={() => setMenu(false)}>
+                    <Wrench size={16} aria-hidden="true" /> Admin
+                  </Link>
+                )}
                 <button type="button" onClick={() => { setMenu(false); openAccount(); }}>
                   <Settings size={16} aria-hidden="true" /> Account settings
                 </button>

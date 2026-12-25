@@ -3,6 +3,9 @@
 Everything the app keeps is in Postgres. Redis holds only rate limits and messages in flight, so
 it needs no backup.
 
+Run for real on a local copy on 26 December 2026: row counts matched after the restore,
+`leaderboard:verify` passed and the app started on it. Nothing hosted has been tried.
+
 ## Local database (Docker Compose)
 
 PowerShell, from the project folder. The dump is written inside the container and copied out, so

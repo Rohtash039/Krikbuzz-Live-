@@ -10,6 +10,8 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+/* What the keyboard scrolls to is not left behind the top bar or the phone's bottom bar. */
+html { scroll-padding-block: 72px 96px; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: #2e3448 transparent; }
 * { scrollbar-width: thin; }
 small { font-size: .75rem; } /* the browser default can fall under 12px */
@@ -30,6 +32,7 @@ input {
   background: var(--bg); border: 1px solid var(--line-strong); transition: border-color .15s;
 }
 input:focus { border-color: var(--accent); outline: none; }
+input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input::placeholder { color: #737d94; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

@@ -25,7 +25,7 @@ const Ball = memo(function Ball(/** @type {{ ball: any, fresh: boolean }} */ { b
       <div className="ball-text">
         {ball.wicket && <strong className="ball-flag">{t('feed.wicket')}</strong>}
         {!ball.wicket && ball.runs >= 4 && <strong className="ball-flag">{t(ball.runs === 6 ? 'feed.six' : 'feed.four')}</strong>}
-        <p translate="no">{ball.commentary}</p>
+        <p translate="no" lang="en">{ball.commentary}</p>
         <small>
           <span translate="no">{t('feed.to', { bowler: ball.bowler, striker: ball.striker })}</span>
           {ball.commentarySource?.startsWith('ai') && <span className="ai"><Sparkles size={11} aria-hidden="true" /> {t('common.ai')}</span>}
@@ -42,11 +42,11 @@ function Summary({ summary }) {
         <Crest name={summary.team} size={34} />
         <div>
           <h3>{t('feed.summary', { innings: inningsName(summary.innings) })}</h3>
-          <p translate="no">{summary.headline}</p>
+          <p translate="no" lang="en">{summary.headline}</p>
         </div>
         {summary.source === 'ai' && <span className="ai"><Sparkles size={11} aria-hidden="true" /> {t('common.ai')}</span>}
       </header>
-      <ol translate="no">{summary.highlights.map((h) => <li key={h}>{h}</li>)}</ol>
+      <ol translate="no" lang="en">{summary.highlights.map((h) => <li key={h}>{h}</li>)}</ol>
     </article>
   );
 }

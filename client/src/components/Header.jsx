@@ -54,7 +54,7 @@ export function Header({ status, subtitle }) {
         </Link>
         <Alerts notify={notify} open={!['finished', 'abandoned'].includes(status)} />
         {/* Named in the language it switches to, so a reader of that one can find it. */}
-        <button type="button" className="icon-btn lang" translate="no" aria-label={t('language.label')} title={t('language.switch')}
+        <button type="button" className="icon-btn lang" translate="no" aria-label={`${language === 'hi' ? 'EN' : 'हि'}: ${t('language.label')}`} title={t('language.switch')}
           onClick={() => setLanguage(language === 'hi' ? 'en' : 'hi')}>
           {language === 'hi' ? 'EN' : 'हि'}
         </button>

@@ -9,10 +9,14 @@ test.beforeAll(async ({ request }) => {
   const simulate = (data) => request.post('/api/matches/demo/simulate', {
     headers: { authorization: `Bearer ${login.token}` }, data,
   });
-  // A first over of eight deliveries: three wides and five singles. Once only: a failed test
-  // restarts the worker, and this runs again against the same server.
-  const { match } = await (await request.get('/api/matches/demo')).json();
-  if (!match.lastSeq) {
+  // An over of eight deliveries, three wides and five singles, as the one now on. Built here,
+  // whatever other tests have bowled before.
+  const innings = async () => (await (await request.get('/api/matches/demo/scorecard')).json()).state?.innings.at(-1);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const inn = await innings();
+    if (inn?.thisOver.length === 8 && !inn.complete) break;
+    const rest = inn && !inn.complete ? (6 - (inn.legalBalls % 6)) % 6 : 0;
+    if (rest) await simulate({ runs: 0, count: rest });
     await simulate({ extraType: 'wide', count: 3 });
     await simulate({ runs: 1, count: 5 });
   }

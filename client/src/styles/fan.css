@@ -49,10 +49,10 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 
 .chat, .ask { display: flex; flex-direction: column; min-height: 0; padding: .75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); }
 .chat-scroll { position: relative; flex: 1; min-height: 0; }
-.chat ul[role="log"], .ask > ul { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
-.chat ul[role="log"] { height: 100%; display: flex; flex-direction: column; }
-.chat ul[role="log"] > li { flex: none; }
-.chat ul[role="log"] > li:first-child { margin-top: auto; } /* messages sit by the composer */
+.chat ul.messages, .ask > ul { overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.chat ul.messages { height: 100%; display: flex; flex-direction: column; }
+.chat ul.messages > li { flex: none; }
+.chat ul.messages > li:first-child { margin-top: auto; } /* messages sit by the composer */
 .ask > ul { flex: 1; min-height: 0; }
 .msg { display: flex; gap: .5rem; margin-top: .7rem; }
 .msg.follows { margin-top: .2rem; }

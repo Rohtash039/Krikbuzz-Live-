@@ -31,7 +31,7 @@ export function Ask({ log, setLog }) {
       setLog((l) => [...l, { q, answer, answered, id: Date.now() }].slice(-20));
       if (spoken && globalThis.speechSynthesis) {
         speechSynthesis.cancel();
-        speechSynthesis.speak(new SpeechSynthesisUtterance(answer));
+        speechSynthesis.speak(Object.assign(new SpeechSynthesisUtterance(answer), { lang: 'en-IN' })); // answers are in English
       }
     } catch (e) {
       setError(e.message);
@@ -70,7 +70,7 @@ export function Ask({ log, setLog }) {
             <div className="reply">
               {bot}
               <div>
-                <p translate="no">{item.answer}</p>
+                <p translate="no" lang="en">{item.answer}</p>
                 <small className={item.answered ? 'grounded' : undefined}>
                   <ShieldCheck size={12} aria-hidden="true" /> {t(item.answered ? 'ask.grounded' : 'ask.outside')}
                 </small>

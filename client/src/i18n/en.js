@@ -664,4 +664,5 @@ export default {
   'legal.privacy': 'Privacy policy',
   'legal.draft': 'Draft. A lawyer has not reviewed this yet, and the parts in [brackets] are not filled in.',
   'feed.older': 'Show earlier overs',
+  'chat.arrived': { one: '{count} new chat message', other: '{count} new chat messages' },
 };

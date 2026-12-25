@@ -55,6 +55,35 @@ function Actions({ message, own, onReply, onReact, onReport, onBlock, onDelete }
   );
 }
 
+const ANNOUNCE_MS = 5000;
+
+/**
+ * Says how many messages have arrived, at most every few seconds. Reading each one out, as a
+ * log region does, would leave a screen reader user unable to do anything else in a busy match.
+ */
+function Arrivals({ messages, mine }) {
+  const [said, setSaid] = useState('');
+  const latest = useRef(null);
+  latest.current = messages;
+  const heard = useRef(null);
+  useEffect(() => {
+    heard.current ??= latest.current.at(-1)?.id ?? 0;
+    let clearing;
+    const timer = setInterval(() => {
+      const fresh = latest.current.filter((m) => m.id > heard.current && m.userId !== mine);
+      if (!fresh.length) return;
+      heard.current = latest.current.at(-1).id;
+      setSaid(t('chat.arrived', { count: fresh.length }));
+      clearing = setTimeout(() => setSaid(''), 2000); // so the same words are spoken again next time
+    }, ANNOUNCE_MS);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(clearing);
+    };
+  }, [mine]);
+  return <p className="sr-only" role="status">{said}</p>;
+}
+
 export function Chat({ messages: all, more, slowSeconds, session, onLogin, onSent, onOlder, onChange }) {
   const matchApi = useMatchApi();
   const [text, setText] = useState('');
@@ -156,8 +185,9 @@ export function Chat({ messages: all, more, slowSeconds, session, onLogin, onSen
   return (
     <div className="chat">
       {slowSeconds > 0 && <p className="slow" role="status">{t('chat.slow', { seconds: slowSeconds })}</p>}
+      <Arrivals messages={messages} mine={session?.user.id} />
       <div className="chat-scroll">
-        <ul ref={list} role="log" aria-label={t('chat.list')} tabIndex={0} onScroll={onScroll}>
+        <ul ref={list} className="messages" aria-label={t('chat.list')} tabIndex={0} onScroll={onScroll}>
           {more && <li><button type="button" className="link older" onClick={older}>{t('chat.older')}</button></li>}
           {messages.length === 0 && (
             <li><Empty Icon={MessagesSquare} title={t('chat.quiet')}>{t('chat.start')}</Empty></li>

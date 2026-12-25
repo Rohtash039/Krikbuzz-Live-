@@ -8,7 +8,7 @@ async function fan(browser, name) {
   await page.getByRole('tab', { name: 'Chat' }).click();
   return page;
 }
-const log = (page) => page.getByRole('log', { name: 'Chat messages' });
+const log = (page) => page.getByRole('list', { name: 'Chat messages' });
 const line = (page, text) => log(page).getByRole('listitem').filter({ hasText: text }).last();
 async function send(page, text) {
   await page.getByLabel('Message', { exact: true }).fill(text);

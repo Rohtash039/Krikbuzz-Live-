@@ -11,7 +11,7 @@ const AT_ONCE = 20;
 const ATTEMPTS = 3;
 const RETRY_MS = 20_000;
 const STALE_MS = 2 * 60_000; // news this old is no use
-const GAP = '60 seconds'; // between the frequent kinds, for one browser
+const GAP = '60 seconds'; // between wicket alerts, for one browser
 
 /** What just happened that someone may want to hear. Corrections announce nothing. */
 export function momentsOf(event, before, state) {
@@ -33,6 +33,7 @@ export async function announce(client, matchId, teams, event, before, state) {
   const inn = state?.innings.at(-1);
   for (const kind of momentsOf(event, before, state)) {
     const facts = {
+      run: event.run,
       batter: event.wicket?.playerOut,
       team: inn?.battingTeam, runs: inn?.runs, wickets: inn?.wickets, overs: inn?.overs,
       teams: inn ? [state.innings[0].battingTeam, state.innings[0].bowlingTeam] : teams ?? [],
@@ -57,7 +58,7 @@ async function audience({ matchId, kind, facts, after = '' }) {
               WHEN s.quiet_from < s.quiet_to THEN local.minute >= s.quiet_from AND local.minute < s.quiet_to
               WHEN s.quiet_from > s.quiet_to THEN local.minute >= s.quiet_from OR local.minute < s.quiet_to
             END, false)
-        AND ($2 NOT IN ('wicket', 'start') OR s.last_sent_at IS NULL OR s.last_sent_at < now() - interval '${GAP}')
+        AND ($2 <> 'wicket' OR s.last_sent_at IS NULL OR s.last_sent_at < now() - interval '${GAP}')
       ORDER BY s.endpoint LIMIT ${BATCH}`,
     [after, kind, matchId, facts.teams]);
   return rows;
@@ -76,7 +77,8 @@ async function handle(job, send) {
   for (let i = 0; i < rows.length; i += AT_ONCE) {
     await Promise.all(rows.slice(i, i + AT_ONCE).map(async ({ endpoint, data, lang }) => {
       const payload = JSON.stringify({
-        ...notificationText(kind, facts, lang), url: `/matches/${matchId}`, tag: `match-${matchId}`,
+        ...notificationText(kind, facts, lang), url: `/matches/${matchId}`,
+        tag: `match-${matchId}-${facts.run}`, // one per match: the next match does not replace it
       });
       try {
         await send(data, payload);

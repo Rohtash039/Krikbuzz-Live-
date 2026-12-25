@@ -94,7 +94,7 @@ test('everyone who asked is told once, past the old cap of 1,000, and only failu
   assert.equal(tries.down, 3, 'given up after three');
   assert.match(sent[0].title, /^WICKET! /);
   assert.equal(sent[0].url, '/matches/demo');
-  assert.equal(sent[0].tag, 'match-demo');
+  assert.match(sent[0].tag, /^match-demo-\d+$/);
   assert.equal((await sql(url, 'SELECT count(*)::int AS n FROM push_subscriptions'))[0].n, 1199, 'the dead one is removed');
   await clear();
 });
@@ -166,3 +166,19 @@ test('leaving "this match" unticked on another match keeps the one already follo
 async function waitForMatch(id) {
   for (let i = 0; i < 40 && (await server.call(`/api/matches/${id}`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 100));
 }
+
+test('the next match\'s start is heard even right after a result, as its own notification', async () => {
+  await clear();
+  await subscribe('keen', { events: ['result', 'start'] });
+  // Bowl on until a new match has begun after a result.
+  for (let i = 0; i < 80 && !(await jobs()).some((j, n, all) => j.kind === 'start' && all[0].kind === 'result'); i++) await bowl({ count: 36 });
+  const queued = await jobs();
+  assert.ok(queued.some((j) => j.kind === 'result') && queued.some((j) => j.kind === 'start'));
+  const sent = await deliver();
+  const after = sent.slice(sent.findIndex((s) => s.url === '/matches/demo'));
+  assert.ok(after.length >= 2, `heard ${sent.length}`);
+  const start = sent.find((s) => s.body === 'The match has started');
+  assert.ok(start, `no start among ${sent.map((s) => s.body).join(' | ')}`);
+  assert.notEqual(start.tag, after[0].tag, 'the start does not replace the result');
+  await clear();
+});

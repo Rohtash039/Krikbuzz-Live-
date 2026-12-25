@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { App } from './App.jsx';
+import { registerWorker } from './lib/pwa.js';
 import '@fontsource-variable/inter/wght.css';
 import './styles/base.css';
 import './styles/layout.css';
@@ -10,6 +11,4 @@ import './styles/pages.css';
 
 createRoot(document.getElementById('root')).render(<App />);
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('service worker:', err.message));
-}
+if (import.meta.env.PROD) registerWorker();

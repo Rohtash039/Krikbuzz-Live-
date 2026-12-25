@@ -648,6 +648,15 @@ export default {
   'image.share': 'Share image',
   'image.download': 'Download image',
   'image.alt': 'Scorecard: {summary}',
+  'app.updateReady': 'A new version is ready.',
+  'app.reload': 'Reload',
+  'app.install': 'Add Krikbuzz to your home screen for quicker scores.',
+  'app.installButton': 'Install',
+  'app.iosSteps': 'To install on iPhone or iPad: tap Share, then “Add to Home Screen”.',
+  'app.dismiss': 'Not now',
+  'app.changed': 'This page could not be loaded',
+  'app.changedNote': 'The app may have been updated. Reload to get the new version.',
+  'offline.updated': 'Last updated {time}.',
   // Server errors by code: the English is the server's own wording.
   ...Object.fromEntries(Object.entries(ERRORS).map(([code, message]) => [`error.${code}`, message])),
 };

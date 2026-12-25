@@ -12,6 +12,7 @@ import { useSession, useToasts } from './lib/hooks.js';
 import { AuthDialog } from './components/AuthDialog.jsx';
 import { AccountDialog } from './components/AccountDialog.jsx';
 import { Toasts } from './components/ui.jsx';
+import { LoadError } from './components/LoadError.jsx';
 import { MatchPage } from './pages/MatchPage.jsx';
 import { MatchesPage } from './pages/MatchesPage.jsx';
 import { NotFound } from './pages/NotFound.jsx';
@@ -83,9 +84,11 @@ export function App() {
     <AppContext.Provider value={app}>
       <MatchId.Provider value={route.page === 'match' ? route.id : 'demo'}>
         {/* A new key starts a page afresh, so nothing of one match shows on another. */}
-        <Suspense fallback={<div className="page skeleton" role="status" aria-label={t('common.loading')}><div className="bone" /></div>}>
-          <Page key={`${route.page}/${route.id ?? ''}`} id={route.id} />
-        </Suspense>
+        <LoadError key={path}>
+          <Suspense fallback={<div className="page skeleton" role="status" aria-label={t('common.loading')}><div className="bone" /></div>}>
+            <Page key={`${route.page}/${route.id ?? ''}`} id={route.id} />
+          </Suspense>
+        </LoadError>
       </MatchId.Provider>
       <Toasts toasts={toasts} />
       <AuthDialog open={authOpen} resetToken={link?.kind === 'reset' ? link.token : null} onClose={() => setAuthOpen(false)}

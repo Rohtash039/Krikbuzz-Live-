@@ -128,8 +128,11 @@ export function MatchPage({ id }) {
     scrollTo({ top: 0 });
   }
 
-  const banner = (match.status === 'reconnecting' && t('match.lost'))
+  const problem = (match.status === 'reconnecting' && t('match.lost'))
     || (match.status === 'error' && match.state && t('match.offlineScore'));
+  const banner = problem && match.receivedAt
+    ? `${problem} ${t('offline.updated', { time: new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(match.receivedAt) })}`
+    : problem;
   const pill = match.status === 'finished' ? (info.status === 'abandoned' ? 'abandoned' : 'finished')
     : match.status === 'live' && info?.status === 'scheduled' && !match.state ? 'upcoming' : match.status;
   const current = phoneTabs.some((tab) => tab.id === phoneTab) ? phoneTab : 'live';

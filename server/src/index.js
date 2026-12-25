@@ -153,6 +153,8 @@ if (existsSync(dist)) {
       res.set('Cache-Control', file.includes('assets') ? 'public, max-age=31536000, immutable' : 'no-cache');
     },
   }));
+  // A script from an older build is gone: say so, rather than answer with the page.
+  app.use('/assets', (_req, res) => res.status(404).type('text').send('Not found'));
   const site = (config.appUrl ?? '').replace(/\/$/, ''); // never taken from the Host header
   app.use(async (req, res, next) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();

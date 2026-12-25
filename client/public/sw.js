@@ -8,8 +8,12 @@ self.addEventListener('install', (event) => {
     const page = await fetch('/', { cache: 'reload' });
     await cache.put('/', page);
     await cache.addAll([...ASSETS, '/manifest.webmanifest', '/icon-192.png']);
-    await self.skipWaiting();
   })());
+});
+
+// A new version waits until the page says so; taking over mid-match would mix old and new code.
+self.addEventListener('message', (event) => {
+  if (event.data === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -47,7 +51,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== location.origin) return;
   if (request.mode === 'navigate') event.respondWith(networkFirst(request, '/'));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request));
-  else if (/^\/api\/matches\/[^/]+\/(summaries|leaderboard)$/.test(url.pathname)) {
+  else if (url.pathname === '/api/matches' || /^\/api\/matches\/[^/]+\/(summaries|leaderboard)$/.test(url.pathname)) {
     event.respondWith(networkFirst(request));
   }
 });

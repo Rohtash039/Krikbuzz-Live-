@@ -18,6 +18,7 @@ export function useMatch(id) {
     match: null, state: null, balls: [], chat: [], leaderboard: [], summaries: [], lastOutcome: null,
     liveFrom: Infinity, // balls after this seq arrived live, so they may animate
     moreChat: false, slowSeconds: 0, older: 0, // chat history beyond the live window
+    receivedAt: null, // when data last arrived, shown while there is no connection
   });
   const [status, setStatus] = useState('loading'); // loading | live | reconnecting | error | finished | missing
   const [attempt, setAttempt] = useState(0);
@@ -25,7 +26,9 @@ export function useMatch(id) {
   useEffect(() => {
     const SAVED = `match:${id}`;
     const save = (match, state, balls) => {
-      try { localStorage.setItem(SAVED, JSON.stringify({ match, state, balls: balls.slice(-SAVED_BALLS) })); } catch { /* storage full or blocked */ }
+      try {
+        localStorage.setItem(SAVED, JSON.stringify({ match, state, balls: balls.slice(-SAVED_BALLS), receivedAt: Date.now() }));
+      } catch { /* storage full or blocked */ }
     };
     const restore = () => {
       try { return JSON.parse(localStorage.getItem(SAVED)); } catch { return null; }
@@ -38,6 +41,7 @@ export function useMatch(id) {
     let state = null;
     let match = null;
     let delay = 500;
+    let receivedAt = null;
 
     const patch = (change) => !closed && setData((d) => ({ ...d, ...change(d) }));
 
@@ -45,6 +49,7 @@ export function useMatch(id) {
       const snap = await matchApi('/scorecard');
       ({ state, match } = snap);
       lastSeq = snap.lastSeq;
+      receivedAt = Date.now();
       save(match, state, snap.recentBalls);
       patch(() => ({ match, state, balls: snap.recentBalls, lastOutcome: snap.lastOutcome ?? null }));
     }
@@ -118,11 +123,15 @@ export function useMatch(id) {
         setStatus('live');
         extras();
       };
-      socket.onmessage = (event) => onMessage(JSON.parse(event.data));
+      socket.onmessage = (event) => {
+        receivedAt = Date.now();
+        onMessage(JSON.parse(event.data));
+      };
       socket.onclose = () => {
         if (closed) return;
         setStatus('reconnecting');
-        patch(() => ({ liveFrom: Infinity })); // replayed balls must not animate
+        patch(() => ({ liveFrom: Infinity, receivedAt })); // replayed balls must not animate
+        if (!navigator.onLine) return; // the "online" event will reconnect
         timer = setTimeout(connect, delay + Math.random() * 500);
         delay = Math.min(delay * 2, 8000);
       };

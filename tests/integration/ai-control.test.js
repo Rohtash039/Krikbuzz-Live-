@@ -62,3 +62,23 @@ test('a provider that keeps timing out is left alone, and the admin can see that
     await patient.stop();
   }
 });
+
+test('a rewording nobody can read any more is dropped, not paid for', async () => {
+  await sql(url, 'DELETE FROM jobs; DELETE FROM llm_usage');
+  const highlights = ['First.', 'Second.', 'Third.'];
+  answer = JSON.stringify(highlights);
+  for (const run of [1, 2]) {
+    await sql(url, `INSERT INTO summaries (match_id, run, innings, data) VALUES ('demo', $1, 1, $2)`,
+      [run, { run, innings: 1, team: 'Mumbai Monsoon', headline: 'h', highlights, names: [], source: 'template' }]);
+  }
+  const before = llm.requests.filter((r) => r.system.includes('highlight')).length;
+  // One was asked for an hour ago and has waited ever since, say for a new day's budget.
+  for (const [run, age] of [[1, '1 hour'], [2, '0 seconds']]) {
+    await sql(url, `INSERT INTO jobs (kind, payload, created_at) VALUES ('summary', $1, now() - $2::interval)`,
+      [{ matchId: 'demo', run, innings: 1 }, age]);
+  }
+  await waitFor(async () => !(await sql(url, `SELECT 1 FROM jobs WHERE kind = 'summary'`)).length);
+  assert.equal(llm.requests.filter((r) => r.system.includes('highlight')).length - before, 1);
+  assert.deepEqual((await sql(url, `SELECT run, data->>'source' AS source FROM summaries WHERE match_id = 'demo' ORDER BY run`)),
+    [{ run: 1, source: 'template' }, { run: 2, source: 'ai' }]);
+});

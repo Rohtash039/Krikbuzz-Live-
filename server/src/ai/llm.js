@@ -61,9 +61,14 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
         trace({ model, cause: 'breaker' });
         break;
       }
-      if (meter && !(await meter.reserve())) { // today's budget is spent
+      // If the budget cannot be read, no call is made, and the breaker is not left waiting for one.
+      const allowed = meter ? await meter.reserve().catch((err) => {
+        console.warn('llm budget:', err.message);
+        return null;
+      }) : true;
+      if (!allowed) { // today's budget is spent, or unreadable
         circuit.release();
-        trace({ model, cause: 'budget' });
+        trace({ model, cause: allowed === null ? 'error' : 'budget' });
         return null;
       }
       limit.calls.push(Date.now());

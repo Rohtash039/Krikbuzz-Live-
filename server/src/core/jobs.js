@@ -24,7 +24,7 @@ export async function claim(kind, limit, { maxAttempts = MAX_ATTEMPTS } = {}) {
         SELECT id FROM jobs
          WHERE kind = $1 AND run_at <= now() AND (status = 'queued' OR (status = 'running' AND ${ABANDONED}))
          ORDER BY id FOR UPDATE SKIP LOCKED LIMIT $2)
-      RETURNING id, payload, attempts`,
+      RETURNING id, payload, attempts, created_at AS "createdAt"`,
     [kind, limit],
   );
   return rows.sort((a, b) => Number(a.id) - Number(b.id));

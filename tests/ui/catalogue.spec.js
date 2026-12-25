@@ -77,3 +77,17 @@ test('an admin finds a fan and bans them from the page', async ({ page }) => {
   await row.getByRole('button', { name: 'Lift ban' }).click();
   await expect(row.getByRole('button', { name: 'Ban for a day' })).toBeVisible();
 });
+
+test('a team an admin has just added can be chosen straight away', async ({ page }) => {
+  await page.request.post('/api/auth/login', { data: ADMIN });
+  await page.goto('/admin');
+  const form = (name) => page.getByRole('form', { name });
+  const teams = form('New match').getByLabel('First team').locator('option');
+  await expect(teams.filter({ hasText: 'Delhi Falcons' })).toHaveCount(1); // the list has been fetched once
+  const name = `Fresh XI ${Date.now() % 100000}`;
+  await form('Add a team').getByLabel('Team name').fill(name);
+  await form('Add a team').getByLabel('Short code').fill('FXI');
+  await form('Add a team').getByRole('button', { name: 'Add team' }).click();
+  await expect(page.getByText('Team added')).toBeVisible();
+  await expect(teams.filter({ hasText: name })).toHaveCount(1);
+});

@@ -83,6 +83,7 @@ console.log({
   spreadMs: spread,
   delayMsP50: delays[Math.floor(delays.length / 2)],
   delayMsP99: delays[Math.floor(delays.length * 0.99)],
+  delayMsMax: delays.at(-1),
   signups: signed,
 });
 

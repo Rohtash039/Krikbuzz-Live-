@@ -8,11 +8,10 @@ import { idFrom } from './admin.js';
 
 export const catalogueRoutes = Router();
 
-// Teams, squads and tables change a few times a day at most.
+// Checked against the ETag on every use, never kept blind: the admin page reloads these lists
+// straight after adding to them.
 catalogueRoutes.use((req, res, next) => {
-  if (req.method === 'GET' && /^\/(teams|players|tournaments)(\/|$)/.test(req.path)) {
-    res.set('Cache-Control', 'public, max-age=30');
-  }
+  if (req.method === 'GET' && /^\/(teams|players|tournaments)(\/|$)/.test(req.path)) res.set('Cache-Control', 'no-cache');
   next();
 });
 

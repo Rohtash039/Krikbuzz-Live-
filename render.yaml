@@ -15,10 +15,14 @@ services:
         value: "24"
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip
-      # The free plan is a tenth of a CPU: beyond about this many sockets, balls take over a
-      # second to arrive (docs/load-test.md). Raise it with a larger plan.
+      # The free plan is a tenth of a CPU. Measured: at 1,000 sockets balls took over a second to
+      # arrive, at 500 they did not (docs/load-test.md). Raise it with a larger plan.
       - key: WS_MAX_CONNECTIONS
-        value: "1000"
+        value: "500"
+      # 4 for requests, plus 2 for writing balls and 1 for the simulator's lock: 7, and 14 while
+      # a deploy overlaps two instances. Keep that under your database's session pool size.
+      - key: PG_POOL_MAX
+        value: "4"
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL

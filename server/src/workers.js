@@ -11,6 +11,9 @@ import { llmEnabled } from './ai/llm.js';
 import { config } from './config.js';
 
 const WICKET_STALE_MS = 60_000; // the match has moved on
+// A rewording that has waited this long (a spent budget) is dropped. Whoever opens the summary
+// next asks again, so old requests never use up a new day's calls.
+const SUMMARY_STALE_MS = 30 * 60_000;
 
 async function wicketLine({ payload: ball }) {
   if (Date.now() - ball.ts > WICKET_STALE_MS) return;
@@ -24,7 +27,7 @@ export function startWorkers() {
   if (llmEnabled()) {
     const onRemove = (matchId, id) => publish({ type: 'chat_removed', matchId, id });
     loops.push(repeat('moderation', () => recheck({ onRemove }), 3000));
-    loops.push(repeat('summary', () => workOnce('summary', (job) => reword(job.payload),
+    loops.push(repeat('summary', () => workOnce('summary', (job) => (Date.now() - job.createdAt > SUMMARY_STALE_MS ? undefined : reword(job.payload)),
       { batch: 2, each: true, maxAttempts: 4, baseMs: 60_000 }), 2000));
     loops.push(repeat('wicket', () => workOnce('wicket', wicketLine, { batch: 1, each: true, maxAttempts: 2, baseMs: 5000 }), 1000));
   } else {

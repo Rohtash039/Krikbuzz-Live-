@@ -13,7 +13,8 @@ let term = 0; // bumped on losing the lock, so a ball in flight cannot restart a
 let client = null;
 let leading = false;
 let stopped = false;
-let poller = null;
+let election = null;
+let campaigning = false;
 
 export const isLeader = () => leading;
 
@@ -51,7 +52,8 @@ function halt() {
 }
 
 async function campaign() {
-  if (stopped || leading) return;
+  if (stopped || leading || campaigning) return;
+  campaigning = true;
   try {
     if (!client) {
       const fresh = new pg.Client({ ...connectionOptions, keepAlive: true });
@@ -70,6 +72,8 @@ async function campaign() {
   } catch (err) {
     console.error('simulator election:', err.message);
     demote(client);
+  } finally {
+    campaigning = false;
   }
 }
 
@@ -80,22 +84,32 @@ function demote(source) {
   client = null;
 }
 
-export function startSimulator() {
+/**
+ * Picks up what other instances wrote, once a second, whether or not this one simulates.
+ * Returns stop().
+ */
+export function startSync() {
   let busy = false;
-  poller = setInterval(async () => {
-    if (config.simEnabled) campaign();
+  const timer = setInterval(async () => {
     if (busy) return;
     busy = true;
     await sync().catch((err) => console.error('sync:', err.message));
     busy = false;
     arrange();
   }, 1000);
-  if (config.simEnabled) campaign();
+  return () => clearInterval(timer);
+}
+
+/** Stands for leader, and keeps standing in case the leader goes away. */
+export function startSimulator() {
+  if (!config.simEnabled) return;
+  election = setInterval(campaign, 1000);
+  campaign();
 }
 
 export async function stopSimulator() {
   stopped = true;
   halt();
-  clearInterval(poller);
+  clearInterval(election);
   await client?.end().catch(() => {});
 }

@@ -2,9 +2,10 @@
 // The LLM then judges what they pass. If it can't answer in time the message is posted,
 // queued, checked in a batch, and removed for everyone if it turns out to be abusive.
 import { query } from '../db/pool.js';
-import { claim, complete as finish, retry } from '../core/jobs.js';
-import { complete, parseJson, llmEnabled } from './llm.js';
+import { workOnce } from '../core/worker.js';
+import { complete, parseJson, llmEnabled, unavailable } from './llm.js';
 import { meter } from './budget.js';
+import { config } from '../config.js';
 
 // ---------------------------------------------------------------- normalising
 
@@ -152,7 +153,7 @@ export async function judge(text, { timeoutMs = 800, trace } = {}) {
     user: JSON.stringify({ message: text }),
     maxTokens: 300,
     timeoutMs,
-    meter: meter('moderation'),
+    meter: meter('moderation', config.caps.moderation),
     trace,
   });
   const abusive = parseJson(reply)?.abusive;
@@ -176,27 +177,31 @@ export async function review(text) {
 /** Checks queued messages together, one request for up to 20, and removes the abusive ones. */
 export async function recheck({ onRemove }) {
   if (!llmEnabled()) return;
-  const claimed = await claim('moderate', 20);
-  if (!claimed.length) return;
-  const ids = claimed.map((job) => job.id);
-  const { rows } = await query('SELECT id, match_id, text FROM chat WHERE id = ANY($1) AND removed_at IS NULL',
-    [claimed.map((job) => job.payload.id)]);
-  if (!rows.length) return finish(ids);
+  await workOnce('moderate', async (jobs) => {
+    const { rows } = await query('SELECT id, match_id, text FROM chat WHERE id = ANY($1) AND removed_at IS NULL',
+      [jobs.map((job) => job.payload.id)]);
+    if (!rows.length) return undefined;
 
-  const reply = await complete('moderation', {
-    system: `${RULES}\nYou get a batch: a JSON array of {"id", "message"}. Reply with only {"abusive": [ids to block]}.`,
-    user: JSON.stringify(rows.map((r) => ({ id: r.id, message: r.text }))),
-    maxTokens: 600,
-    timeoutMs: 15_000,
-    meter: meter('moderation'),
-  });
-  const abusive = parseJson(reply)?.abusive;
-  if (!Array.isArray(abusive)) return retry(ids, 'no verdict', { maxAttempts: 6, baseMs: 15_000 });
-
-  for (const row of rows.filter((r) => abusive.includes(r.id))) {
-    const { rowCount } = await query(
-      `UPDATE chat SET removed_at = now(), removed_reason = 'llm' WHERE id = $1 AND removed_at IS NULL`, [row.id]);
-    if (rowCount) await onRemove(row.match_id, row.id);
-  }
-  await finish(ids);
+    let cause;
+    const reply = await complete('moderation', {
+      system: `${RULES}\nYou get a batch: a JSON array of {"id", "message"}. Reply with only {"abusive": [ids to block]}.`,
+      user: JSON.stringify(rows.map((r) => ({ id: r.id, message: r.text }))),
+      maxTokens: 600,
+      timeoutMs: 15_000,
+      meter: meter('moderation', config.caps.moderation),
+      trace: (t) => { cause = t.cause; },
+    });
+    const abusive = parseJson(reply)?.abusive;
+    if (!Array.isArray(abusive)) {
+      // A spent budget or a resting provider is no fault of these messages: wait, do not give up.
+      if (unavailable(cause)) return { later: 60_000 };
+      throw new Error(`no verdict (${cause ?? 'unreadable reply'})`);
+    }
+    for (const row of rows.filter((r) => abusive.includes(r.id))) {
+      const { rowCount } = await query(
+        `UPDATE chat SET removed_at = now(), removed_reason = 'llm' WHERE id = $1 AND removed_at IS NULL`, [row.id]);
+      if (rowCount) await onRemove(row.match_id, row.id);
+    }
+    return undefined;
+  }, { batch: 20, maxAttempts: 6, baseMs: 15_000 });
 }

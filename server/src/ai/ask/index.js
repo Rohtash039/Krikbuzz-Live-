@@ -4,6 +4,7 @@
 // then applies, so it can't drop a qualifier or answer a neighbouring question.
 import { complete, parseJson, llmEnabled } from '../llm.js';
 import { meter } from '../budget.js';
+import { config } from '../../config.js';
 import { parse } from './parse.js';
 import { INTENTS, accounts } from './intents.js';
 import { ANSWERS } from './answers.js';
@@ -28,7 +29,7 @@ Reply with only JSON: {"intent": "...", "words": {"word": "CONCEPT"}}`,
     user: JSON.stringify({ question, unfamiliar: parsed.unknown }),
     maxTokens: 400,
     timeoutMs: 5000,
-    meter: meter('ask'),
+    meter: meter('ask', config.caps.ask),
   });
   const out = parseJson(reply);
   const intent = INTENTS.find((i) => i.name === out?.intent);

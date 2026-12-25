@@ -26,7 +26,11 @@ export function wire(ball) {
   return json;
 }
 
-export const changed = (ball) => serialised.delete(ball);
+/** A logged event was added to after the fact (a commentary line). */
+export function changed(match, ball) {
+  serialised.delete(ball);
+  match.version++;
+}
 
 export function getMatch(id) {
   const match = matches.get(id);
@@ -90,7 +94,7 @@ async function load(id) {
   const teams = teamA && teamB ? [teamA, teamB] : null;
   const match = {
     id, ...fields, teams, squads: !row.repeats && teams ? await squadsOf(id, teams) : null,
-    events: [], state: null, lastSeq: 0, queue: Promise.resolve(), touched: Date.now(),
+    events: [], state: null, lastSeq: 0, version: 0, queue: Promise.resolve(), touched: Date.now(),
   };
   await catchUp(match);
   matches.set(id, match);

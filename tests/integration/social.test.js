@@ -4,9 +4,14 @@ import { freshDb, dropDb, sql } from '../helpers/db.js';
 import { startServer } from '../helpers/server.js';
 
 const url = await freshDb('social');
-const server = await startServer(url, { SIM_ENABLED: 'false', LIMIT_LEAGUE_JOIN_PER_USER: '8' });
+process.env.DATABASE_URL = url;
+const { rebuild } = await import('../../server/src/core/totals.js');
+const { closePools } = await import('../../server/src/db/pool.js');
+// The tests read right after changing the database themselves, so nothing is kept between reads.
+const server = await startServer(url, { SIM_ENABLED: 'false', READ_CACHE_MS: '0', LIMIT_LEAGUE_JOIN_PER_USER: '8' });
 after(async () => {
   await server.stop();
+  await closePools();
   await dropDb('social');
 });
 
@@ -17,9 +22,12 @@ async function fan(name) {
 }
 const as = (who) => (method, path, body) => server.call(path, { method, token: who.token, body });
 /** A scored prediction, placed straight in the database so its time can be chosen. */
-const scored = (user, run, points, at, { innings = 1, over = 1, match = 'demo' } = {}) => sql(url,
-  `INSERT INTO predictions (user_id, match_id, run, innings, over, bucket, status, points, actual, scored_at)
-   VALUES ($1, $2, $3, $4, $5, '6-10', 'scored', $6, 7, ${at})`, [user.id, match, run, innings, over, points]);
+async function scored(user, run, points, at, { innings = 1, over = 1, match = 'demo' } = {}) {
+  await sql(url,
+    `INSERT INTO predictions (user_id, match_id, run, innings, over, bucket, status, points, actual, scored_at)
+     VALUES ($1, $2, $3, $4, $5, '6-10', 'scored', $6, 7, ${at})`, [user.id, match, run, innings, over, points]);
+  await rebuild(); // the totals only follow picks that are scored by the app
+}
 const board = async (query = '', match = 'demo') => (await server.call(`/api/matches/${match}/leaderboard${query}`)).body.leaderboard;
 const rowOf = (rows, user) => rows.find((r) => r.userId === user.id);
 // Today and the most recent Monday, each from 00:00 in India, as SQL.

@@ -1,7 +1,7 @@
 // Feeds a local file of provider deliveries into a started match:
 //   DATABASE_URL=... node scripts/replay-provider.js <matchId> <file.json>
 import { readFile } from 'node:fs/promises';
-import { pool } from '../server/src/db/pool.js';
+import { closePools } from '../server/src/db/pool.js';
 import { loadTemplates } from '../server/src/ai/commentary.js';
 import { record } from '../server/src/sim/writer.js';
 import { stopBus } from '../server/src/realtime/bus.js';
@@ -23,4 +23,4 @@ for (const delivery of deliveries) {
 }
 console.log(`replayed ${deliveries.length} deliveries into ${matchId}`);
 await stopBus();
-await pool.end();
+await closePools();

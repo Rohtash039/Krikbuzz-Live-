@@ -2,6 +2,7 @@ import { BUCKETS, bucketFor, adjacentBuckets } from '../../../shared/buckets.js'
 import { MAX_OVERS, openOver } from '../../../shared/scorecard.js';
 import { query, transaction } from '../db/pool.js';
 import { HttpError } from '../http.js';
+import { lockBoards, refresh, PICKED } from './totals.js';
 
 export { openOver };
 
@@ -10,6 +11,7 @@ export { openOver };
  * anything else that is not a delivery. An over that is no longer complete goes back to pending.
  */
 export async function resettle(client, matchId, run, state) {
+  await lockBoards(client);
   const { rows } = await client.query(
     'SELECT DISTINCT innings, over FROM predictions WHERE match_id = $1 AND run = $2', [matchId, run]);
   let changed = 0;
@@ -26,6 +28,12 @@ export async function resettle(client, matchId, run, state) {
       [matchId, run, innings, over, status, bowled?.runs ?? null, bucket, bucket ? adjacentBuckets(bucket) : []]);
     changed += rowCount;
   }
+  if (changed) {
+    const { rows: picks } = await client.query(
+      `SELECT DISTINCT ${PICKED} FROM predictions WHERE match_id = $1 AND run = $2 AND scored_at IS NOT NULL`,
+      [matchId, run]);
+    await refresh(client, picks.map((pick) => ({ ...pick, matchId, run })));
+  }
   return changed > 0;
 }
 
@@ -38,15 +46,18 @@ export async function settle(client, matchId, ball, state) {
   const overDone = (ball.legal && inn.legalBalls % 6 === 0) || inn.complete;
   if (!overDone) return false;
 
+  await lockBoards(client);
   const runs = inn.overRuns;
   const exact = bucketFor(runs);
   const key = [matchId, ball.run, ball.innings];
   const scored = await client.query(
     `UPDATE predictions SET status = 'scored', actual = $5, scored_at = now(),
             points = CASE WHEN bucket = $6 THEN 10 WHEN bucket = ANY($7) THEN 3 ELSE 0 END
-      WHERE match_id = $1 AND run = $2 AND innings = $3 AND over = $4 AND status = 'pending'`,
+      WHERE match_id = $1 AND run = $2 AND innings = $3 AND over = $4 AND status = 'pending'
+      RETURNING ${PICKED}`,
     [...key, ball.over, runs, exact, adjacentBuckets(exact)],
   );
+  await refresh(client, scored.rows.map((pick) => ({ ...pick, matchId, run: ball.run })));
   // Overs that will now never be bowled.
   if (inn.complete) {
     await client.query(

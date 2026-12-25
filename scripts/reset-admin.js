@@ -2,7 +2,7 @@
 // read from the environment, never from arguments, so it stays out of shell history.
 //   PowerShell: $env:DATABASE_URL='...'; $env:ADMIN_PASSWORD='...'; npm run admin:reset
 import { config } from '../server/src/config.js';
-import { pool } from '../server/src/db/pool.js';
+import { closePools } from '../server/src/db/pool.js';
 import { resetAdmin } from '../server/src/auth.js';
 
 const { adminEmail, adminPassword, databaseUrl } = config;
@@ -14,5 +14,5 @@ if (!adminEmail || !adminPassword || adminPassword.length < 8) {
 const target = new URL(databaseUrl);
 console.log(`Resetting admin ${adminEmail} on ${target.host}${target.pathname}`);
 await resetAdmin(adminEmail, adminPassword);
-await pool.end();
+await closePools();
 console.log('Done.');

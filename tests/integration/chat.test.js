@@ -5,7 +5,8 @@ import { freshDb, dropDb, sql } from '../helpers/db.js';
 import { startServer, waitFor } from '../helpers/server.js';
 
 const url = await freshDb('chat');
-const env = { SIM_ENABLED: 'false', REDIS_URL: process.env.TEST_REDIS_URL || 'redis://localhost:6380' };
+// The tests also write to the database themselves, so nothing is kept between reads.
+const env = { READ_CACHE_MS: '0', SIM_ENABLED: 'false', REDIS_URL: process.env.TEST_REDIS_URL || 'redis://localhost:6380' };
 const server = await startServer(url, env);
 const other = await startServer(url, env);
 after(async () => {

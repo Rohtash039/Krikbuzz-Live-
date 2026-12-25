@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import { buildState, outcomeOf } from '../../../shared/scorecard.js';
 import { HttpError } from '../http.js';
 import { requireAuth, signedInId } from '../auth.js';
 import { staffRoute } from '../staff.js';
@@ -7,7 +6,9 @@ import { idFrom } from './admin.js';
 import { findRecord, scheduledMatches, finishedMatches, summaryOf } from '../core/records.js';
 import { fixtureFor } from '../sim/players.js';
 import { ensureMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
-import { openOver, predict, myPredictions } from '../core/predictions.js';
+import { reads } from '../reads.js';
+import { predict, myPredictions } from '../core/predictions.js';
+import { describe, scorecardJson } from '../core/views.js';
 import { board, periodOf } from '../core/boards.js';
 import { limiter } from '../core/ratelimit.js';
 import { perAddress, limits } from '../limits.js';
@@ -23,6 +24,10 @@ import { replay, Impossible } from '../../../shared/corrections.js';
 import { subscribe, unsubscribe, preferences, vapidPublicKey } from '../push.js';
 
 export const matchRoutes = Router();
+
+// Live data is checked against its ETag on every use; a finished run's record barely changes.
+const LIVE = 'no-cache';
+const RECORD = 'public, max-age=60';
 
 const chatLimit = limiter('chat', 5, 10_000);
 const reactLimit = limiter('react', 30, 10_000);
@@ -50,37 +55,21 @@ async function recordedEvents(record, since = 0) {
   return rows.map((r) => r.data);
 }
 
-function describe(match) {
-  const { state } = match;
-  const open = openOver(state, match.repeats);
-  return {
-    id: match.id,
-    name: match.name,
-    status: match.repeats ? (state ? 'live' : 'upcoming') : match.status,
-    lastSeq: match.lastSeq,
-    teams: state?.innings[0] ? [state.innings[0].battingTeam, state.innings[0].bowlingTeam] : match.teams ?? [],
-    score: state?.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, overs: i.overs, runRate: i.runRate })) ?? [],
-    result: state?.result ?? null,
-    outcome: outcomeOf(state),
-    openPrediction: open,
-    repeats: match.repeats,
-    source: match.source,
-    venue: match.venue,
-  };
-}
-
 /** What is live, then what is scheduled, then results. `before` pages back through results. */
 matchRoutes.get('/', async (req, res) => {
   const before = req.query.before ? new Date(req.query.before) : null;
   if (before && Number.isNaN(before.getTime())) throw new HttpError(400, 'before is not a date');
   const playing = listMatches().filter((m) => m.repeats || ['live', 'innings_break'].includes(m.status));
-  const results = await finishedMatches({ before });
+  const [results, scheduled] = await Promise.all([
+    reads(`lists:results:${before?.getTime() ?? ''}`, () => finishedMatches({ before })),
+    reads('lists:scheduled', scheduledMatches),
+  ]);
   const demo = playing.find((m) => m.repeats);
   const run = demo?.state?.run ?? 1;
-  res.json({
+  res.set('Cache-Control', LIVE).json({
     matches: [
       ...(before ? [] : [...playing.sort((x, y) => Number(y.repeats) - Number(x.repeats)).map(describe),
-        ...(await scheduledMatches()).map(summaryOf)]),
+        ...scheduled.map(summaryOf)]),
       ...results.map(summaryOf),
     ],
     // The demo's schedule is fixed, so its next matches are known.
@@ -91,45 +80,43 @@ matchRoutes.get('/', async (req, res) => {
 
 matchRoutes.get('/:id', (req, res) => res.json({ match: req.match ? describe(req.match) : summaryOf(req.record) }));
 
+/** `limit` is optional: without it, everything since `since` comes back, as it always has. */
 matchRoutes.get('/:id/balls', async (req, res) => {
   const since = Number(req.query.since ?? 0);
   if (!Number.isInteger(since) || since < 0) throw new HttpError(400, 'since must be a non-negative integer');
+  const limit = req.query.limit === undefined ? null : Number(req.query.limit);
+  if (limit !== null && !(Number.isInteger(limit) && limit >= 1 && limit <= 1000)) {
+    throw new HttpError(400, 'limit must be from 1 to 1000');
+  }
   // `balls` holds balls only, as before; anything else a scorer recorded is listed beside it.
-  const log = req.match ? ballsSince(req.match, since) : await recordedEvents(req.record, since);
+  let log = req.match ? ballsSince(req.match, since) : await recordedEvents(req.record, since);
+  let next = '';
+  if (limit !== null && log.length > limit) {
+    log = log.slice(0, limit);
+    next = `,"next":${log.at(-1).seq}`; // the `since` of the following page
+  }
   const balls = log.filter((e) => e.type === 'ball');
   const others = log.length === balls.length ? '' : `,"events":[${log.filter((e) => e.type !== 'ball').map(wire).join(',')}]`;
-  res.type('json').send(`{"balls":[${balls.map(wire).join(',')}]${others}}`);
+  res.set('Cache-Control', req.match ? LIVE : RECORD).type('json').send(`{"balls":[${balls.map(wire).join(',')}]${others}${next}}`);
 });
 
 matchRoutes.get('/:id/scorecard', async (req, res) => {
   const { match, record } = req;
-  if (!match) {
-    const log = await recordedEvents(record);
-    return res.json({
-      match: summaryOf(record), lastSeq: 0, state: record.scorecard,
-      recentBalls: replay(log).events.filter((e) => e.type === 'ball'), // empty once they are past retention
-      lastOutcome: null,
-    });
-  }
-  return res.json({
-    match: describe(match),
-    lastSeq: match.lastSeq,
-    state: match.state,
-    // For the scorer console: who is playing, and what was entered between deliveries.
-    ...(match.source !== 'simulator' && {
-      squads: match.squads,
-      entries: replay(match.events).events.filter((e) => e.type !== 'ball'),
-    }),
-    recentBalls: match.state ? runBalls(match) : [], // the current match, for feed and charts
-    lastOutcome: match.state ? outcomeOf(buildState(runBalls(match, match.state.run - 1))) : null,
+  if (match) return res.set('Cache-Control', LIVE).type('json').send(scorecardJson(match));
+  const log = await recordedEvents(record);
+  return res.set('Cache-Control', RECORD).json({
+    match: summaryOf(record), lastSeq: 0, state: record.scorecard,
+    recentBalls: replay(log).events.filter((e) => e.type === 'ball'), // empty once they are past retention
+    lastOutcome: null,
   });
 });
 
 matchRoutes.get('/:id/summaries', async (req, res) => {
-  const found = req.match
-    ? await summaries(req.match.id, req.match.state?.run)
-    : await summaries(req.record.channelId ?? req.record.id, req.record.run ?? 1, { only: true });
-  res.json({ summaries: found });
+  const id = req.match?.id ?? req.record.channelId ?? req.record.id;
+  const run = req.match ? req.match.state?.run : req.record.run ?? 1;
+  const found = await reads(`summaries:${id}:${run}`,
+    () => summaries(id, run, req.match ? undefined : { only: true }));
+  res.set('Cache-Control', LIVE).json({ summaries: found });
 });
 
 staffRoute(matchRoutes, 'post', '/:id/simulate', { action: 'match.simulate' }, async (req) => {
@@ -166,13 +153,20 @@ matchRoutes.get('/:id/leaderboard', async (req, res) => {
   const period = periodOf(req.query.period);
   const matchId = req.match?.id ?? req.record.channelId ?? req.record.id;
   const run = period === 'match' ? (req.match ? req.match.state?.run ?? 1 : req.record.run ?? 1) : null;
-  res.json({ leaderboard: await board({ period, matchId, run }) });
+  const leaderboard = await reads(`board:${matchId}:${period}:${run}`, () => board({ period, matchId, run }));
+  res.set('Cache-Control', LIVE).json({ leaderboard });
 });
 
 matchRoutes.get('/:id/chat', channel, async (req, res) => {
   const before = req.query.before ? idFrom(req.query.before) : null;
-  const page = await chatPage(req.match.id, { before, viewerId: await signedInId(req) });
-  res.json({ ...page, slowSeconds: await slowSecondsOf(req.match.id) });
+  const viewerId = await signedInId(req);
+  const load = async () => ({
+    ...(await chatPage(req.match.id, { before, viewerId })),
+    slowSeconds: await slowSecondsOf(req.match.id),
+  });
+  // What a signed-in fan sees is their own (their reactions, their blocks): never shared.
+  const page = await (viewerId || before ? load() : reads(`chat:${req.match.id}:`, load));
+  res.set('Cache-Control', viewerId ? 'private, no-cache' : LIVE).json(page);
 });
 
 matchRoutes.post('/:id/chat', requireAuth, channel, async (req, res) => {

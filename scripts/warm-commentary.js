@@ -2,7 +2,7 @@
 // RAW_REPLIES=<file> keeps every reply, so rule changes can be re-scored without new calls.
 import fs from 'node:fs';
 import { config } from '../server/src/config.js';
-import { pool, query } from '../server/src/db/pool.js';
+import { closePools, pool, query } from '../server/src/db/pool.js';
 import { migrate } from '../server/src/db/migrate.js';
 import { loadTemplates, generateTemplates } from '../server/src/ai/commentary.js';
 import { llmEnabled } from '../server/src/ai/llm.js';
@@ -38,4 +38,4 @@ console.log('most rejected words:', tally(stats.rejected.flatMap((r) => r.proble
 const { rows } = await query('SELECT outcome, text FROM commentary_templates ORDER BY random() LIMIT 20');
 console.log('\n20 accepted templates, picked at random:');
 for (const { outcome, text } of rows) console.log(`  ${outcome.padEnd(16)} ${text}`);
-await pool.end();
+await closePools();

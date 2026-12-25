@@ -2,7 +2,7 @@
 // provider all come through here. Commit to Postgres first, broadcast second.
 import { applyEvent } from '../../../shared/scorecard.js';
 import { replay } from '../../../shared/corrections.js';
-import { transaction } from '../db/pool.js';
+import { transaction, writePool } from '../db/pool.js';
 import { settle, resettle } from '../core/predictions.js';
 import { ensureMatch, ingest, refresh, RETAINED_RUNS } from '../core/store.js';
 import { HttpError } from '../http.js';
@@ -83,7 +83,7 @@ async function write(matchId, prepare, { expectedSeq }) {
       await discardOldBalls(client, matchId, run);
     }
     return { event, scored };
-  });
+  }, writePool);
 
   // Committed: now it is safe for fans to see it.
   event.ts = Date.now();

@@ -2,6 +2,12 @@ import crypto from 'node:crypto';
 
 const env = process.env;
 const production = env.NODE_ENV === 'production';
+// web: pages, API and sockets. worker: the simulator and background jobs. all: both.
+const role = env.ROLE || 'all';
+if (!['web', 'worker', 'all'].includes(role)) throw new Error('ROLE must be web, worker or all');
+if (role !== 'all' && !env.REDIS_URL) {
+  throw new Error(`ROLE=${role} needs REDIS_URL: without it, what one process does never reaches the other`);
+}
 
 if (production && !env.JWT_SECRET) throw new Error('JWT_SECRET is required in production');
 
@@ -18,9 +24,16 @@ function provider(name, baseUrl, apiKey, models) {
 
 export const config = {
   production,
+  role,
   port: Number(env.PORT || 3000),
   databaseUrl: env.DATABASE_URL || 'postgres://krik:krik@localhost:5433/krik',
+  db: {
+    poolMax: Number(env.PG_POOL_MAX || 8), // web requests and workers; the ball writer has 2 of its own
+    statementTimeoutMs: Number(env.PG_STATEMENT_TIMEOUT_MS ?? 5000),
+    writeTimeoutMs: Number(env.PG_WRITE_TIMEOUT_MS ?? 10_000),
+  },
   redisUrl: env.REDIS_URL || null,
+  readCacheMs: Number(env.READ_CACHE_MS ?? 1000), // how long identical public reads are shared
   jwtSecret: env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
   accessTokenTtl: env.ACCESS_TOKEN_TTL || '2h',
   refreshDays: Number(env.REFRESH_TOKEN_DAYS || 30),
@@ -68,6 +81,16 @@ export const config = {
     wsNewPerIp: ['LIMIT_WS_NEW_PER_IP', 3000],
   }).map(([name, [key, fallback]]) => [name, Number(env[key] ?? fallback)])),
   pushWorker: env.PUSH_WORKER !== 'false', // whether this instance sends queued notifications
+  ws: {
+    maxConnections: Number(env.WS_MAX_CONNECTIONS || 5000), // sockets on this instance
+    shedBytes: Number(env.WS_SHED_BYTES || 256_000), // queued beyond this: skip chat and boards
+    slowBytes: Number(env.WS_SLOW_BYTES || 1_000_000), // beyond this for slowMs: drop the client
+    slowMs: Number(env.WS_SLOW_MS || 15_000),
+    hardBytes: Number(env.WS_HARD_BYTES || 8_000_000), // beyond this: drop at once
+    snapshotBehind: Number(env.WS_SNAPSHOT_BEHIND || 120), // entries missed before a snapshot
+    chatBatchMs: Number(env.WS_CHAT_BATCH_MS || 250),
+    drainMs: Number(env.WS_DRAIN_MS ?? 5000), // sockets are closed over this long on shutdown
+  },
   // Password hashes computed at once; the rest wait, so sign-ups never starve the server.
   hashConcurrency: Number(env.HASH_CONCURRENCY || 2),
   hashQueue: Number(env.HASH_QUEUE ?? 500), // beyond this many waiting, answer "busy"
@@ -76,6 +99,8 @@ export const config = {
     template: Number(env.LLM_TEMPLATE_DAILY_CAP ?? 40), // writing and proofreading
     wicket: Number(env.LLM_WICKET_DAILY_CAP ?? 30),
     summary: Number(env.LLM_SUMMARY_DAILY_CAP ?? 20),
+    ask: Number(env.LLM_ASK_DAILY_CAP ?? 1000), // understanding unfamiliar questions
+    moderation: Number(env.LLM_MODERATION_DAILY_CAP ?? 1000), // chat checks and rechecks
   },
   vapid: env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
     ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY }

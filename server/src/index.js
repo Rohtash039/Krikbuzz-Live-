@@ -1,15 +1,15 @@
 import http from 'node:http';
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import compression from 'compression';
 import { config } from './config.js';
-import { canonicalPath } from '../../shared/site.js';
-import { codeFor } from '../../shared/errors.js';
-import { HttpError } from './http.js';
+import { HttpError, errors } from './http.js';
+import { pages } from './pages.js';
+import { forgetReads } from './reads.js';
 import { securityHeaders, noStore } from './security.js';
-import { pool, query } from './db/pool.js';
+import { closePools, query } from './db/pool.js';
 import { migrate } from './db/migrate.js';
 import { seedCatalogue } from './core/catalogue.js';
 import { backfill } from './core/archive.js';
@@ -17,16 +17,16 @@ import { seedAdmin } from './auth.js';
 import { sync, onBall, ingest, getMatch, changed, reload } from './core/store.js';
 import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
 import { attachHub, broadcast, broadcastBall } from './realtime/hub.js';
-import { startSimulator, stopSimulator, isLeader } from './sim/leader.js';
-import { loadTemplates, generateTemplates, createWicketWriter } from './ai/commentary.js';
+import { startSync, startSimulator, stopSimulator, isLeader } from './sim/leader.js';
+import { loadTemplates, generateTemplates } from './ai/commentary.js';
 import { summarise } from './ai/summary.js';
 import { startPresence, notePresence, watched } from './realtime/presence.js';
 import { forget } from './core/sessions.js';
 import { llmEnabled } from './ai/llm.js';
-import { recheck } from './ai/moderation.js';
 import { board } from './core/boards.js';
+import { coalesce } from './core/coalesce.js';
+import { fillIfStale } from './core/totals.js';
 import { initPush } from './push.js';
-import { deliverNotifications } from './core/notify.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 import { meRoutes } from './routes/me.js';
@@ -34,13 +34,17 @@ import { adminRoutes } from './routes/admin.js';
 import { catalogueRoutes } from './routes/catalogue.js';
 import { leagueRoutes } from './routes/leagues.js';
 import { moderationRoutes } from './routes/moderation.js';
-import { deliverEmails, mailAvailable } from './core/mail.js';
+import { enqueue } from './core/jobs.js';
+import { startWorkers } from './workers.js';
 
 const report = (label) => (err) => console.error(`${label}:`, err.message);
+const web = config.role !== 'worker';
+const worker = config.role !== 'web';
 
 await migrate();
 await seedCatalogue();
 await backfill();
+await fillIfStale();
 await seedAdmin();
 await loadTemplates();
 await initPush();
@@ -48,44 +52,10 @@ startBus();
 startPresence();
 await sync();
 
-const wickets = createWicketWriter({
-  isWatched: () => isLeader() && watched(),
-  onLine: (ball, text) => publish({
-    type: 'commentary', matchId: ball.matchId, ballSeq: ball.seq, text, source: 'ai_live',
-  }),
-});
 // Picks up templates generated elsewhere (npm run warm, or an earlier leader).
 setInterval(() => loadTemplates().catch(report('templates')), 5 * 60_000).unref();
 
-// Late moderation. Any instance may run it: each job is claimed by only one.
-if (llmEnabled()) {
-  const onRemove = (matchId, id) => publish({ type: 'chat_removed', matchId, id });
-  setInterval(() => recheck({ onRemove }).catch(report('moderation')), 3000).unref();
-} else {
-  console.warn('moderation: no LLM key, so only the local rules apply and nothing is rechecked');
-}
-
-if (mailAvailable()) {
-  let sending = false;
-  setInterval(async () => {
-    if (sending) return;
-    sending = true;
-    await deliverEmails().catch(report('email'));
-    sending = false;
-  }, 1000).unref();
-} else {
-  console.warn('email: no provider configured, so verification and password reset are unavailable');
-}
-
-if (config.pushWorker) {
-  let pushing = false;
-  setInterval(async () => {
-    if (pushing) return;
-    pushing = true;
-    await deliverNotifications().catch(report('push'));
-    pushing = false;
-  }, 1000).unref();
-}
+const stopWorkers = worker ? startWorkers() : async () => {};
 
 // Side effects of a new ball. None of these are awaited by the feed.
 onBall((match, event) => {
@@ -96,11 +66,19 @@ onBall((match, event) => {
   for (const inn of innings ?? []) {
     if (inn.complete) summarise(match.id, event.run, structuredClone(inn), { watched: watched() }).catch(report('summary'));
   }
-  if (event.type === 'ball') wickets.add(event);
+  // A line written for this wicket is only worth paying for while somebody is there to read it.
+  if (event.type === 'ball' && event.wicket && llmEnabled() && watched()) enqueue('wicket', event).catch(report('wicket'));
 });
+
+// Overs can be scored in a burst (several predictions of several matches, or an admin's
+// simulate), and each instance reads the board once for all of them.
+const publishBoard = coalesce(async (matchId) => {
+  broadcast(matchId, { type: 'leaderboard', leaderboard: await board({ matchId }) });
+}, 1000);
 
 onMessage(async (message) => {
   const { type, matchId } = message;
+  forgetReads(message);
   try {
     if (type === 'presence') notePresence(message);
     else if (type === 'auth_changed') forget(message);
@@ -111,13 +89,13 @@ onMessage(async (message) => {
     else if (type === 'chat_reaction') broadcast(matchId, { type, id: message.id, reactions: message.reactions });
     else if (type === 'chat_settings') broadcast(matchId, { type, slowSeconds: message.slowSeconds });
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
-    else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await board({ matchId }) });
+    else if (type === 'scored') publishBoard(matchId);
     else if (type === 'commentary') {
       const { ballSeq, text, source } = message;
       const ball = getMatch(matchId)?.events.find((b) => b.seq === ballSeq);
       if (!ball) return;
       Object.assign(ball, { commentary: text, commentarySource: source });
-      changed(ball);
+      changed(getMatch(matchId), ball);
       broadcast(matchId, { type, ballSeq, text, source });
       if (isLeader()) {
         await query('UPDATE balls SET data = $3 WHERE match_id = $1 AND seq = $2', [matchId, ballSeq, ball]);
@@ -131,21 +109,27 @@ onMessage(async (message) => {
 const app = express();
 app.disable('x-powered-by');
 app.use(securityHeaders);
+// Never where a response holds a token: compression would help an attacker guess at it.
+app.use(compression({ filter: (req, res) => !req.originalUrl.startsWith('/api/auth') && compression.filter(req, res) }));
 app.use(['/api/auth', '/api/me', '/api/admin', '/api/moderation'], noStore);
 app.use(express.json({ limit: '10kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
-app.use('/api/auth', authRoutes);
-app.use('/api/me', meRoutes);
-app.use('/api/leagues', leagueRoutes);
-app.use('/api/moderation', moderationRoutes);
-app.use('/api/admin', adminRoutes);
-app.use('/api', catalogueRoutes);
-app.use('/api/matches', matchRoutes);
-app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
+if (web) serveWeb();
+app.use(errors);
 
-const dist = config.clientDist ? resolve(config.clientDist) : fileURLToPath(new URL('../../client/dist', import.meta.url));
-if (existsSync(dist)) {
+function serveWeb() {
+  app.use('/api/auth', authRoutes);
+  app.use('/api/me', meRoutes);
+  app.use('/api/leagues', leagueRoutes);
+  app.use('/api/moderation', moderationRoutes);
+  app.use('/api/admin', adminRoutes);
+  app.use('/api', catalogueRoutes);
+  app.use('/api/matches', matchRoutes);
+  app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
+
+  const dist = config.clientDist ? resolve(config.clientDist) : fileURLToPath(new URL('../../client/dist', import.meta.url));
+  if (!existsSync(dist)) return;
   // The page itself is served below, with its canonical address written in.
   app.use(express.static(dist, {
     index: false,
@@ -155,29 +139,16 @@ if (existsSync(dist)) {
   }));
   // A script from an older build is gone: say so, rather than answer with the page.
   app.use('/assets', (_req, res) => res.status(404).type('text').send('Not found'));
-  const site = (config.appUrl ?? '').replace(/\/$/, ''); // never taken from the Host header
-  app.use(async (req, res, next) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') return next();
-    const html = await readFile(join(dist, 'index.html'), 'utf8');
-    const path = canonicalPath(req.path); // only known routes, so nothing to escape
-    res.set('Cache-Control', 'no-cache').type('html')
-      .send(path ? html.replace('</head>', `<link rel="canonical" href="${site}${path}">\n</head>`) : html);
-  });
+  app.use(pages(dist));
 }
 
-app.use((err, _req, res, _next) => {
-  const status = err.status ?? 500;
-  if (status >= 500) console.error(err);
-  if (err.headers) res.set(err.headers);
-  // Only our own messages go out; anything unexpected stays in the log.
-  if (status >= 500 && !(err instanceof HttpError)) return res.status(status).json({ error: 'Something went wrong' });
-  res.status(status).json({ error: err.message, ...codeFor(err.message) });
-});
-
 const server = http.createServer(app);
-const closeHub = attachHub(server);
+const drainSockets = web ? attachHub(server) : async () => {};
+let stopSync = () => {};
 server.listen(config.port, () => {
-  console.log(`krikbuzz listening on :${config.port}`);
+  console.log(`krikbuzz (${config.role}) listening on :${config.port}`);
+  stopSync = startSync();
+  if (!worker) return;
   startSimulator();
   if (!config.commentaryWarmup || !llmEnabled()) return;
   // Runs once, as soon as this instance holds the simulator lock.
@@ -193,13 +164,15 @@ let closing = false;
 async function shutdown() {
   if (closing) return;
   closing = true;
-  setTimeout(() => process.exit(0), 5000).unref();
-  wickets.stop();
+  setTimeout(() => process.exit(0), 10_000).unref(); // whatever is stuck
+  const jobsDone = stopWorkers();
   await stopSimulator(); // releases the leader lock so the next instance takes over
-  closeHub();
+  await drainSockets(config.ws.drainMs);
   server.close();
+  await jobsDone;
+  stopSync(); // until now balls still reached the sockets being closed
   await stopBus();
-  await pool.end().catch(() => {});
+  await closePools().catch(() => {});
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);

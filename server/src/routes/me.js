@@ -8,6 +8,7 @@ import { publish } from '../realtime/bus.js';
 import { clearRefreshCookie } from '../cookies.js';
 import { statsFrom, BADGE_IDS } from '../core/stats.js';
 import { leaveAllLeagues } from '../core/leagues.js';
+import { lockBoards, forgetFan } from '../core/totals.js';
 import { idFrom } from './admin.js';
 
 export const meRoutes = Router();
@@ -21,11 +22,13 @@ meRoutes.patch('/', async (req, res) => {
 });
 
 meRoutes.get('/predictions', async (req, res) => {
+  const before = req.query.before ? idFrom(req.query.before) : null; // the id of the last one seen
   const { rows } = await query(
-    `SELECT p.match_id AS "matchId", m.name AS "matchName", p.run, p.innings, p.over, p.bucket, p.status, p.points,
+    `SELECT p.id, p.match_id AS "matchId", m.name AS "matchName", p.run, p.innings, p.over, p.bucket, p.status, p.points,
             p.actual, p.created_at AS "createdAt"
-       FROM predictions p JOIN matches m ON m.id = p.match_id WHERE p.user_id = $1 ORDER BY p.id DESC LIMIT 50`,
-    [req.user.id]);
+       FROM predictions p JOIN matches m ON m.id = p.match_id
+      WHERE p.user_id = $1 AND ($2::int IS NULL OR p.id < $2) ORDER BY p.id DESC LIMIT 50`,
+    [req.user.id, before]);
   res.json({ predictions: rows });
 });
 
@@ -110,11 +113,13 @@ meRoutes.delete('/', async (req, res) => {
       const { rowCount } = await client.query(`SELECT id FROM users WHERE role = 'admin' FOR UPDATE`);
       if (rowCount < 2) throw new HttpError(409, 'The only admin account cannot be deleted');
     }
+    await lockBoards(client); // before touching predictions, as scoring does
     // Locking the row first stops anything new being written against it meanwhile.
     await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [id]);
     await leaveAllLeagues(client, id);
     const chat = await client.query('DELETE FROM chat WHERE user_id = $1 RETURNING id, match_id', [id]);
     const predictions = await client.query('DELETE FROM predictions WHERE user_id = $1 RETURNING match_id', [id]);
+    await forgetFan(client, id);
     await client.query('DELETE FROM users WHERE id = $1', [id]); // sessions and links go with it
     return { messages: chat.rows, matches: new Set(predictions.rows.map((r) => r.match_id)) };
   });

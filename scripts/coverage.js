@@ -1,6 +1,6 @@
 // Where the commentary on stored balls came from, how full the template pools are, and
 // today's LLM usage. Read-only.
-import { pool, query } from '../server/src/db/pool.js';
+import { closePools, pool, query } from '../server/src/db/pool.js';
 import { OUTCOMES, targetFor } from '../server/src/ai/outcomes.js';
 import { usageToday } from '../server/src/ai/budget.js';
 
@@ -19,4 +19,4 @@ console.log('\nLLM templates per outcome:');
 for (const key of OUTCOMES) console.log(`  ${key.padEnd(16)} ${pools[key] ?? 0}/${targetFor(key)}`);
 
 console.log('\nLLM calls today (UTC):', await usageToday());
-await pool.end();
+await closePools();

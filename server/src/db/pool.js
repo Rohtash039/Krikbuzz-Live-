@@ -4,13 +4,33 @@ import { databaseOptions } from './tls.js';
 
 export const connectionOptions = databaseOptions(config.databaseUrl);
 
-export const pool = new pg.Pool({ ...connectionOptions, max: 5 });
-pool.on('error', (err) => console.error('postgres pool error:', err.message));
+/**
+ * A pool whose statements cannot run for ever. The limits are set on each new connection rather
+ * than sent as startup parameters, which some hosted poolers refuse.
+ */
+function open(max, statementMs) {
+  const made = new pg.Pool({
+    ...connectionOptions,
+    max,
+    connectionTimeoutMillis: 10_000,
+    onConnect: (client) => client.query(
+      `SET statement_timeout = ${statementMs}; SET idle_in_transaction_session_timeout = 30000`),
+  });
+  made.on('error', (err) => console.error('postgres pool error:', err.message));
+  return made;
+}
+
+export const pool = open(config.db.poolMax, config.db.statementTimeoutMs);
+// Kept for the ball writer alone, so slow reads can never make a ball wait for a connection.
+export const writePool = open(2, config.db.writeTimeoutMs);
 
 export const query = (text, params) => pool.query(text, params);
 
-export async function transaction(fn) {
-  const client = await pool.connect();
+/** For work that is allowed to take long, inside its transaction: migrations and rebuilds. */
+export const unlimited = (client) => client.query('SET LOCAL statement_timeout = 0');
+
+export async function transaction(fn, from = pool) {
+  const client = await from.connect();
   try {
     await client.query('BEGIN');
     const result = await fn(client);
@@ -23,3 +43,5 @@ export async function transaction(fn) {
     client.release();
   }
 }
+
+export const closePools = () => Promise.all([pool.end(), writePool.end()]);

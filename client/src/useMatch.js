@@ -40,7 +40,10 @@ export function useMatch(id) {
     let seen = 0; // the newest entry the socket has delivered
     let state = null;
     let match = null;
-    let delay = 500;
+    let delay = 1000;
+    let steady; // set while a connection has yet to prove it will last
+    let connected = false;
+    let catchingUp;
     let receivedAt = null;
 
     const patch = (change) => !closed && setData((d) => ({ ...d, ...change(d) }));
@@ -90,6 +93,12 @@ export function useMatch(id) {
     function onMessage(msg) {
       if (msg.type === 'ball' || msg.type === 'correction' || EVENTS.has(msg.type)) {
         onEvent(msg);
+      } else if (msg.type === 'snapshot') {
+        // Too far behind to be sent ball by ball: here is the match as it stands.
+        ({ state, match } = msg);
+        lastSeq = msg.lastSeq;
+        save(match, state, msg.recentBalls);
+        patch(() => ({ match, state, balls: msg.recentBalls, lastOutcome: msg.lastOutcome ?? null }));
       } else if (msg.type === 'ready') {
         // The server is behind us (its data was reset): start over.
         if (msg.lastSeq < lastSeq) snapshot().catch(() => {});
@@ -97,8 +106,11 @@ export function useMatch(id) {
         patch(() => ({ liveFrom: from }));
       } else if (msg.type === 'commentary') {
         patch((d) => ({ balls: d.balls.map((b) => (b.seq === msg.ballSeq ? { ...b, commentary: msg.text, commentarySource: msg.source ?? 'ai_live' } : b)) }));
-      } else if (msg.type === 'chat') {
-        patch((d) => (d.chat.some((m) => m.id === msg.id) ? {} : { chat: [...d.chat, msg].slice(-(CHAT + d.older)) }));
+      } else if (msg.type === 'chat' || msg.type === 'chat_batch') {
+        patch((d) => {
+          const fresh = (msg.messages ?? [msg]).filter((line) => !d.chat.some((m) => m.id === line.id));
+          return fresh.length ? { chat: [...d.chat, ...fresh].slice(-(CHAT + d.older)) } : {};
+        });
       } else if (msg.type === 'chat_removed') {
         // Quotes of a removed message go with it.
         patch((d) => ({ chat: d.chat.filter((m) => m.id !== msg.id).map((m) => (m.replyTo?.id === msg.id ? { ...m, replyTo: null } : m)) }));
@@ -117,11 +129,15 @@ export function useMatch(id) {
 
     function connect() {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${id}&since=${lastSeq}`);
+      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${id}&since=${lastSeq}&v=2`);
       socket.onopen = () => {
-        delay = 500;
+        // Only a connection that lasts clears the back-off.
+        steady = setTimeout(() => { delay = 1000; }, 10_000);
         setStatus('live');
-        extras();
+        // After an outage everyone is back at once, so they do not all ask in the same second.
+        if (connected) catchingUp = setTimeout(extras, Math.random() * 3000);
+        else extras();
+        connected = true;
       };
       socket.onmessage = (event) => {
         receivedAt = Date.now();
@@ -129,10 +145,12 @@ export function useMatch(id) {
       };
       socket.onclose = () => {
         if (closed) return;
+        clearTimeout(steady);
+        clearTimeout(catchingUp);
         setStatus('reconnecting');
         patch(() => ({ liveFrom: Infinity, receivedAt })); // replayed balls must not animate
-        timer = setTimeout(connect, delay + Math.random() * 500);
-        delay = Math.min(delay * 2, 8000);
+        timer = setTimeout(connect, 250 + Math.random() * delay); // spread out, not in step
+        delay = Math.min(delay * 2, 15_000);
       };
     }
 
@@ -158,7 +176,7 @@ export function useMatch(id) {
           if (match) extras(); // served from the offline cache when there is no network
         }
         setStatus('error');
-        timer = setTimeout(start, 5000);
+        timer = setTimeout(start, 3000 + Math.random() * 4000);
       }
     }
 
@@ -183,6 +201,8 @@ export function useMatch(id) {
     return () => {
       closed = true;
       clearTimeout(timer);
+      clearTimeout(steady);
+      clearTimeout(catchingUp);
       removeEventListener('online', online);
       removeEventListener('offline', offline);
       socket?.close();

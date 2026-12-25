@@ -1,4 +1,7 @@
 // Account administration. Moderators' one tool, removing a message, is with the chat routes.
+import { usageToday } from '../ai/budget.js';
+import { circuitStates } from '../ai/llm.js';
+import { config } from '../config.js';
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import { query, transaction } from '../db/pool.js';
@@ -189,6 +192,35 @@ staffRoute(adminRoutes, 'patch', '/matches/:matchId', { action: 'match.start' },
   await publish({ type: 'match_changed', matchId: id });
   return { body: { ok: true }, target: `match:${id}`, detail: { action } };
 });
+
+// The job queue. Payloads are not shown: they can name a user or a browser's address.
+staffRoute(adminRoutes, 'get', '/jobs', { action: 'jobs.list' }, async () => {
+  const { rows: queue } = await query(
+    `SELECT kind, status, count(*)::int AS count, min(created_at) AS oldest
+       FROM jobs GROUP BY kind, status ORDER BY kind, status`);
+  const { rows: dead } = await query(
+    `SELECT id::int, kind, attempts, last_error AS error, created_at AS "createdAt"
+       FROM jobs WHERE status = 'failed' ORDER BY id DESC LIMIT 100`);
+  return { body: { queue, dead } };
+});
+
+async function deadJob(sql, req) {
+  const id = idFrom(req.params.jobId);
+  const { rowCount } = await query(sql, [id]);
+  if (!rowCount) throw new HttpError(404, 'Not found');
+  return { body: { ok: true }, target: `job:${id}` };
+}
+
+staffRoute(adminRoutes, 'post', '/jobs/:jobId/retry', { action: 'job.retry' }, (req) => deadJob(
+  `UPDATE jobs SET status = 'queued', attempts = 0, run_at = now() WHERE id = $1 AND status = 'failed'`, req));
+
+staffRoute(adminRoutes, 'delete', '/jobs/:jobId', { action: 'job.discard' }, (req) => deadJob(
+  `DELETE FROM jobs WHERE id = $1 AND status = 'failed'`, req));
+
+// Breakers are this instance's own; with a separate worker, ask the worker.
+staffRoute(adminRoutes, 'get', '/ai', { action: 'ai.usage' }, async () => ({
+  body: { today: await usageToday(), caps: config.caps, breakers: circuitStates() },
+}));
 
 staffRoute(adminRoutes, 'get', '/audit', { action: 'audit.read' }, async (req) => {
   const { rows } = await query(

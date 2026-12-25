@@ -2,8 +2,9 @@
 // no limit on subscribers and a crash loses nothing. Only failures are tried again.
 import { outcomeOf } from '../../../shared/scorecard.js';
 import { notificationText } from '../../../shared/notify-text.js';
-import { query } from '../db/pool.js';
-import { claim, complete, enqueue, retry } from './jobs.js';
+import { query, transaction } from '../db/pool.js';
+import { complete, enqueue } from './jobs.js';
+import { workOnce } from './worker.js';
 import { sendPush } from '../push.js';
 
 export const BATCH = 200;
@@ -64,12 +65,16 @@ async function audience({ matchId, kind, facts, after = '' }) {
   return rows;
 }
 
+/**
+ * Delivery is at least once: a worker that stops after sending but before this job is finished
+ * leaves it to be sent again (the notification's tag makes the second replace the first).
+ */
 async function handle(job, send) {
-  const { matchId, kind, facts, at, only, attempt = 1 } = job;
+  const { matchId, kind, facts, at, only, attempt = 1 } = job.payload;
   if (Date.now() - at > STALE_MS) return;
   const rows = only
     ? (await query('SELECT endpoint, data, lang FROM push_subscriptions WHERE endpoint = ANY($1)', [only])).rows
-    : await audience(job);
+    : await audience(job.payload);
 
   const sent = [];
   const dead = [];
@@ -90,22 +95,19 @@ async function handle(job, send) {
   }
   if (sent.length) await query('UPDATE push_subscriptions SET last_sent_at = now() WHERE endpoint = ANY($1)', [sent]);
   if (dead.length) await query('DELETE FROM push_subscriptions WHERE endpoint = ANY($1)', [dead]);
-  if (!only && rows.length === BATCH) await enqueue('notify', { matchId, kind, facts, at, after: rows.at(-1).endpoint });
-  if (failed.length && attempt < ATTEMPTS) {
-    await enqueue('notify', { matchId, kind, facts, at, only: failed, attempt: attempt + 1 }, { delayMs: RETRY_MS });
-  } else if (failed.length) {
-    console.warn(`notifications: gave up on ${failed.length} after ${ATTEMPTS} tries`);
-  }
+  // What comes next is queued in the same transaction that finishes this job, so a crash can
+  // neither lose the rest of the list nor run it twice over.
+  await transaction(async (client) => {
+    if (!only && rows.length === BATCH) {
+      await enqueue('notify', { matchId, kind, facts, at, after: rows.at(-1).endpoint }, { db: client });
+    }
+    if (failed.length && attempt < ATTEMPTS) {
+      await enqueue('notify', { matchId, kind, facts, at, only: failed, attempt: attempt + 1 }, { db: client, delayMs: RETRY_MS });
+    }
+    await complete([job], client);
+  });
+  if (failed.length && attempt >= ATTEMPTS) console.warn(`notifications: gave up on ${failed.length} after ${ATTEMPTS} tries`);
 }
 
-export async function deliverNotifications({ send = sendPush } = {}) {
-  for (const job of await claim('notify', 5)) {
-    try {
-      await handle(job.payload, send);
-      await complete([job.id]);
-    } catch (err) {
-      console.error('notifications:', err.message);
-      await retry([job.id], err.message, { maxAttempts: 3, baseMs: RETRY_MS });
-    }
-  }
-}
+export const deliverNotifications = ({ send = sendPush } = {}) => workOnce('notify', (job) => handle(job, send),
+  { batch: 5, each: true, maxAttempts: ATTEMPTS, baseMs: RETRY_MS });

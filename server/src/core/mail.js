@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { meter } from '../ai/budget.js';
-import { claim, complete, enqueue, retry } from './jobs.js';
+import { enqueue } from './jobs.js';
+import { workOnce } from './worker.js';
 
 const HOURS = { verify: 48, reset: 1 };
 // Addresses that can never receive mail; sending to them would only spend the quota.
@@ -76,17 +77,7 @@ async function deliver({ userId, purpose }) {
   await sendWithBrevo(user.email, subject, `${intro}\n\n${link}\n\nIf you did not ask for this, ignore it.`);
 }
 
-export async function deliverEmails() {
-  for (const job of await claim('email', 10)) {
-    try {
-      await deliver(job.payload);
-      await complete([job.id]);
-    } catch (err) {
-      console.error('email:', err.message);
-      await retry([job.id], err.message);
-    }
-  }
-}
+export const deliverEmails = () => workOnce('email', (job) => deliver(job.payload), { batch: 10, each: true });
 
 const usable = 'token_hash = $1 AND purpose = $2 AND used_at IS NULL AND expires_at > now()';
 

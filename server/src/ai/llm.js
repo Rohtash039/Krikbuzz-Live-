@@ -1,6 +1,7 @@
 // Minimal client for OpenAI-compatible APIs (Groq, Gemini, OpenRouter) with quota guards.
 // It never throws: every caller has a non-LLM fallback, so failure is just `null`.
 import { config } from '../config.js';
+import { breaker } from './breaker.js';
 
 const RPM = Number(process.env.LLM_RPM || 10);
 const limits = new Map(); // provider:model -> { calls: number[], blockedUntil, plain }
@@ -10,7 +11,20 @@ const limitFor = (key) => {
   return limits.get(key);
 };
 
+// Kept apart by patience: a model too slow for the 800ms chat check may still be fine for a batch.
+const circuits = new Map(); // provider:model:quick|slow -> breaker
+const circuitFor = (key) => {
+  if (!circuits.has(key)) circuits.set(key, breaker());
+  return circuits.get(key);
+};
+
+/** For the admin: what this instance is currently holding back from. */
+export const circuitStates = () => [...circuits].map(([key, circuit]) => ({ key, state: circuit.state() }));
+
 export const llmEnabled = () => config.llmProviders.length > 0;
+
+/** Why a call gave nothing, when the reason is ours or the provider's and not the request's. */
+export const unavailable = (cause) => ['budget', 'local-limit', 'rate-limited', '429', 'breaker'].includes(cause);
 
 /** Says once per model what the account is really allowed, from the provider's own headers. */
 function reportLimits(limit, label, headers) {
@@ -37,12 +51,18 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
     limit.calls = limit.calls.filter((t) => now - t < 60_000);
     if (now < limit.blockedUntil) { trace({ model, cause: 'rate-limited' }); continue; }
     if (limit.calls.length >= RPM) { trace({ model, cause: 'local-limit' }); continue; }
+    const circuit = circuitFor(`${provider.name}:${model}:${timeoutMs < 2000 ? 'quick' : 'slow'}`);
 
     // One retry without optional parameters, for models that reject them.
     for (let attempt = 0; attempt < 2; attempt++) {
       const remaining = deadline - Date.now();
       if (remaining <= 50) return null;
+      if (!circuit.allow()) { // it keeps failing: give it a rest
+        trace({ model, cause: 'breaker' });
+        break;
+      }
       if (meter && !(await meter.reserve())) { // today's budget is spent
+        circuit.release();
         trace({ model, cause: 'budget' });
         return null;
       }
@@ -64,9 +84,13 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
         });
         reportLimits(limit, `${provider.name}/${model}`, res.headers);
         if (res.status === 400 && !limit.plain) {
+          circuit.release();
           limit.plain = true;
           continue;
         }
+        if (res.ok) circuit.ok();
+        else if (res.status === 429) circuit.release(); // handled by waiting as long as it asks
+        else circuit.fail();
         if (!res.ok) {
           report(res.status === 429 ? '429' : 'http', { status: res.status });
           await meter?.fail();
@@ -88,6 +112,7 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
         if (text) return text;
         break;
       } catch (err) {
+        circuit.fail();
         report(err.name === 'TimeoutError' ? 'timeout' : 'error');
         await meter?.fail().catch(() => {});
         console.warn(`llm: ${provider.name}/${model} ${err.name}`);

@@ -1,7 +1,7 @@
 // Versioned migrations: each .sql file runs once, in name order, and is recorded.
 // Only ever add files; never edit one that has shipped.
 import fs from 'node:fs/promises';
-import { transaction } from './pool.js';
+import { transaction, unlimited } from './pool.js';
 
 const DIR = new URL('./migrations/', import.meta.url);
 
@@ -10,6 +10,7 @@ export async function migrate() {
   // One transaction under an advisory lock: instances booting together take turns, and a
   // failed migration leaves nothing half-applied.
   await transaction(async (client) => {
+    await unlimited(client); // waiting for another instance's migrations counts too
     await client.query('SELECT pg_advisory_xact_lock(727001)');
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       name TEXT PRIMARY KEY, applied_at TIMESTAMPTZ NOT NULL DEFAULT now())`);

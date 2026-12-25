@@ -194,7 +194,7 @@ export async function generateTemplates({ pauseMs = 20_000, backoffMs = 65_000, 
 }
 
 /** One line written from this wicket's own facts, or null to keep the template line. */
-async function writeWicketLine(ball) {
+export async function writeWicketLine(ball) {
   const key = outcomeKey(ball);
   const budget = meter('wicket', config.caps.wicket);
   const { batter, bowler, fielder } = valuesOf(ball);
@@ -217,31 +217,4 @@ Reply with only the sentence.`,
     return null;
   }
   return line;
-}
-
-/** Writes live lines for wickets in the background, only for an audience. The feed never waits. */
-export function createWicketWriter({ isWatched, onLine }) {
-  let queue = [];
-  let busy = false;
-  const timer = setInterval(async () => {
-    if (busy || !queue.length) return;
-    const ball = queue.shift();
-    if (!isWatched() || Date.now() - ball.ts > 60_000) return;
-    busy = true;
-    try {
-      const line = await writeWicketLine(ball);
-      if (line) await onLine(ball, line);
-    } catch (err) {
-      console.error('wicket commentary:', err.message);
-    } finally {
-      busy = false;
-    }
-  }, 500);
-  timer.unref();
-  return {
-    add(ball) {
-      if (ball.wicket && llmEnabled() && isWatched()) queue = [...queue, ball].slice(-3);
-    },
-    stop: () => clearInterval(timer),
-  };
 }

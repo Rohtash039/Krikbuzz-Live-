@@ -8,6 +8,14 @@ import { idFrom } from './admin.js';
 
 export const catalogueRoutes = Router();
 
+// Teams, squads and tables change a few times a day at most.
+catalogueRoutes.use((req, res, next) => {
+  if (req.method === 'GET' && /^\/(teams|players|tournaments)(\/|$)/.test(req.path)) {
+    res.set('Cache-Control', 'public, max-age=30');
+  }
+  next();
+});
+
 async function one(sql, params, what) {
   const { rows: [row] } = await query(sql, params);
   if (!row) throw new HttpError(404, `${what} not found`);

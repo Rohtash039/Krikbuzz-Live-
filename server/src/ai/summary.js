@@ -1,14 +1,13 @@
 // Innings summary: code picks the three highlights, the LLM may only reword them. The template
-// version is saved at once; the AI version is made only when somebody is there to read it, then
-// kept for good.
+// version is saved at once; the AI version is made only when somebody is there to read it, by a
+// job, and then kept for good.
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { publish } from '../realtime/bus.js';
-import { complete, parseJson, llmEnabled } from './llm.js';
+import { complete, parseJson, llmEnabled, unavailable } from './llm.js';
 import { meter } from './budget.js';
 import { summaryProblem } from './validator.js';
 
-const RETRY_MS = 10 * 60_000;
 
 export function highlightsOf(inn) {
   const bat = Object.values(inn.batters).sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
@@ -37,30 +36,32 @@ export async function summarise(matchId, run, inn, { watched }) {
     [matchId, run, inn.innings, data],
   );
   await publish({ type: 'summary', matchId, summary: publicView(data) });
-  if (watched) await upgrade(matchId, run, inn.innings);
+  if (watched) await queueRewording(matchId, run, inn.innings);
 }
 
-async function upgrade(matchId, run, innings) {
+/** Asks for the AI version, unless that has been asked already. */
+async function queueRewording(matchId, run, innings) {
   if (!llmEnabled()) return;
+  await query(
+    `INSERT INTO jobs (kind, payload) SELECT 'summary', $1::jsonb
+      WHERE NOT EXISTS (SELECT 1 FROM jobs WHERE kind = 'summary' AND payload = $1::jsonb)`,
+    [JSON.stringify({ matchId, run, innings })]);
+}
+
+/** The job: one call, each line checked against the facts it rewords. */
+export async function reword({ matchId, run, innings }) {
   const key = [matchId, run, innings];
-  const now = Date.now();
-  // Claim the row, so simultaneous readers (or instances) cause one request, not many.
-  const { rows: [claimed] } = await query(
-    `UPDATE summaries SET data = data || jsonb_build_object('ai', 'pending', 'since', $4::bigint)
-      WHERE match_id = $1 AND run = $2 AND innings = $3 AND data->>'source' = 'template'
-        AND (data->>'ai' IS NULL
-          OR (data->>'ai' = 'waiting' AND (data->>'since')::bigint < $5)
-          OR (data->>'ai' = 'pending' AND (data->>'since')::bigint < $6))
-      RETURNING data`,
-    [...key, now, now - RETRY_MS, now - 60_000],
-  );
-  if (!claimed) return;
-  const { data } = claimed;
+  const { rows: [row] } = await query(
+    `SELECT data FROM summaries WHERE match_id = $1 AND run = $2 AND innings = $3
+        AND data->>'source' = 'template' AND data->>'ai' IS DISTINCT FROM 'rejected'`, key);
+  if (!row) return undefined; // done already, or corrected away
+  const { data } = row;
   const save = (changes) => query(
     'UPDATE summaries SET data = data || $4::jsonb WHERE match_id = $1 AND run = $2 AND innings = $3',
     [...key, JSON.stringify(changes)]);
 
   const budget = meter('summary', config.caps.summary);
+  let cause;
   const reply = await complete('commentary', {
     system: 'Rewrite each cricket highlight as one lively sentence. Keep every name and number exactly; add no new '
       + 'facts, shots, places or reactions. Reply with only a JSON array of 3 strings, same order.',
@@ -68,9 +69,13 @@ async function upgrade(matchId, run, innings) {
     maxTokens: 800,
     timeoutMs: 15_000,
     meter: budget,
+    trace: (t) => { cause = t.cause; },
   });
-  // No answer (timeout, quota): try again later. A bad answer: keep the template for good.
-  if (reply === null) return save({ ai: 'waiting' });
+  // No answer: try again later. A bad answer: keep the template for good.
+  if (reply === null) {
+    if (unavailable(cause)) return { later: 10 * 60_000 };
+    throw new Error(`no reply (${cause})`);
+  }
   const lines = parseJson(reply);
   const problem = !Array.isArray(lines) || lines.length !== data.highlights.length ? 'wrong shape'
     : lines.map((line, i) => summaryProblem(line, data.highlights[i], data.names)).find(Boolean);
@@ -82,6 +87,7 @@ async function upgrade(matchId, run, innings) {
   const better = { highlights: lines.map((line) => line.trim()), source: 'ai' };
   await save({ ...better, ai: 'done' });
   await publish({ type: 'summary', matchId, summary: publicView({ ...data, ...better }) });
+  return undefined;
 }
 
 /** Latest summaries. Opening them is what asks for the AI version of the current match's. */
@@ -92,7 +98,9 @@ export async function summaries(matchId, currentRun, { only = false } = {}) {
   );
   for (const { data } of rows) {
     if (data.run === currentRun && data.source === 'template') {
-      upgrade(matchId, data.run, data.innings).catch((err) => console.error('summary:', err.message));
+      if (data.ai !== 'rejected') {
+        queueRewording(matchId, data.run, data.innings).catch((err) => console.error('summary:', err.message));
+      }
     }
   }
   return rows.map((r) => publicView(r.data));

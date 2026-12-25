@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Settings, User } from 'lucide-react';
+import { Award, Settings, User, Users } from 'lucide-react';
 import { t } from '../i18n/index.js';
 import { inningsName } from '../i18n/cricket.js';
 import { useApp } from '../lib/app.js';
@@ -8,16 +8,43 @@ import { Avatar, Empty } from '../components/ui.jsx';
 import { Link } from '../lib/router.jsx';
 import { Loaded, Stats, useResource } from '../lib/resource.jsx';
 
+/** Streaks, accuracy and badges, worked out by the server from scored picks. */
+function Record() {
+  const resource = useResource('/me/stats');
+  return (
+    <Loaded resource={resource} missing={t('profile.none')}>
+      {({ stats, badges }) => (
+        <>
+          <Stats items={[[t('stats.points'), stats.points], [t('stats.scored'), stats.scored],
+            [t('stats.accuracy'), `${stats.accuracy}%`], [t('stats.streak'), stats.streak], [t('stats.best'), stats.bestStreak]]} />
+          <p className="hint">{t('stats.streakNote')}</p>
+          <section className="page-section" aria-label={t('badge.title')}>
+            <h2>{t('badge.title')}</h2>
+            <ul className="badges">
+              {badges.map((id) => {
+                const earned = stats.badges.includes(id);
+                return (
+                  <li key={id} className={earned ? 'earned' : undefined}>
+                    <Award size={20} aria-hidden="true" />
+                    <span>{t(`badge.${id}`)}<small>{t(earned ? 'badge.earned' : 'badge.locked')}</small></span>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      )}
+    </Loaded>
+  );
+}
+
 function Predictions() {
   const resource = useResource('/me/predictions');
   return (
     <Loaded resource={resource} missing={t('profile.none')}>
-      {({ predictions }) => {
-        const scored = predictions.filter((p) => p.status === 'scored');
-        return (
-          <>
-            <Stats items={[[t('profile.recent'), predictions.length], [t('profile.points'), scored.reduce((n, p) => n + p.points, 0)],
-              [t('profile.exact'), scored.filter((p) => p.points === 10).length]]} />
+      {({ predictions }) => (
+          <section className="page-section" aria-label={t('profile.recent')}>
+            <h2>{t('profile.recent')}</h2>
             {predictions.length ? (
               <div className="tablewrap card">
                 <table>
@@ -37,9 +64,8 @@ function Predictions() {
                 </table>
               </div>
             ) : <p className="hint card">{t('profile.none')}</p>}
-          </>
-        );
-      }}
+          </section>
+      )}
     </Loaded>
   );
 }
@@ -57,6 +83,8 @@ export function ProfilePage() {
             <h1 className="page-title" translate="no"><Avatar name={user.name} seed={user.id} size={44} /> {user.name}</h1>
             <button type="button" className="btn btn-sm" onClick={openAccount}><Settings size={16} aria-hidden="true" /> {t('nav.settings')}</button>
           </header>
+          <Link className="btn wide" to="/leagues"><Users size={16} aria-hidden="true" /> {t('league.title')}</Link>
+          <Record />
           <Predictions />
         </>
       ) : (

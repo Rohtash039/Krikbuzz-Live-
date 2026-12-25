@@ -1,9 +1,12 @@
-import { Check, Lock, Target, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Check, Lock, Target, Trophy, Users } from 'lucide-react';
 import { BUCKETS } from '../../../shared/buckets.js';
 import { MAX_OVERS, currentInnings, openOver } from '../../../shared/scorecard.js';
 import { rich, t } from '../i18n/index.js';
 import { inningsName } from '../i18n/cricket.js';
 import { ballsToNextOver } from '../lib/cricket.js';
+import { useMatchApi } from '../lib/match.js';
+import { Link } from '../lib/router.jsx';
 import { Avatar, Empty } from './ui.jsx';
 
 /** The next three overs that have not started yet, rolling into the next innings or match. */
@@ -46,7 +49,30 @@ function Result({ p }) {
   return <span className={`tag tag-${tone}`}>{t('predict.result', { runs: p.actual, points: p.points })}</span>;
 }
 
-export function Predict({ state, repeats, leaderboard, session, onLogin, predictions }) {
+const PERIODS = ['match', 'week', 'all'];
+
+/**
+ * The board chosen. All time arrives live over the socket; the others are asked for, and again
+ * whenever an over has been scored.
+ */
+function useBoard(live, repeats, run) {
+  const matchApi = useMatchApi();
+  const [period, setPeriod] = useState('all');
+  const [other, setOther] = useState(null);
+  useEffect(() => {
+    if (period === 'all') return undefined;
+    let closed = false;
+    matchApi(`/leaderboard?period=${period}`).then(
+      ({ leaderboard }) => !closed && setOther({ period, rows: leaderboard }), () => {});
+    return () => { closed = true; };
+  }, [period, live, run, matchApi]);
+  const rows = period === 'all' ? live : other?.period === period ? other.rows : [];
+  // A one-off match has only the one board.
+  return { period, setPeriod, rows, choices: repeats === false ? [] : PERIODS };
+}
+
+export function Predict({ state, repeats, leaderboard: live, session, onLogin, predictions }) {
+  const { period, setPeriod, rows: leaderboard, choices } = useBoard(live, repeats, state?.run);
   const { mine, error, predict } = predictions;
   const inn = currentInnings(state);
   const [next, ...later] = upcoming(state, repeats);
@@ -108,6 +134,16 @@ export function Predict({ state, repeats, leaderboard, session, onLogin, predict
 
       <section className="card">
         <h3>{t('predict.board')}</h3>
+        {choices.length > 0 && (
+          <div className="segmented full boards" role="group" aria-label={t('board.period')}>
+            {choices.map((choice) => (
+              <button key={choice} type="button" aria-pressed={period === choice} onClick={() => setPeriod(choice)}>
+                {t(`board.${choice}`)}
+              </button>
+            ))}
+          </div>
+        )}
+        {choices.length > 0 && period !== 'match' && <p className="hint">{t('board.capNote')}</p>}
         {leaderboard.length === 0 ? (
           <Empty Icon={Trophy} title={t('predict.noScores')}>{t('predict.noScoresNote')}</Empty>
         ) : (
@@ -137,6 +173,8 @@ export function Predict({ state, repeats, leaderboard, session, onLogin, predict
           </>
         )}
       </section>
+
+      <Link className="btn wide" to="/leagues"><Users size={16} aria-hidden="true" /> {t('league.title')}</Link>
 
       {mine.length > 0 && (
         <section className="card">

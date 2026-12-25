@@ -102,6 +102,9 @@ dialog::backdrop { background: #04050acc; backdrop-filter: blur(6px); }
 .password button { position: absolute; right: 1px; top: 1px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); }
 .close { position: absolute; top: .8rem; right: .8rem; }
 
+.boards { margin-bottom: .5rem; }
+.predict > a.btn { margin-bottom: .75rem; }
+
 /* Account */
 dialog { max-height: 90dvh; }
 .dialog-body .note { color: var(--good); font-size: .85rem; margin: .5rem 0; }

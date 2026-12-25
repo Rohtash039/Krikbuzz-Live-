@@ -24,13 +24,14 @@ import { startPresence, notePresence, watched } from './realtime/presence.js';
 import { forget } from './core/sessions.js';
 import { llmEnabled } from './ai/llm.js';
 import { recheck } from './ai/moderation.js';
-import { leaderboard } from './core/predictions.js';
+import { board } from './core/boards.js';
 import { initPush, notifyWicket } from './push.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 import { meRoutes } from './routes/me.js';
 import { adminRoutes } from './routes/admin.js';
 import { catalogueRoutes } from './routes/catalogue.js';
+import { leagueRoutes } from './routes/leagues.js';
 import { deliverEmails, mailAvailable } from './core/mail.js';
 
 const report = (label) => (err) => console.error(`${label}:`, err.message);
@@ -99,7 +100,7 @@ onMessage(async (message) => {
     else if (type === 'chat') broadcast(matchId, { type, ...message.message });
     else if (type === 'chat_removed') broadcast(matchId, { type, id: message.id });
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
-    else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await leaderboard(matchId) });
+    else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await board({ matchId }) });
     else if (type === 'commentary') {
       const { ballSeq, text, source } = message;
       const ball = getMatch(matchId)?.events.find((b) => b.seq === ballSeq);
@@ -125,6 +126,7 @@ app.use(express.json({ limit: '10kb' }));
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/me', meRoutes);
+app.use('/api/leagues', leagueRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', catalogueRoutes);
 app.use('/api/matches', matchRoutes);

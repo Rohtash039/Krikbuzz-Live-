@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, CircleUser, LogOut, MonitorX, Settings, User, Wrench } from 'lucide-react';
+import { CalendarDays, CircleUser, LogOut, MonitorX, Settings, User, Users, Wrench } from 'lucide-react';
 import { Alerts } from './Alerts.jsx';
 import { useApp } from '../lib/app.js';
 import { setLanguage, t, useLanguage } from '../i18n/index.js';
@@ -70,6 +70,9 @@ export function Header({ status, subtitle }) {
                 {session.user.role !== 'fan' && <span className="badge">{t(`role.${session.user.role}`)}</span>}
                 <Link to="/profile" onClick={() => setMenu(false)}>
                   <CircleUser size={16} aria-hidden="true" /> {t('nav.profile')}
+                </Link>
+                <Link to="/leagues" onClick={() => setMenu(false)}>
+                  <Users size={16} aria-hidden="true" /> {t('nav.leagues')}
                 </Link>
                 {session.user.role === 'admin' && (
                   <Link to="/admin" onClick={() => setMenu(false)}>

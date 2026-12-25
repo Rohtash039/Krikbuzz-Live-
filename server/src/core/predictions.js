@@ -20,6 +20,7 @@ export async function resettle(client, matchId, run, state) {
     const bucket = bowled ? bucketFor(bowled.runs) : null;
     const { rowCount } = await client.query(
       `UPDATE predictions SET status = $5, actual = $6,
+              scored_at = CASE WHEN $5 = 'scored' THEN COALESCE(scored_at, now()) ELSE scored_at END,
               points = CASE WHEN bucket = $7 THEN 10 WHEN bucket = ANY($8) THEN 3 ELSE 0 END
         WHERE match_id = $1 AND run = $2 AND innings = $3 AND over = $4`,
       [matchId, run, innings, over, status, bowled?.runs ?? null, bucket, bucket ? adjacentBuckets(bucket) : []]);
@@ -41,7 +42,7 @@ export async function settle(client, matchId, ball, state) {
   const exact = bucketFor(runs);
   const key = [matchId, ball.run, ball.innings];
   const scored = await client.query(
-    `UPDATE predictions SET status = 'scored', actual = $5,
+    `UPDATE predictions SET status = 'scored', actual = $5, scored_at = now(),
             points = CASE WHEN bucket = $6 THEN 10 WHEN bucket = ANY($7) THEN 3 ELSE 0 END
       WHERE match_id = $1 AND run = $2 AND innings = $3 AND over = $4 AND status = 'pending'`,
     [...key, ball.over, runs, exact, adjacentBuckets(exact)],
@@ -99,22 +100,6 @@ export async function predict(userId, matchId, body = {}) {
     if (!rows.length) throw new HttpError(409, 'You already predicted that over');
     return rows[0];
   });
-}
-
-export async function leaderboard(matchId) {
-  const { rows } = await query(
-    `SELECT u.id AS "userId", u.name,
-            SUM(p.points)::int AS points,
-            COUNT(*) FILTER (WHERE p.points = 10)::int AS exact,
-            COUNT(*)::int AS predictions
-       FROM predictions p JOIN users u ON u.id = p.user_id
-      WHERE p.match_id = $1 AND p.status = 'scored'
-      GROUP BY u.id, u.name
-      ORDER BY points DESC, exact DESC, u.id
-      LIMIT 50`,
-    [matchId],
-  );
-  return rows.map((row, i) => ({ rank: i + 1, ...row }));
 }
 
 export async function myPredictions(userId, matchId) {

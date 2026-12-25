@@ -19,6 +19,7 @@ import { TeamPage } from './pages/TeamPage.jsx';
 import { PlayerPage } from './pages/PlayerPage.jsx';
 import { TournamentsPage, TournamentPage } from './pages/TournamentsPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
+import { LeaguesPage, LeaguePage } from './pages/LeaguesPage.jsx';
 
 // Only admins need this, so fans never download it.
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx').then((m) => ({ default: m.AdminPage })));
@@ -26,7 +27,7 @@ const ScorePage = lazy(() => import('./pages/ScorePage.jsx').then((m) => ({ defa
 
 const PAGES = {
   match: MatchPage, matches: MatchesPage, team: TeamPage, player: PlayerPage, tournaments: TournamentsPage,
-  tournament: TournamentPage, profile: ProfilePage, admin: AdminPage, score: ScorePage,
+  tournament: TournamentPage, profile: ProfilePage, leagues: LeaguesPage, league: LeaguePage, admin: AdminPage, score: ScorePage,
 };
 
 export function App() {

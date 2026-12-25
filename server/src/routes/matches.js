@@ -7,7 +7,8 @@ import { idFrom } from './admin.js';
 import { findRecord, scheduledMatches, finishedMatches, summaryOf } from '../core/records.js';
 import { fixtureFor } from '../sim/players.js';
 import { ensureMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
-import { openOver, predict, leaderboard, myPredictions } from '../core/predictions.js';
+import { openOver, predict, myPredictions } from '../core/predictions.js';
+import { board, periodOf } from '../core/boards.js';
 import { limiter } from '../core/ratelimit.js';
 import { perAddress, limits } from '../limits.js';
 import { query, transaction } from '../db/pool.js';
@@ -158,8 +159,12 @@ matchRoutes.get('/:id/predictions', requireAuth, channel, async (req, res) => {
   res.json({ predictions: await myPredictions(req.user.id, req.match.id) });
 });
 
-matchRoutes.get('/:id/leaderboard', channel, async (req, res) => {
-  res.json({ leaderboard: await leaderboard(req.match.id) });
+/** `period`: match (the one being played, or this finished one), week, or all (the default). */
+matchRoutes.get('/:id/leaderboard', async (req, res) => {
+  const period = periodOf(req.query.period);
+  const matchId = req.match?.id ?? req.record.channelId ?? req.record.id;
+  const run = period === 'match' ? (req.match ? req.match.state?.run ?? 1 : req.record.run ?? 1) : null;
+  res.json({ leaderboard: await board({ period, matchId, run }) });
 });
 
 matchRoutes.get('/:id/chat', channel, async (req, res) => {

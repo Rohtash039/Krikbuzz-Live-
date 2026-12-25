@@ -12,6 +12,9 @@ const ROUTES = [
   ['tournaments', /^\/tournaments$/],
   ['tournament', new RegExp(`^/tournaments/${ID}$`)],
   ['profile', /^\/profile$/],
+  ['leagues', /^\/leagues$/],
+  ['league', new RegExp(`^/leagues/${ID}$`)],
+  ['moderate', /^\/moderate$/],
   ['admin', /^\/admin$/],
   ['score', new RegExp(`^/admin/score/${ID}$`)],
 ];

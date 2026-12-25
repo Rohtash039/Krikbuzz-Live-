@@ -6,6 +6,8 @@ import { requireAuth, publicUser, confirmPassword, displayName } from '../auth.j
 import { changed } from '../core/sessions.js';
 import { publish } from '../realtime/bus.js';
 import { clearRefreshCookie } from '../cookies.js';
+import { statsFrom, BADGE_IDS } from '../core/stats.js';
+import { leaveAllLeagues } from '../core/leagues.js';
 
 export const meRoutes = Router();
 meRoutes.use(requireAuth);
@@ -26,6 +28,12 @@ meRoutes.get('/predictions', async (req, res) => {
   res.json({ predictions: rows });
 });
 
+meRoutes.get('/stats', async (req, res) => {
+  const { rows } = await query(
+    `SELECT points FROM predictions WHERE user_id = $1 AND status = 'scored' ORDER BY scored_at, id`, [req.user.id]);
+  res.json({ stats: statsFrom(rows), badges: BADGE_IDS });
+});
+
 meRoutes.get('/export', async (req, res) => {
   const rows = async (sql) => (await query(sql, [req.user.id])).rows;
   const [account] = await rows(
@@ -40,6 +48,9 @@ meRoutes.get('/export', async (req, res) => {
     chat: await rows(
       `SELECT match_id AS "matchId", text, created_at AS "createdAt", removed_at AS "removedAt"
          FROM chat WHERE user_id = $1 ORDER BY id`),
+    leagues: await rows(
+      `SELECT l.name, l.owner_id = $1 AS owner, m.joined_at AS "joinedAt" FROM league_members m
+         JOIN leagues l ON l.id = m.league_id WHERE m.user_id = $1 ORDER BY m.joined_at`),
     alerts: await rows(
       `SELECT match_id AS "matchId", endpoint FROM push_subscriptions WHERE user_id = $1`),
     sessions: await rows(
@@ -60,6 +71,7 @@ meRoutes.delete('/', async (req, res) => {
     }
     // Locking the row first stops anything new being written against it meanwhile.
     await client.query('SELECT 1 FROM users WHERE id = $1 FOR UPDATE', [id]);
+    await leaveAllLeagues(client, id);
     const chat = await client.query('DELETE FROM chat WHERE user_id = $1 RETURNING id, match_id', [id]);
     const predictions = await client.query('DELETE FROM predictions WHERE user_id = $1 RETURNING match_id', [id]);
     await client.query('DELETE FROM users WHERE id = $1', [id]); // sessions and links go with it

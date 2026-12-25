@@ -63,6 +63,7 @@ export const config = {
     mailPerIp: ['LIMIT_MAIL_PER_IP', 30],
     askPerIp: ['LIMIT_ASK_PER_IP', 120],
     pushPerIp: ['LIMIT_PUSH_PER_IP', 30],
+    leagueJoinPerUser: ['LIMIT_LEAGUE_JOIN_PER_USER', 10],
     wsOpenPerIp: ['LIMIT_WS_OPEN_PER_IP', 1000],
     wsNewPerIp: ['LIMIT_WS_NEW_PER_IP', 3000],
   }).map(([name, [key, fallback]]) => [name, Number(env[key] ?? fallback)])),

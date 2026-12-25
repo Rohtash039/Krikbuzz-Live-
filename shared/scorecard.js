@@ -65,6 +65,8 @@ const newInnings = (state, ball) => ({
   lastOver: null,
   overRunsList: [],
   partnership: { runs: 0, balls: 0 },
+  partnerships: [], // finished stands
+  moments: [], // what mattered, kept with the scorecard after the balls are gone
   fallOfWickets: [],
   requiredRuns: null,
   ballsRemaining: (ball.innings > 2 ? 1 : state.maxOvers ?? ball.maxOvers ?? MAX_OVERS) * 6,
@@ -167,8 +169,11 @@ export function applyBall(state, ball) {
   bowler.overs = oversText(bowler.legalBalls);
   bowler.economy = rate(bowler.runs, bowler.legalBalls);
 
+  const standBefore = inn.partnership.runs;
   inn.partnership.runs += total;
   if (!wide) inn.partnership.balls += 1;
+  inn.partnership.pair = [ball.striker, ball.nonStriker];
+  noteMilestones(inn, striker, { runs: striker.runs - ball.runs, total: inn.runs - total, stand: standBefore });
 
   let onStrike = ball.striker;
   let offStrike = ball.nonStriker;
@@ -184,16 +189,35 @@ export function applyBall(state, ball) {
   }
 
   inn.thisOver.push(ballLabel(ball));
+  if (ball.wicket) note(inn, { kind: 'wicket', player: ball.wicket.playerOut });
   const overDone = legal && inn.legalBalls % 6 === 0;
   if (overDone) [inn.striker, inn.nonStriker] = [inn.nonStriker, inn.striker];
   inn.bowler = ball.bowler;
+  if (overDone && inn.overRuns >= BIG_OVER) note(inn, { kind: 'bigover', runs: inn.overRuns, bowler: ball.bowler });
 
   return settleInnings(state, inn, overDone);
 }
 
-function leaveCrease(inn, name) {
+const BIG_OVER = 15;
+
+/** Adds a moment, stamped with the over and score it happened at. */
+const note = (inn, moment) => inn.moments.push({ ...moment, at: oversText(inn.legalBalls), score: `${inn.runs}/${inn.wickets}` });
+
+/** Fifties, hundreds, team fifties and big stands: whichever this ball carried past. */
+function noteMilestones(inn, batter, before) {
+  for (const [mark, kind] of [[50, 'fifty'], [100, 'hundred']]) {
+    if (before.runs < mark && batter.runs >= mark) note(inn, { kind, player: batter.name, balls: batter.balls });
+  }
+  if (Math.floor(inn.runs / 50) > Math.floor(before.total / 50)) note(inn, { kind: 'team', runs: Math.floor(inn.runs / 50) * 50 });
+  if (before.stand < 50 && inn.partnership.runs >= 50) {
+    note(inn, { kind: 'partnership', runs: inn.partnership.runs, pair: inn.partnership.pair });
+  }
+}
+
+function leaveCrease(inn, name, wicket = null) {
   if (inn.striker === name) inn.striker = null;
   if (inn.nonStriker === name) inn.nonStriker = null;
+  if (inn.partnership.runs || inn.partnership.balls) inn.partnerships.push({ ...inn.partnership, wicket });
   inn.partnership = { runs: 0, balls: 0 };
 }
 
@@ -203,7 +227,7 @@ function fallOfWicket(inn, name, howOut) {
   out.howOut = howOut;
   inn.wickets += 1;
   inn.fallOfWickets.push({ wicket: inn.wickets, runs: inn.runs, overs: oversText(inn.legalBalls), player: name });
-  leaveCrease(inn, name);
+  leaveCrease(inn, name, inn.wickets);
 }
 
 /** Brings the figures up to date and decides whether the innings, or the match, is over. */

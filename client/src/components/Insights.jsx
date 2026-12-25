@@ -5,6 +5,7 @@ import { MAX_OVERS } from '../../../shared/scorecard.js';
 import { team } from '../lib/teams.js';
 import { overByOver, strikeRate } from '../lib/cricket.js';
 import { Avatar, Crest, Empty } from './ui.jsx';
+import { Moments, Stands } from './Stands.jsx';
 import { t } from '../i18n/index.js';
 
 function useWidth() {
@@ -275,8 +276,10 @@ export function Insights({ state, balls }) {
               <PerOver series={series} width={width - 34} />
             </section>
           )}
+          <Stands state={state} />
           <Compare state={state} balls={balls} />
           <Performers state={state} />
+          <Moments state={state} />
         </>
       )}
     </div>

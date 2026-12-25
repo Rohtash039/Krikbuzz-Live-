@@ -3,6 +3,7 @@ import { ClipboardList, Share2 } from 'lucide-react';
 import { team } from '../lib/teams.js';
 import { strikeRate } from '../lib/cricket.js';
 import { Crest, Empty } from './ui.jsx';
+import { ShareImage } from './ShareImage.jsx';
 import { t } from '../i18n/index.js';
 import { howOut, resultText } from '../i18n/cricket.js';
 
@@ -93,6 +94,7 @@ export function Scorecard({ state, notify }) {
             </button>
           ))}
         </div>
+        <ShareImage state={state} notify={notify} />
         <button type="button" className="btn btn-sm" onClick={() => share(state, notify)}>
           <Share2 size={15} aria-hidden="true" /> {t('common.share')}
         </button>

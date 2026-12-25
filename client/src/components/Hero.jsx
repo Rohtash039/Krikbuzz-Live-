@@ -7,6 +7,7 @@ import { inningsName, outcomeText, resultText } from '../i18n/cricket.js';
 import { team } from '../lib/teams.js';
 import { partnershipPair, projected, strikeRate } from '../lib/cricket.js';
 import { Chip, Crest } from './ui.jsx';
+import { WinEstimate } from './WinEstimate.jsx';
 
 /** Screen readers hear the moments that matter, not all thirty balls a minute. */
 function announcement(inn, ball) {
@@ -143,6 +144,7 @@ export function Hero({ state, lastBall, liveFrom, lastOutcome, compact, onShare 
       {!compact && (
         <div className="hero-detail">
           <Moment ball={lastBall} liveFrom={liveFrom} />
+          <WinEstimate state={state} />
           <dl className="stats">
             {state.result ? <Stat label={t('hero.ballsToSpare')} value={inn.ballsRemaining} />
               : chasing ? <Stat label={t('hero.requiredRate')} value={inn.requiredRate.toFixed(2)} />

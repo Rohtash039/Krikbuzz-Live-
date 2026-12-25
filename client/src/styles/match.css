@@ -97,3 +97,20 @@ tr.notout th small { color: var(--accent); }
 .performers article > div small { display: block; font-weight: 500; }
 .performers small { color: var(--muted); font-size: .75rem; }
 .performers article > strong { display: block; font-size: 1.6rem; font-weight: 850; letter-spacing: -.03em; line-height: 1.1; }
+
+.estimate { margin-top: .9rem; }
+.estimate-bar { display: flex; gap: 2px; height: 10px; margin: .35rem 0; }
+.estimate-bar span { border-radius: 4px; min-width: 4px; }
+.estimate-key { display: flex; justify-content: space-between; font-size: .86rem; margin: 0; }
+.estimate .hint { margin: .2rem 0 0; }
+.bars { display: grid; gap: .55rem; margin: .4rem 0 .8rem; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .5rem; align-items: baseline; }
+.bars-name { font-weight: 600; font-size: .86rem; overflow-wrap: anywhere; }
+.bars-detail { color: var(--muted); font-size: .78rem; text-align: right; }
+.bars-track { grid-column: 1 / -1; height: 8px; }
+.bars-track i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
+.moments li { display: flex; flex-direction: column; padding: .45rem 0 .45rem .7rem; border-left: 3px solid var(--team); margin-bottom: .35rem; }
+.moments-at { color: var(--muted); font-size: .75rem; }
+.moments-wicket { color: var(--bad); font-weight: 600; }
+.scoreimage { display: block; width: 100%; height: auto; margin-bottom: .75rem; border-radius: var(--r-sm); border: 1px solid var(--line); }
+.dialog-body .btn.wide { margin-bottom: .5rem; }

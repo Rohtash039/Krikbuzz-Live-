@@ -289,7 +289,7 @@ matchRoutes.post('/:id/push', pushByAddress, channel, async (req, res) => {
 });
 
 matchRoutes.post('/:id/push/preferences', pushByAddress, async (req, res) => {
-  const found = await preferences(req.body);
+  const found = await preferences(req.match?.id ?? req.record.id, req.body);
   if (!found) throw new HttpError(404, 'Not found');
   res.json(found);
 });

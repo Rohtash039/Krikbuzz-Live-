@@ -3,7 +3,7 @@
 import { outcomeOf } from '../../../shared/scorecard.js';
 import { notificationText } from '../../../shared/notify-text.js';
 import { query } from '../db/pool.js';
-import { claim, complete, enqueue } from './jobs.js';
+import { claim, complete, enqueue, retry } from './jobs.js';
 import { sendPush } from '../push.js';
 
 export const BATCH = 200;
@@ -98,7 +98,12 @@ async function handle(job, send) {
 
 export async function deliverNotifications({ send = sendPush } = {}) {
   for (const job of await claim('notify', 5)) {
-    await handle(job.payload, send);
-    await complete([job.id]);
+    try {
+      await handle(job.payload, send);
+      await complete([job.id]);
+    } catch (err) {
+      console.error('notifications:', err.message);
+      await retry([job.id], err.message, { maxAttempts: 3, baseMs: RETRY_MS });
+    }
   }
 }

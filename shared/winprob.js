@@ -9,7 +9,7 @@ const TOTAL = Object.values(MODEL).reduce((a, b) => a + b, 0);
 const RUNS = [0, 1, 2, 3, 4, 6].map((r) => [r, MODEL[r] / TOTAL]);
 const WICKET = MODEL.wicket / TOTAL;
 const EXTRA = MODEL.extra / TOTAL; // a wide or no-ball: one run, and the ball is bowled again
-const CAP = 500; // runs beyond this are not worth telling apart
+const CAP = 400; // runs beyond this are not worth telling apart
 const WICKETS = 10;
 
 const tables = new Map(); // balls -> { chase, total }

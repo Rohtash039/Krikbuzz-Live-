@@ -133,3 +133,36 @@ test('an alert that has waited too long is dropped', async () => {
   assert.deepEqual(await deliver(), []);
   assert.deepEqual(await jobs(), []);
 });
+
+test('a time zone is only kept if the database can use it, and one bad job strands no others', async () => {
+  const zone = (tz) => subscribe('zone', { quiet: { from: 0, to: 60, tz } }).then((r) => r.status);
+  assert.equal(await zone('+05:30'), 400);
+  assert.equal(await zone('Etc/Nowhere'), 400);
+  assert.equal(await zone('Asia/Calcutta'), 201, 'the old name browsers still report');
+  await clear();
+  await subscribe('ok');
+  await sql(url, `INSERT INTO jobs (kind, payload) VALUES ('notify', $1)`, [JSON.stringify({ matchId: 'demo', kind: 'wicket', at: Date.now() })]);
+  await bowl({ wicket: true });
+  const sent = [];
+  await deliverNotifications({ send: async (sub) => { sent.push(sub.endpoint); } });
+  assert.equal(sent.length, 1, 'the good job after the broken one');
+  await clear();
+});
+
+test('leaving "this match" unticked on another match keeps the one already followed', async () => {
+  await sql(url, `INSERT INTO matches (id, name, source, status) VALUES ('other', 'Other', 'manual', 'live')`);
+  assert.equal((await subscribe('two')).status, 201);
+  const prefs = (match) => server.call(`/api/matches/${match}/push/preferences`, { body: { endpoint: endpoint('two'), keys } });
+  await waitForMatch('other');
+  assert.equal((await prefs('demo')).body.followMatch, true);
+  assert.equal((await prefs('other')).body.followMatch, false, 'it is the demo that is followed');
+  assert.equal((await subscribe('two', { followMatch: false, events: ['result'] }, 'other')).status, 201);
+  assert.equal((await prefs('demo')).body.followMatch, true);
+  assert.equal((await subscribe('two', { followMatch: false, events: ['result'] }, 'demo')).status, 201);
+  assert.equal((await prefs('demo')).body.followMatch, false);
+  await clear();
+});
+
+async function waitForMatch(id) {
+  for (let i = 0; i < 40 && (await server.call(`/api/matches/${id}`)).status !== 200; i++) await new Promise((r) => setTimeout(r, 100));
+}

@@ -134,9 +134,11 @@ test('moderators ban fans for up to a week, never staff, and never for good', as
   assert.equal((await ban(pest.id, { hours: 24 })).status, 200);
   assert.equal((await say(pest, 'hello')).status, 403);
   assert.equal((await as(mod)('DELETE', `/api/moderation/users/${pest.id}/ban`)).status, 200);
-  // A permanent ban is the admins' to lift.
-  await sql(url, `UPDATE users SET banned_until = 'infinity' WHERE id = $1`, [pest.id]);
-  assert.equal((await as(mod)('DELETE', `/api/moderation/users/${pest.id}/ban`)).status, 403);
+  // A permanent ban, or one longer than a moderator could give, is the admins' to lift.
+  for (const until of [`'infinity'`, `now() + interval '30 days'`]) {
+    await sql(url, `UPDATE users SET banned_until = ${until} WHERE id = $1`, [pest.id]);
+    assert.equal((await as(mod)('DELETE', `/api/moderation/users/${pest.id}/ban`)).status, 403, until);
+  }
 });
 
 test('slow mode is off until a moderator turns it on, then holds on every instance', async () => {

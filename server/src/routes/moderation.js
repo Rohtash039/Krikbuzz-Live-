@@ -22,7 +22,10 @@ const within = (value, min, max, message) => {
 /** The person acted on. Staff are dealt with by admins, through roles. */
 async function fanFrom(value) {
   const id = idFrom(value);
-  const { rows: [user] } = await query('SELECT role, banned_until::text AS banned FROM users WHERE id = $1', [id]);
+  const { rows: [user] } = await query(
+    `SELECT role, banned_until::text AS banned,
+            (banned_until > now() + make_interval(hours => $2)) IS TRUE AS "longBan"
+       FROM users WHERE id = $1`, [id, MAX_BAN_HOURS]);
   if (!user) throw new HttpError(404, 'User not found');
   if (STAFF.includes(user.role)) throw new HttpError(403, 'Staff cannot be muted or banned here');
   return { id, ...user };
@@ -78,8 +81,8 @@ staffRoute(moderationRoutes, 'post', '/users/:userId/ban', { action: 'user.ban',
 });
 
 staffRoute(moderationRoutes, 'delete', '/users/:userId/ban', { action: 'user.unban', roles }, async (req) => {
-  const { id, banned } = await fanFrom(req.params.userId);
-  if (banned === 'infinity') throw new HttpError(403, 'Only an admin can lift a permanent ban');
+  const { id, longBan } = await fanFrom(req.params.userId);
+  if (longBan) throw new HttpError(403, 'Only an admin can lift a ban that long');
   await query('UPDATE users SET banned_until = NULL WHERE id = $1', [id]);
   await changed({ userId: id });
   return { body: { ok: true }, target: `user:${id}` };

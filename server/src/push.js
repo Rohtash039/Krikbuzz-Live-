@@ -51,10 +51,9 @@ async function preferencesFrom(body, matchId) {
   }
   if (quiet) {
     const minute = (v) => Number.isInteger(v) && v >= 0 && v < 1440;
-    let zone = false;
-    try {
-      zone = typeof quiet.tz === 'string' && Boolean(new Intl.DateTimeFormat('en', { timeZone: quiet.tz }));
-    } catch { /* not a time zone */ }
+    // Postgres does the arithmetic when sending, so it must be a zone Postgres knows.
+    const zone = typeof quiet.tz === 'string'
+      && (await query('SELECT 1 FROM pg_timezone_names WHERE name = $1', [quiet.tz])).rowCount > 0;
     if (!minute(quiet.from) || !minute(quiet.to) || !zone) fail('Quiet hours need a start, an end and a time zone');
   }
   return {
@@ -69,18 +68,21 @@ export async function subscribe(matchId, sub, userId = null) {
   const { rowCount } = await query(
     `INSERT INTO push_subscriptions (endpoint, match_id, data, user_id, events, teams, quiet_from, quiet_to, tz, lang)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     ON CONFLICT (endpoint) DO UPDATE SET match_id = EXCLUDED.match_id, data = EXCLUDED.data,
+     ON CONFLICT (endpoint) DO UPDATE SET data = EXCLUDED.data,
+       -- Unticked on a match other than the one followed: keep following that one.
+       match_id = CASE WHEN EXCLUDED.match_id IS NULL AND push_subscriptions.match_id <> $11
+                       THEN push_subscriptions.match_id ELSE EXCLUDED.match_id END,
        user_id = COALESCE(EXCLUDED.user_id, push_subscriptions.user_id), events = EXCLUDED.events,
        teams = EXCLUDED.teams, quiet_from = EXCLUDED.quiet_from, quiet_to = EXCLUDED.quiet_to,
        tz = EXCLUDED.tz, lang = EXCLUDED.lang
      WHERE push_subscriptions.data->'keys'->>'auth' = EXCLUDED.data->'keys'->>'auth'`,
-    [sub.endpoint, p.match, { endpoint: sub.endpoint, keys: sub.keys }, userId, p.events, p.teams, p.from, p.to, p.tz, p.lang],
+    [sub.endpoint, p.match, { endpoint: sub.endpoint, keys: sub.keys }, userId, p.events, p.teams, p.from, p.to, p.tz, p.lang, matchId],
   );
   if (!rowCount) throw new HttpError(403, NOT_YOURS);
 }
 
 /** The saved choices, for the browser that holds the subscription. Null if there is none. */
-export async function preferences(sub) {
+export async function preferences(matchId, sub) {
   if (typeof sub?.endpoint !== 'string' || typeof sub.keys?.auth !== 'string') {
     throw new HttpError(400, 'Invalid push subscription');
   }
@@ -90,7 +92,7 @@ export async function preferences(sub) {
   if (!row) return null;
   if (row.auth !== sub.keys.auth) throw new HttpError(403, NOT_YOURS);
   return {
-    events: row.events, teams: row.teams, followMatch: row.match_id !== null, lang: row.lang,
+    events: row.events, teams: row.teams, followMatch: row.match_id === matchId, lang: row.lang,
     quiet: row.quiet_from === null ? null : { from: row.quiet_from, to: row.quiet_to, tz: row.tz },
   };
 }

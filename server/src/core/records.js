@@ -24,7 +24,8 @@ export const summaryOf = (row) => ({
   teams: [row.teamA, row.teamB].filter(Boolean),
   score: scoreOf(row.scorecard),
   result: row.result,
-  outcome: outcomeOf(row.scorecard),
+  // A match called off before the toss has no scorecard to say so.
+  outcome: outcomeOf(row.scorecard) ?? (row.status === 'abandoned' ? { key: 'abandoned' } : null),
   winner: row.winner,
   openPrediction: null,
   venue: row.venue,

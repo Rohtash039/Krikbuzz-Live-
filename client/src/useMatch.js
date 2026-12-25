@@ -131,7 +131,6 @@ export function useMatch(id) {
         if (closed) return;
         setStatus('reconnecting');
         patch(() => ({ liveFrom: Infinity, receivedAt })); // replayed balls must not animate
-        if (!navigator.onLine) return; // the "online" event will reconnect
         timer = setTimeout(connect, delay + Math.random() * 500);
         delay = Math.min(delay * 2, 8000);
       };

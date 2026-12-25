@@ -744,7 +744,7 @@ export default {
   'error.muteRange': 'मिनट 1 से {max} के बीच होने चाहिए',
   'error.banRange': 'घंटे 1 से {max} के बीच होने चाहिए',
   'error.staffTarget': 'स्टाफ़ को यहाँ म्यूट या प्रतिबंधित नहीं किया जा सकता',
-  'error.permanentBan': 'स्थायी प्रतिबंध केवल एडमिन हटा सकते हैं',
+  'error.longBan': 'इतना लंबा प्रतिबंध केवल एडमिन हटा सकते हैं',
   'error.slowRange': 'सेकंड 0 से {max} के बीच होने चाहिए',
   'error.alertKinds': 'कम से कम एक तरह की सूचना चुनें',
   'error.unknownTeam': 'अज्ञात टीम',

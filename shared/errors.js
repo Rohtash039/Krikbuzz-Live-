@@ -95,7 +95,7 @@ export const ERRORS = {
   muteRange: 'minutes must be from 1 to {max}',
   banRange: 'hours must be from 1 to {max}',
   staffTarget: 'Staff cannot be muted or banned here',
-  permanentBan: 'Only an admin can lift a permanent ban',
+  longBan: 'Only an admin can lift a ban that long',
   slowRange: 'seconds must be from 0 to {max}',
   alertKinds: 'Choose at least one kind of alert',
   unknownTeam: 'Unknown team',

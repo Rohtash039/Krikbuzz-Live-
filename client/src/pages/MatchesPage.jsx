@@ -44,8 +44,14 @@ function Section({ title, Icon, empty, children }) {
   );
 }
 
+const SAVED = 'match-list';
+const lastList = () => {
+  try { return JSON.parse(localStorage.getItem(SAVED)); } catch { return null; }
+};
+
 export function MatchesPage() {
-  const [data, setData] = useState(null);
+  const [data, setData] = useState(() => lastList()?.data ?? null);
+  const [loadedAt, setLoadedAt] = useState(() => lastList()?.at ?? null);
   const [failed, setFailed] = useState(false);
   const [older, setOlder] = useState({ matches: [], next: undefined });
   const [attempt, setAttempt] = useState(0);
@@ -54,7 +60,13 @@ export function MatchesPage() {
     document.title = `${t('matches.title')} · Krikbuzz Live`;
     let closed = false;
     const load = () => document.visibilityState === 'visible' && api('/matches').then(
-      (body) => !closed && (setData(body), setFailed(false)),
+      (body) => {
+        if (closed) return;
+        setData(body);
+        setLoadedAt(Date.now());
+        setFailed(false);
+        try { localStorage.setItem(SAVED, JSON.stringify({ data: body, at: Date.now() })); } catch { /* storage full or blocked */ }
+      },
       () => !closed && setFailed(true));
     load();
     const timer = setInterval(load, REFRESH_MS);
@@ -86,7 +98,12 @@ export function MatchesPage() {
           </button>
         )}>{t('matches.check')}</Empty>
       )}
-      {failed && data && <p className="error" role="alert">{t('matches.stale')}</p>}
+      {failed && data && (
+        <p className="error" role="alert">
+          {t('matches.stale')}
+          {loadedAt && ` ${t('offline.updated', { time: new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(loadedAt) })}`}
+        </p>
+      )}
       {!data && !failed && (
         <div className="skeleton" role="status" aria-label={t('matches.loading')}>
           <div className="bone" /><div className="bone" /><div className="bone" />

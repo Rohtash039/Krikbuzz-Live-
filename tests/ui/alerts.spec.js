@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { ADMIN } from '../helpers/server.js';
 
 // No push service in a test browser: stand one in for the browser's side. The server is real.
 const fakePush = () => {
@@ -36,6 +37,18 @@ test('choose alerts, see them kept, and turn them off', async ({ page }) => {
   await expect(dialog.getByLabel('Results')).toBeChecked();
   await expect(dialog.getByLabel('Delhi Falcons')).toBeChecked();
   await expect(dialog.getByLabel('From')).toHaveValue('22:00');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+
+  // Where a match has ended there is nothing to choose, only a way to stop.
+  const { token } = await (await page.request.post('/api/auth/login', { data: ADMIN })).json();
+  const headers = { authorization: `Bearer ${token}` };
+  const { teams } = await (await page.request.get('/api/teams')).json();
+  const { id } = await (await page.request.post('/api/admin/matches', { headers, data: { teamAId: teams[2].id, teamBId: teams[3].id } })).json();
+  await page.request.patch(`/api/admin/matches/${id}`, { headers, data: { action: 'abandon' } });
+  await page.goto(`/matches/${id}`);
+  await bell.click();
+  await expect(dialog.getByRole('button', { name: 'Turn alerts off' })).toBeVisible(); // loaded
+  await expect(dialog.getByRole('button', { name: 'Save alerts' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Turn alerts off' }).click();
-  await expect(bell).toHaveAttribute('aria-pressed', 'false');
+  await expect(bell).toHaveCount(0);
 });

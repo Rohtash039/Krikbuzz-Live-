@@ -65,3 +65,27 @@ test('a page whose code cannot be fetched says so and offers a reload', async ({
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
   await context.close();
 });
+
+test('a dropped connection is retried even if the browser wrongly thinks it is offline', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'onLine', { get: () => false }));
+  let connections = 0;
+  await page.routeWebSocket(/\/ws/, (socket) => {
+    connections++;
+    const server = socket.connectToServer();
+    if (connections === 1) setTimeout(() => { server.close(); socket.close(); }, 500);
+  });
+  await page.goto('/');
+  await expect.poll(() => connections, { timeout: 8000 }).toBeGreaterThan(1);
+});
+
+test('the match list says it is old when it cannot be fetched, even after a reload', async ({ browser }) => {
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.goto('/matches');
+  await expect(page.getByRole('heading', { name: 'Live now' })).toBeVisible();
+  await page.route('**/api/matches', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByText(/may be out of date.*Last updated \d/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Live now' })).toBeVisible();
+  await context.close();
+});

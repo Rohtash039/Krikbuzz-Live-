@@ -138,7 +138,8 @@ export function Alerts({ notify, open = true }) {
       <Dialog open={showing} onClose={() => setShowing(false)} labelledBy="alerts-title">
         <h2 id="alerts-title">{t('alerts.title')}</h2>
         {message && <p className={message.bad ? 'error' : 'note'} role={message.bad ? 'alert' : 'status'}>{message.text}</p>}
-        {showing && saved && <Choices saved={saved} teams={teams} busy={busy} onSave={save} onOff={sub ? off : null} />}
+        {showing && saved && open && <Choices saved={saved} teams={teams} busy={busy} onSave={save} onOff={sub ? off : null} />}
+        {showing && saved && !open && <button type="button" className="btn wide" disabled={busy} onClick={off}>{t('alerts.off')}</button>}
       </Dialog>
     </>
   );

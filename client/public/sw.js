@@ -51,7 +51,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== location.origin) return;
   if (request.mode === 'navigate') event.respondWith(networkFirst(request, '/'));
   else if (url.pathname.startsWith('/assets/')) event.respondWith(cacheFirst(request));
-  else if (url.pathname === '/api/matches' || /^\/api\/matches\/[^/]+\/(summaries|leaderboard)$/.test(url.pathname)) {
+  else if (/^\/api\/matches\/[^/]+\/(summaries|leaderboard)$/.test(url.pathname)) {
     event.respondWith(networkFirst(request));
   }
 });

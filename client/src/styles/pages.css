@@ -97,3 +97,12 @@ a.btn-primary { color: var(--on-accent); }
 .report { display: flex; flex-direction: column; gap: .5rem; }
 .reported { overflow-wrap: anywhere; font-weight: 600; }
 .rows select { width: auto; margin: .3rem 0; }
+
+.foot { grid-column: 1 / -1; display: flex; justify-content: center; gap: 1.25rem; margin-top: 1.5rem; font-size: .8rem; }
+.foot a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--muted); }
+.legal h3 { margin: 1.25rem 0 .4rem; }
+.legal p, .legal ul { margin: .4rem 0; }
+.legal ul { padding-left: 1.2rem; list-style: disc; }
+.draft { margin: .5rem 0; padding: .7rem .9rem; border-radius: var(--r-sm); border: 1px solid var(--warn); color: var(--warn); font-size: .85rem; }
+.legal-links { display: flex; justify-content: center; gap: 1.25rem; font-size: .8rem; }
+.legal-links a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; color: var(--muted); }

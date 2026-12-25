@@ -2,6 +2,7 @@
 import { TEAM_STYLES } from '../../../shared/teams.js';
 import { query } from '../db/pool.js';
 import { TEAMS } from '../sim/players.js';
+import { COMPETITION } from '../../../shared/brand.js';
 
 /** Adds anything missing; never changes what an admin has edited. */
 export async function seedCatalogue() {
@@ -16,4 +17,11 @@ export async function seedCatalogue() {
        ON CONFLICT (team_id, name) DO NOTHING`,
       [name, squad]);
   }
+}
+
+/** The demo's name and its league are stored; after a rename they are brought up to date. */
+export async function applyBrand() {
+  await query(`UPDATE matches SET name = $1 WHERE id = 'demo' AND name <> $1`, [COMPETITION]);
+  // Only the demo's league has seasons.
+  await query('UPDATE tournaments SET name = $1 WHERE season IS NOT NULL AND name <> $1', [COMPETITION]);
 }

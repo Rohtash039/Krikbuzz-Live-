@@ -4,13 +4,14 @@ import { Avatar } from '../components/ui.jsx';
 import { Link } from '../lib/router.jsx';
 import { Loaded, Stats, useResource } from '../lib/resource.jsx';
 import { t } from '../i18n/index.js';
+import { pageTitle } from '../lib/title.js';
 
 const overs = (balls) => `${Math.floor(balls / 6)}.${balls % 6}`;
 
 export function PlayerPage({ id }) {
   const resource = useResource(`/players/${id}`);
   const name = resource.data?.player.name;
-  useEffect(() => { document.title = `${name ?? t('player.title')} · Krikbuzz Live`; }, [name]);
+  useEffect(() => { document.title = pageTitle(name ?? t('player.title')); }, [name]);
 
   return (
     <Frame subtitle={name && <span translate="no">{name}</span>} className="page">

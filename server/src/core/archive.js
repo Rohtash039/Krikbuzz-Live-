@@ -3,8 +3,7 @@
 import { buildState, winnerOf } from '../../../shared/scorecard.js';
 import { query, transaction } from '../db/pool.js';
 import { FIXTURES, TEAMS, fixtureFor } from '../sim/players.js';
-
-export const LEAGUE = 'Krikbuzz Premier T20';
+import { COMPETITION } from '../../../shared/brand.js';
 
 /** The demo league's season for a run, or null if those teams were not on the schedule then. */
 async function seasonOf(client, run, [a, b]) {
@@ -13,7 +12,7 @@ async function seasonOf(client, run, [a, b]) {
   const { rows: [row] } = await client.query(
     `INSERT INTO tournaments (name, season) VALUES ($1, $2)
      ON CONFLICT (name, season) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
-    [LEAGUE, Math.floor((run - 1) / FIXTURES.length) + 1]);
+    [COMPETITION, Math.floor((run - 1) / FIXTURES.length) + 1]);
   return row.id;
 }
 

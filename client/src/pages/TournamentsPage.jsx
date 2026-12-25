@@ -5,13 +5,14 @@ import { Link } from '../lib/router.jsx';
 import { Loaded, useResource } from '../lib/resource.jsx';
 import { MatchCard } from './MatchesPage.jsx';
 import { t } from '../i18n/index.js';
+import { pageTitle } from '../lib/title.js';
 
 const title = (x) => (x.season ? t('tour.season', { name: x.name, number: x.season }) : x.name);
 
 export function TournamentsPage() {
   const tournaments = useResource('/tournaments');
   const teams = useResource('/teams');
-  useEffect(() => { document.title = `${t('tour.title')} · Krikbuzz Live`; });
+  useEffect(() => { document.title = pageTitle(t('tour.title')); });
 
   return (
     <Frame subtitle={t('tour.title')} className="page">
@@ -44,7 +45,7 @@ export function TournamentsPage() {
 export function TournamentPage({ id }) {
   const resource = useResource(`/tournaments/${id}`);
   const name = resource.data && title(resource.data.tournament);
-  useEffect(() => { document.title = `${name ?? t('tour.one')} · Krikbuzz Live`; }, [name]);
+  useEffect(() => { document.title = pageTitle(name ?? t('tour.one')); }, [name]);
 
   return (
     <Frame subtitle={name} className="page">

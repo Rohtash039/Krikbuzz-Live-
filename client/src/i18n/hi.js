@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.js';
 // Hindi. Written without a fluent reviewer: have one read it before relying on it.
 export default {
   'common.loading': 'लोड हो रहा है',
@@ -13,7 +14,7 @@ export default {
   'common.wentWrong': 'कुछ गड़बड़ हो गई',
   'common.overNumber': 'ओवर {over}',
   'common.runs': { one: '{count} रन', other: '{count} रन' },
-  'common.competition': 'क्रिकबज़ प्रीमियर T20',
+  'common.competition': `${BRAND.nameHi} प्रीमियर T20`,
   'common.matchNumber': 'मैच {number}',
   'language.switch': 'English',
   'language.label': 'Switch language to English',
@@ -37,7 +38,7 @@ export default {
   'how.retiredOut': 'रिटायर्ड आउट',
   'how.timedOut': 'टाइम्ड आउट',
   'how.notOut': 'नाबाद',
-  'nav.title': 'क्रिकबज़ लाइव मैच सेंटर',
+  'nav.title': `${BRAND.nameHi} लाइव मैच सेंटर`,
   'nav.matches': 'मैच',
   'nav.profile': 'प्रोफ़ाइल',
   'nav.admin': 'एडमिन',
@@ -648,7 +649,7 @@ export default {
   'image.alt': 'स्कोरकार्ड: {summary}',
   'app.updateReady': 'नया संस्करण तैयार है।',
   'app.reload': 'दोबारा लोड करें',
-  'app.install': 'तेज़ स्कोर के लिए क्रिकबज़ को होम स्क्रीन पर जोड़ें।',
+  'app.install': `तेज़ स्कोर के लिए ${BRAND.nameHi} को होम स्क्रीन पर जोड़ें।`,
   'app.installButton': 'इंस्टॉल करें',
   'app.iosSteps': 'iPhone या iPad पर इंस्टॉल करने के लिए: Share दबाएँ, फिर “Add to Home Screen”।',
   'app.dismiss': 'अभी नहीं',
@@ -781,4 +782,8 @@ export default {
   'error.missing': '{what} नहीं मिला',
   'error.range': '{what} {min} से {max} के बीच होना चाहिए',
   'error.required': '{what} ज़रूरी है ({max} अक्षर तक)',
+  'legal.about': 'शर्तें और गोपनीयता',
+  'legal.terms': 'उपयोग की शर्तें',
+  'legal.privacy': 'गोपनीयता नीति',
+  'legal.draft': 'मसौदा। किसी वकील ने अभी इसकी समीक्षा नहीं की है, और [कोष्ठक] वाले हिस्से भरे नहीं गए हैं। पूरा पाठ अंग्रेज़ी में है।',
 };

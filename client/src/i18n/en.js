@@ -1,3 +1,4 @@
+import { BRAND } from '../../../shared/brand.js';
 // English. The same keys and placeholders are in hi.js.
 import { ERRORS } from '../../../shared/errors.js';
 
@@ -15,7 +16,7 @@ export default {
   'common.wentWrong': 'Something went wrong',
   'common.overNumber': 'Over {over}',
   'common.runs': { one: '{count} run', other: '{count} runs' },
-  'common.competition': 'Krikbuzz Premier T20',
+  'common.competition': `${BRAND.name} Premier T20`,
   'common.matchNumber': 'Match {number}',
   'language.switch': 'हिन्दी',
   'language.label': 'भाषा हिन्दी में बदलें',
@@ -39,7 +40,7 @@ export default {
   'how.retiredOut': 'retired out',
   'how.timedOut': 'timed out',
   'how.notOut': 'not out',
-  'nav.title': 'Krikbuzz Live match centre',
+  'nav.title': `${BRAND.name} Live match centre`,
   'nav.matches': 'Matches',
   'nav.profile': 'Profile',
   'nav.admin': 'Admin',
@@ -650,7 +651,7 @@ export default {
   'image.alt': 'Scorecard: {summary}',
   'app.updateReady': 'A new version is ready.',
   'app.reload': 'Reload',
-  'app.install': 'Add Krikbuzz to your home screen for quicker scores.',
+  'app.install': `Add ${BRAND.name} to your home screen for quicker scores.`,
   'app.installButton': 'Install',
   'app.iosSteps': 'To install on iPhone or iPad: tap Share, then “Add to Home Screen”.',
   'app.dismiss': 'Not now',
@@ -659,4 +660,8 @@ export default {
   'offline.updated': 'Last updated {time}.',
   // Server errors by code: the English is the server's own wording.
   ...Object.fromEntries(Object.entries(ERRORS).map(([code, message]) => [`error.${code}`, message])),
+  'legal.about': 'Terms and privacy',
+  'legal.terms': 'Terms of use',
+  'legal.privacy': 'Privacy policy',
+  'legal.draft': 'Draft. A lawyer has not reviewed this yet, and the parts in [brackets] are not filled in.',
 };

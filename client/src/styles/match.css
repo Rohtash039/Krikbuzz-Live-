@@ -1,6 +1,6 @@
 /* Commentary, scorecard and charts. */
 .feed > .segmented { margin-bottom: .75rem; }
-.result-card { display: flex; align-items: center; gap: .6rem; padding: 1rem; margin-bottom: .75rem; border-radius: var(--r); background: linear-gradient(100deg, #c3f53c2e, var(--surface)); border: 1px solid #c3f53c55; font-weight: 800; }
+.result-card { display: flex; align-items: center; gap: .6rem; padding: 1rem; margin-bottom: .75rem; border-radius: var(--r); background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 18%, transparent), var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 33%, transparent); font-weight: 800; }
 .result-card svg { color: var(--accent); flex: none; }
 
 .overblock { margin-bottom: .75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
@@ -21,8 +21,8 @@
 .ball-six .ball-flag { color: #bfa3ff; }
 .ball-four { background: linear-gradient(90deg, #2563eb20, transparent 70%); box-shadow: inset 3px 0 var(--four); }
 .ball-four .ball-flag { color: #8cb6ff; }
-.ai { display: inline-flex; align-items: center; gap: .2rem; padding: 0 .35rem; border-radius: 5px; border: 1px solid #c3f53c66; color: var(--accent); font-size: .75rem; font-weight: 800; }
-@keyframes arrive { from { opacity: 0; transform: translateY(-12px); background-color: #c3f53c22; } }
+.ai { display: inline-flex; align-items: center; gap: .2rem; padding: 0 .35rem; border-radius: 5px; border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); color: var(--accent); font-size: .75rem; font-weight: 800; }
+@keyframes arrive { from { opacity: 0; transform: translateY(-12px); background-color: color-mix(in srgb, var(--accent) 13%, transparent); } }
 
 .summary { margin-bottom: .75rem; padding: 1rem; border-radius: var(--r); border: 1px solid color-mix(in srgb, var(--team) 45%, transparent); background: linear-gradient(140deg, color-mix(in srgb, var(--team) 20%, var(--surface)), var(--surface) 65%); }
 .summary header { display: flex; gap: .75rem; align-items: center; margin-bottom: .7rem; }

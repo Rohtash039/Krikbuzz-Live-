@@ -11,6 +11,7 @@ import { leaveAllLeagues } from '../core/leagues.js';
 import { lockBoards, forgetFan } from '../core/totals.js';
 import { idFrom } from './admin.js';
 import { check, Rename } from '../schemas.js';
+import { SLUG } from '../../../shared/brand.js';
 
 export const meRoutes = Router();
 meRoutes.use(requireAuth);
@@ -77,7 +78,7 @@ meRoutes.get('/export', async (req, res) => {
     `SELECT id, email, name, role, created_at AS "createdAt", email_verified_at AS "emailVerifiedAt",
             banned_until AS "bannedUntil",
             muted_until AS "mutedUntil" FROM users WHERE id = $1`);
-  res.set('Content-Disposition', 'attachment; filename="krikbuzz-my-data.json"').json({
+  res.set('Content-Disposition', `attachment; filename="${SLUG}-my-data.json"`).json({
     exportedAt: new Date().toISOString(),
     account,
     predictions: await rows(

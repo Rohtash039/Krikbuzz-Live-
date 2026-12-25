@@ -4,12 +4,13 @@ import { api, deleteAccount, updateUser } from '../api.js';
 import { Dialog } from './Dialog.jsx';
 import { PasswordField } from './PasswordField.jsx';
 import { t } from '../i18n/index.js';
+import { SLUG } from '../../../shared/brand.js';
 
 async function download() {
   const data = await api('/me/export');
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-  link.download = 'krikbuzz-my-data.json';
+  link.download = `${SLUG}-my-data.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }

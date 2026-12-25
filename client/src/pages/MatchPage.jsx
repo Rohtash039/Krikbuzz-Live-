@@ -21,6 +21,7 @@ import { MatchControl } from '../components/MatchControl.jsx';
 import { Crest, Empty, Tabs } from '../components/ui.jsx';
 import { NotFound } from './NotFound.jsx';
 import { locale, t } from '../i18n/index.js';
+import { pageTitle } from '../lib/title.js';
 
 const MATCH_TABS = [{ id: 'live', Icon: Radio }, { id: 'scorecard', Icon: ClipboardList }, { id: 'stats', Icon: ChartColumn }];
 const FAN_TABS = [{ id: 'predict', Icon: Target }, { id: 'chat', Icon: MessagesSquare }, { id: 'ask', Icon: Sparkles }];
@@ -72,8 +73,8 @@ export function MatchPage({ id }) {
   // The score in the browser tab, for fans who are looking at something else.
   useEffect(() => {
     document.title = inn
-      ? `${team(inn.battingTeam).code} ${inn.runs}/${inn.wickets} (${inn.overs}) · Krikbuzz Live`
-      : `${info?.name ?? t('tab.match')} · Krikbuzz Live`;
+      ? pageTitle(`${team(inn.battingTeam).code} ${inn.runs}/${inn.wickets} (${inn.overs})`)
+      : pageTitle(info?.name ?? t('tab.match'));
   }, [inn, info?.name]);
 
   // Phones: show the slim score once the hero has scrolled away.

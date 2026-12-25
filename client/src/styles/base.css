@@ -1,9 +1,8 @@
 /* Design tokens and primitives. One dark theme, one typeface. */
 :root {
-  --bg: #080a11; --surface: #11141d; --raised: #191d2a; --hover: #222739;
+  --surface: #11141d; --raised: #191d2a; --hover: #222739;
   --line: #ffffff14; --line-strong: #ffffff2b;
   --ink: #f3f5fa; --muted: #9aa4ba;
-  --accent: #c3f53c; --on-accent: #0a0d14;
   --wicket: #e5334f; --four: #2563eb; --six: #7c3aed; --good: #3ddc84; --warn: #ffb020; --bad: #ff7b8f;
   --r-sm: 10px; --r: 16px; --r-lg: 22px;
   --shadow: 0 10px 30px #0006;
@@ -47,7 +46,7 @@ input::placeholder { color: #737d94; }
 .btn:disabled { opacity: .55; }
 .btn-sm { min-height: 44px; padding: 0 .85rem; font-size: .82rem; }
 .btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.btn-primary:hover:not(:disabled) { background: #d4ff5c; }
+.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .wide { width: 100%; }
 .icon-btn {
   display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--muted);

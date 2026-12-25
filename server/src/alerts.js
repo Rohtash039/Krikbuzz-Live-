@@ -2,6 +2,7 @@
 // down, the likeliest cause, cannot silence it. A process that has died cannot say anything:
 // for that, point an outside monitor at /api/ready.
 import { log } from './log.js';
+import { BRAND } from '../../shared/brand.js';
 
 /**
  * Returns check(). `lastBallAt()` is when the newest ball was bowled, or null. One message when
@@ -19,10 +20,10 @@ export function ballWatch({ lastBallAt, notify, afterMs = 10_000, graceMs = 60_0
       if (down || at - alarmed < quietMs) return;
       down = true;
       alarmed = at;
-      notify(`Krikbuzz: no ball for ${Math.round(silent / 1000)} seconds`);
+      notify(`${BRAND.name}: no ball for ${Math.round(silent / 1000)} seconds`);
     } else if (down && silent <= afterMs) {
       down = false;
-      notify('Krikbuzz: balls are flowing again');
+      notify(`${BRAND.name}: balls are flowing again`);
     }
   };
 }

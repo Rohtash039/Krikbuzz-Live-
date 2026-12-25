@@ -11,7 +11,7 @@ import { forgetReads } from './reads.js';
 import { securityHeaders, noStore } from './security.js';
 import { closePools, query } from './db/pool.js';
 import { migrate } from './db/migrate.js';
-import { seedCatalogue } from './core/catalogue.js';
+import { seedCatalogue, applyBrand } from './core/catalogue.js';
 import { backfill } from './core/archive.js';
 import { seedAdmin } from './auth.js';
 import { sync, onBall, ingest, getMatch, changed, reload } from './core/store.js';
@@ -36,6 +36,7 @@ import { requests, mountOps } from './ops.js';
 import { ballWatch, alerter } from './alerts.js';
 import { lastDemoBall } from './ready.js';
 import { initTracking, track, flushTracking } from './tracking.js';
+import { SITE_NAME } from '../../shared/brand.js';
 
 const web = config.role !== 'worker';
 const worker = config.role !== 'web';
@@ -50,6 +51,7 @@ process.on('uncaughtException', (err) => {
 await initTracking(config.sentryDsn);
 await migrate();
 await seedCatalogue();
+await applyBrand();
 await backfill();
 await fillIfStale();
 await seedAdmin();
@@ -128,7 +130,7 @@ if (web) serveWeb();
 app.use(errors);
 
 function serveWeb() {
-  const description = describeApi({ title: 'Krikbuzz Live API' });
+  const description = describeApi({ title: `${SITE_NAME} API` });
   app.get('/api/openapi.json', (_req, res) => res.json(description));
   for (const [prefix, router] of MOUNTS) app.use(prefix, router);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));

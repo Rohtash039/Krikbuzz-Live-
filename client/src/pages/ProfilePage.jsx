@@ -7,6 +7,7 @@ import { Frame } from '../components/Frame.jsx';
 import { Avatar, Empty } from '../components/ui.jsx';
 import { Link } from '../lib/router.jsx';
 import { Loaded, Stats, useResource } from '../lib/resource.jsx';
+import { pageTitle } from '../lib/title.js';
 
 /** Streaks, accuracy and badges, worked out by the server from scored picks. */
 function Record() {
@@ -72,7 +73,7 @@ function Predictions() {
 
 export function ProfilePage() {
   const { session, login, openAccount } = useApp();
-  useEffect(() => { document.title = `${t('profile.title')} · Krikbuzz Live`; });
+  useEffect(() => { document.title = pageTitle(t('profile.title')); });
   const user = session?.user;
 
   return (

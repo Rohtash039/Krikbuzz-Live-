@@ -2,10 +2,14 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { brandPlugin } from './brand-plugin.js';
 import { resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+// Only the brand test points this elsewhere, to prove that renaming reaches everything.
+const brandFile = process.env.BRAND_FILE ? resolve(process.env.BRAND_FILE) : resolve(root, '../shared/brand.js');
+const brand = await import(pathToFileURL(brandFile).href);
 const outDir = process.env.CLIENT_DIST ? resolve(process.env.CLIENT_DIST) : `${root}dist`;
 
 /** Gives the service worker the exact build files to cache, so the app works offline after one visit. */
@@ -26,7 +30,10 @@ const precache = () => ({
 
 export default defineConfig({
   root,
-  plugins: [react(), precache()],
+  plugins: [react(), brandPlugin(brand), precache()],
+  resolve: {
+    alias: process.env.BRAND_FILE ? [{ find: /^.*shared\/brand\.js$/, replacement: brandFile }] : [],
+  },
   server: {
     fs: { allow: ['..'] },
     proxy: {

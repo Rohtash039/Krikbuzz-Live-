@@ -24,6 +24,6 @@ export async function everyPage(request) {
   return [
     '/', '/leagues', '/moderate', '/matches', '/matches/demo-1', `/matches/${scheduled}`, `/matches/${started}`, `/teams/${teams[0].id}`,
     `/players/${squads[0][0].id}`, '/tournaments', `/tournaments/${tournaments.at(-1).id}`, '/profile', '/admin',
-    `/admin/score/${started}`, `/leagues/${league.id}`, '/nowhere',
+    `/admin/score/${started}`, `/leagues/${league.id}`, '/privacy', '/terms', '/nowhere',
   ];
 }

@@ -5,11 +5,12 @@ import { Link } from '../lib/router.jsx';
 import { Loaded, Stats, useResource } from '../lib/resource.jsx';
 import { MatchCard } from './MatchesPage.jsx';
 import { t } from '../i18n/index.js';
+import { pageTitle } from '../lib/title.js';
 
 export function TeamPage({ id }) {
   const resource = useResource(`/teams/${id}`);
   const name = resource.data?.team.name;
-  useEffect(() => { document.title = `${name ?? t('team.title')} · Krikbuzz Live`; }, [name]);
+  useEffect(() => { document.title = pageTitle(name ?? t('team.title')); }, [name]);
 
   return (
     <Frame subtitle={name && <span translate="no">{name}</span>} className="page">

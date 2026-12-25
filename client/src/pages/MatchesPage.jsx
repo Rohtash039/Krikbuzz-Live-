@@ -6,6 +6,7 @@ import { Frame } from '../components/Frame.jsx';
 import { Crest, Empty } from '../components/ui.jsx';
 import { locale, t } from '../i18n/index.js';
 import { outcomeText } from '../i18n/cricket.js';
+import { pageTitle } from '../lib/title.js';
 
 const REFRESH_MS = 10_000;
 const when = (date) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
@@ -57,7 +58,7 @@ export function MatchesPage() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    document.title = `${t('matches.title')} · Krikbuzz Live`;
+    document.title = pageTitle(t('matches.title'));
     let closed = false;
     const load = () => document.visibilityState === 'visible' && api('/matches').then(
       (body) => {

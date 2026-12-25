@@ -3,11 +3,11 @@
 .mystats div { padding: .6rem; border-radius: var(--r-sm); background: var(--surface); border: 1px solid var(--line); text-align: center; }
 .mystats dt { font-size: .75rem; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 700; }
 .mystats dd { font-size: 1.4rem; font-weight: 850; letter-spacing: -.02em; }
-.inplay { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: .75rem; border-radius: var(--r-sm); background: #c3f53c17; border: 1px solid #c3f53c40; font-size: .85rem; }
+.inplay { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .6rem .9rem; margin-bottom: .75rem; border-radius: var(--r-sm); background: color-mix(in srgb, var(--accent) 9%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); font-size: .85rem; }
 .inplay > span:last-child { margin-left: auto; color: var(--muted); }
 .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; }
 
-.nextover { border-color: #c3f53c4d; background: radial-gradient(120% 70% at 50% 0%, #c3f53c1c, transparent 70%), var(--surface); }
+.nextover { border-color: color-mix(in srgb, var(--accent) 30%, transparent); background: radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%), var(--surface); }
 .nextover header { display: flex; justify-content: space-between; gap: .5rem; margin-bottom: .8rem; }
 .nextover header p { color: var(--muted); font-size: .8rem; }
 .lockin { display: inline-flex; align-items: center; align-self: flex-start; gap: .3rem; padding: .2rem .55rem; border-radius: 999px; background: #ffb02022; color: var(--warn); font-size: .75rem; font-weight: 700; white-space: nowrap; min-width: 92px; justify-content: center; }
@@ -32,13 +32,13 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .podium span:nth-child(2) { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .8rem; font-weight: 600; }
 .podium strong { font-size: 1.15rem; font-weight: 850; }
 .podium i { font-style: normal; font-size: .75rem; font-weight: 800; padding: 0 .5rem; border-radius: 99px; background: #ffffff1a; }
-.podium .place-1 { order: 2; padding-block: 1.1rem .9rem; background: linear-gradient(180deg, #c3f53c2b, var(--raised)); border: 1px solid #c3f53c55; }
+.podium .place-1 { order: 2; padding-block: 1.1rem .9rem; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 17%, transparent), var(--raised)); border: 1px solid color-mix(in srgb, var(--accent) 33%, transparent); }
 .podium .place-1 i { background: var(--accent); color: var(--on-accent); }
 .podium .place-2 { order: 1; }
 .podium .place-3 { order: 3; }
 .ranks { margin-top: .5rem; }
 .ranks li { display: flex; align-items: center; gap: .6rem; min-height: 40px; padding: 0 .4rem; border-radius: var(--r-sm); }
-.ranks li.me { background: #c3f53c17; }
+.ranks li.me { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .ranks .n { width: 1.4rem; color: var(--muted); font-weight: 700; font-size: .8rem; }
 .ranks .name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .history li { display: grid; grid-template-columns: 1fr auto auto; gap: .7rem; align-items: center; min-height: 38px; font-size: .84rem; }
@@ -89,7 +89,7 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 dialog { width: min(92vw, 400px); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 dialog[open] { animation: rise .3s var(--ease); }
 dialog::backdrop { background: #04050acc; backdrop-filter: blur(6px); }
-.dialog-body { position: relative; padding: 1.6rem 1.4rem; background: radial-gradient(100% 45% at 0% 0%, #c3f53c1f, transparent 70%); }
+.dialog-body { position: relative; padding: 1.6rem 1.4rem; background: radial-gradient(100% 45% at 0% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%); }
 .dialog-body h2 { margin-top: .9rem; font-size: 1.5rem; letter-spacing: -.03em; }
 .dialog-body > p { color: var(--muted); font-size: .87rem; margin-bottom: 1.1rem; }
 .dialog-body form { display: flex; flex-direction: column; gap: .75rem; margin-top: 1rem; }

@@ -6,12 +6,13 @@ import { Crest, Empty } from './ui.jsx';
 import { ShareImage } from './ShareImage.jsx';
 import { t } from '../i18n/index.js';
 import { howOut, resultText } from '../i18n/cricket.js';
+import { SITE_NAME } from '../../../shared/brand.js';
 
 async function share(state, notify) {
   const text = state.innings.map((i) => `${i.battingTeam} ${i.runs}/${i.wickets} (${i.overs})`).join(' v ')
     + (state.result ? `. ${resultText(state)}` : '');
   try {
-    if (navigator.share) await navigator.share({ title: 'Krikbuzz Live', text, url: location.origin });
+    if (navigator.share) await navigator.share({ title: SITE_NAME, text, url: location.origin });
     else {
       await navigator.clipboard.writeText(`${text} ${location.origin}`);
       notify(t('card.copied'), 'good');

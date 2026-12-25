@@ -7,6 +7,7 @@ import { Frame } from '../components/Frame.jsx';
 import { Empty } from '../components/ui.jsx';
 import { Loaded, useResource } from '../lib/resource.jsx';
 import { t } from '../i18n/index.js';
+import { pageTitle } from '../lib/title.js';
 
 const SECONDS = [0, 5, 10, 30, 60];
 const PLAYING = ['live', 'innings_break', 'upcoming'];
@@ -106,7 +107,7 @@ function Queue() {
 
 export function ModeratePage() {
   const { session } = useApp();
-  useEffect(() => { document.title = `${t('mod.title')} · Krikbuzz Live`; });
+  useEffect(() => { document.title = pageTitle(t('mod.title')); });
   return (
     <Frame subtitle={t('mod.title')} className="page">
       <header className="page-head"><h1 className="page-title">{t('mod.title')}</h1></header>

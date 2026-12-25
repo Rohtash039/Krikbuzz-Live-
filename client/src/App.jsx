@@ -23,13 +23,15 @@ import { ProfilePage } from './pages/ProfilePage.jsx';
 import { LeaguesPage, LeaguePage } from './pages/LeaguesPage.jsx';
 
 // Only admins need this, so fans never download it.
+const PrivacyPage = lazy(() => import('./pages/LegalPage.jsx').then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/LegalPage.jsx').then((m) => ({ default: m.TermsPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx').then((m) => ({ default: m.AdminPage })));
 const ModeratePage = lazy(() => import('./pages/ModeratePage.jsx').then((m) => ({ default: m.ModeratePage })));
 const ScorePage = lazy(() => import('./pages/ScorePage.jsx').then((m) => ({ default: m.ScorePage })));
 
 const PAGES = {
   match: MatchPage, matches: MatchesPage, team: TeamPage, player: PlayerPage, tournaments: TournamentsPage,
-  tournament: TournamentPage, profile: ProfilePage, leagues: LeaguesPage, league: LeaguePage, admin: AdminPage, score: ScorePage, moderate: ModeratePage,
+  tournament: TournamentPage, privacy: PrivacyPage, terms: TermsPage, profile: ProfilePage, leagues: LeaguesPage, league: LeaguePage, admin: AdminPage, score: ScorePage, moderate: ModeratePage,
 };
 
 export function App() {

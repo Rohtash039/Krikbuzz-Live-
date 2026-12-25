@@ -58,7 +58,7 @@
 .crease .who { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crease .who .name { display: block; overflow: hidden; text-overflow: ellipsis; }
 .crease .who .strike { display: inline-block; font-style: normal; font-size: .75rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-.crease li.striker { background: #c3f53c1a; box-shadow: inset 3px 0 var(--accent); }
+.crease li.striker { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: inset 3px 0 var(--accent); }
 .crease .figs { margin-left: auto; display: flex; align-items: baseline; gap: .45rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .crease .figs strong { font-size: 1.15rem; }
 .crease .figs small { color: var(--muted); font-size: .75rem; }

@@ -1,5 +1,5 @@
 /* Page frame: top bar, two-column match centre, phone bottom navigation. */
-.topbar { position: sticky; top: 0; z-index: 30; background: #080a11e6; backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
 .topbar-in { max-width: 1240px; margin: 0 auto; height: 60px; padding: 0 1rem; display: flex; align-items: center; gap: .6rem; }
 .brand { min-width: 44px; min-height: 44px; display: flex; align-items: center; gap: .5rem; color: var(--ink); text-decoration: none; font-weight: 800; font-size: 1.15rem; letter-spacing: -.04em; }
 .competition { display: none; margin-left: 1rem; padding-left: 1rem; border-left: 1px solid var(--line-strong); color: var(--muted); font-size: .85rem; font-weight: 500; }

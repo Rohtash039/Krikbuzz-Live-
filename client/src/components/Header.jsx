@@ -5,13 +5,14 @@ import { useApp } from '../lib/app.js';
 import { setLanguage, t, useLanguage } from '../i18n/index.js';
 import { Link, usePath } from '../lib/router.jsx';
 import { Avatar } from './ui.jsx';
+import { BRAND } from '../../../shared/brand.js';
 
 export function Logo({ size = 30 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       <circle cx="16" cy="16" r="15" fill="var(--accent)" />
-      <path d="M7.5 24.5C17 22 22 17 24.5 7.5" fill="none" stroke="#0a0d14" strokeWidth="2.6" strokeLinecap="round" />
-      <path d="M11 27C20.5 24.5 24.5 20.5 27 11M5 21C14.5 18.5 18.5 14.5 21 5" fill="none" stroke="#0a0d14"
+      <path d="M7.5 24.5C17 22 22 17 24.5 7.5" fill="none" stroke="var(--on-accent)" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M11 27C20.5 24.5 24.5 20.5 27 11M5 21C14.5 18.5 18.5 14.5 21 5" fill="none" stroke="var(--on-accent)"
         strokeWidth="1.2" strokeDasharray="1.5 2.2" strokeLinecap="round" />
     </svg>
   );
@@ -42,7 +43,7 @@ export function Header({ status, subtitle }) {
         <h1 className="sr-only">{t('nav.title')}</h1>
         <Link className="brand" to="/">
           <Logo />
-          <span translate="no">krikbuzz</span>
+          <span translate="no">{BRAND.name.toLowerCase()}</span>
         </Link>
         {subtitle && <p className="competition">{subtitle}</p>}
         <span className="spacer" />

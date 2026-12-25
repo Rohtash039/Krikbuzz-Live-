@@ -1,6 +1,7 @@
 // Error tracking, only when SENTRY_DSN is set: the library is not even loaded otherwise. Sentry
 // is given the same scrubbed description that goes to the log, never the error object itself.
 import { safeError, log } from './log.js';
+import { SLUG } from '../../shared/brand.js';
 
 /** @type {any} */
 let sentry = null;
@@ -13,7 +14,7 @@ export async function initTracking(dsn) {
     defaultIntegrations: false, // nothing is gathered by itself: no requests, console or breadcrumbs
     // All of this is collected unless refused.
     dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [], urlQueryParams: false },
-    serverName: 'krikbuzz',
+    serverName: SLUG,
     beforeSend(event) {
       delete event.request;
       delete event.user;

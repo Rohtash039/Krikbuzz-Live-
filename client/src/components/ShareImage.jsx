@@ -5,6 +5,7 @@ import { team } from '../lib/teams.js';
 import { t } from '../i18n/index.js';
 import { resultText } from '../i18n/cricket.js';
 import { Dialog } from './Dialog.jsx';
+import { BRAND, SITE_NAME, SLUG } from '../../../shared/brand.js';
 
 const WIDTH = 1080;
 const INNINGS = 358; // height of one innings block
@@ -16,7 +17,7 @@ function drawScorecard(canvas, state) {
   const height = 290 + INNINGS * Math.min(2, state.innings.length) + (state.result ? 60 : 0);
   canvas.width = WIDTH;
   canvas.height = height;
-  ctx.fillStyle = '#080a11';
+  ctx.fillStyle = BRAND.colors.background;
   ctx.fillRect(0, 0, WIDTH, height);
   /** @type {(value: any, x: number, y: number, options?: any) => void} */
   const text = (value, x, y, { size = 34, weight = 500, colour = '#f3f5fa', align = 'left', max = undefined } = {}) => {
@@ -26,7 +27,7 @@ function drawScorecard(canvas, state) {
     ctx.fillText(value, x, y, max);
   };
 
-  text('krikbuzz', 60, 90, { size: 48, weight: 800, colour: '#c3f53c' });
+  text(BRAND.name.toLowerCase(), 60, 90, { size: 48, weight: 800, colour: BRAND.colors.accent });
   let y = 170;
   for (const inn of state.innings.slice(0, 2)) {
     ctx.fillStyle = team(inn.battingTeam).color;
@@ -48,7 +49,7 @@ function drawScorecard(canvas, state) {
     y += 3 * 46 + 100;
   }
   const result = resultText(state);
-  if (result) text(result, WIDTH / 2, y + 10, { size: 40, weight: 800, colour: '#c3f53c', align: 'center', max: WIDTH - 120 });
+  if (result) text(result, WIDTH / 2, y + 10, { size: 40, weight: 800, colour: BRAND.colors.accent, align: 'center', max: WIDTH - 120 });
   text(location.host, WIDTH / 2, height - 50, { size: 26, colour: '#9aa4ba', align: 'center' });
 }
 
@@ -62,7 +63,7 @@ export function ShareImage({ state, notify }) {
   }, [open, state]);
 
   const picture = () => new Promise((resolve) => canvas.current.toBlob(
-    (blob) => resolve(new File([blob], 'krikbuzz-scorecard.png', { type: 'image/png' })), 'image/png'));
+    (blob) => resolve(new File([blob], `${SLUG}-scorecard.png`, { type: 'image/png' })), 'image/png'));
 
   async function download() {
     const file = await picture();
@@ -75,7 +76,7 @@ export function ShareImage({ state, notify }) {
   async function share() {
     try {
       const file = await picture();
-      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Krikbuzz Live' });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: SITE_NAME });
       else await download();
     } catch (e) {
       if (e.name !== 'AbortError') notify(t('card.shareFailed'), 'bad');

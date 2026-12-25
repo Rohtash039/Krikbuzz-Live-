@@ -77,6 +77,13 @@ export function AuthDialog({ open, resetToken, onClose, onSession }) {
         {error && <p className="error" role="alert">{error}</p>}
         {note && <p className="note" role="status">{note}</p>}
         <button type="submit" className="btn btn-primary wide" disabled={busy}>{busy ? t('auth.wait') : action}</button>
+        {mode === 'signup' && (
+          // In a new tab, so a half-filled form is not lost.
+          <p className="legal-links">
+            <a href="/terms" target="_blank" rel="noreferrer">{t('legal.terms')}</a>
+            <a href="/privacy" target="_blank" rel="noreferrer">{t('legal.privacy')}</a>
+          </p>
+        )}
         {mode === 'login' && <button type="button" className="link" onClick={() => choose('forgot')}>{t('auth.forgotLink')}</button>}
         {(mode === 'forgot' || mode === 'reset') && (
           <button type="button" className="link" onClick={() => choose('login')}>{t('auth.back')}</button>

@@ -10,6 +10,7 @@ import { useApp } from '../lib/app.js';
 import { Link } from '../lib/router.jsx';
 import { Frame } from '../components/Frame.jsx';
 import { Empty } from '../components/ui.jsx';
+import { pageTitle } from '../lib/title.js';
 
 const EXTRAS = ['wide', 'noball', 'bye', 'legbye'];
 const extraOptions = () => EXTRAS.map((value) => [value, t(`score.${value}`)]);
@@ -358,7 +359,7 @@ function Console({ id }) {
 
 export function ScorePage({ id }) {
   const { session } = useApp();
-  useEffect(() => { document.title = `${t('score.title')} · Krikbuzz Live`; });
+  useEffect(() => { document.title = pageTitle(t('score.title')); });
   return (
     <Frame subtitle={t('score.title')} className="page scorer">
       {session?.user.role === 'admin'

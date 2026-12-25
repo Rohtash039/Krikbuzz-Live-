@@ -8,6 +8,7 @@ import { Empty } from '../components/ui.jsx';
 import { Link } from '../lib/router.jsx';
 import { useResource } from '../lib/resource.jsx';
 import { t } from '../i18n/index.js';
+import { pageTitle } from '../lib/title.js';
 
 const values = (form) => Object.fromEntries(new FormData(form));
 
@@ -255,7 +256,7 @@ function Setup() {
 
 export function AdminPage() {
   const { session } = useApp();
-  useEffect(() => { document.title = `${t('admin.title')} · Krikbuzz Live`; });
+  useEffect(() => { document.title = pageTitle(t('admin.title')); });
   return (
     <Frame subtitle={t('admin.title')} className="page">
       <header className="page-head"><h1 className="page-title">{t('admin.title')}</h1></header>

@@ -1,6 +1,11 @@
-// Draws the app icon (a cricket ball) as PNGs, with no image libraries.
+// Draws the app icon (a cricket ball) and the link preview image as PNGs, in the brand's colours,
+// with no image libraries. Run after changing shared/brand.js: npm run icons
 import fs from 'node:fs';
 import zlib from 'node:zlib';
+import { BRAND } from '../shared/brand.js';
+
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const [BACKGROUND, BALL, SEAM] = [BRAND.colors.background, BRAND.colors.accent, BRAND.colors.onAccent].map(rgb);
 
 const chunk = (type, data) => {
   const body = Buffer.concat([Buffer.from(type), data]);
@@ -11,24 +16,24 @@ const chunk = (type, data) => {
   return out;
 };
 
-function png(size) {
-  const raw = Buffer.alloc(size * (size * 3 + 1));
-  const mid = size / 2;
+/** A ball in the middle of the background; `size` sets how big. */
+function png(width, height = width, size = width) {
+  const raw = Buffer.alloc(height * (width * 3 + 1));
   const radius = size * 0.34;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - mid, y - mid);
-      let colour = [8, 10, 17];
-      if (d < radius) {
-        const seam = Math.abs(x - y) / Math.SQRT2;
-        colour = seam < size * 0.02 || Math.abs(seam - size * 0.07) < size * 0.008 ? [10, 13, 20] : [195, 245, 60];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const [dx, dy] = [x - width / 2, y - height / 2];
+      let colour = BACKGROUND;
+      if (Math.hypot(dx, dy) < radius) {
+        const seam = Math.abs(dx - dy) / Math.SQRT2;
+        colour = seam < size * 0.02 || Math.abs(seam - size * 0.07) < size * 0.008 ? SEAM : BALL;
       }
-      raw.set(colour, y * (size * 3 + 1) + 1 + x * 3);
+      raw.set(colour, y * (width * 3 + 1) + 1 + x * 3);
     }
   }
   const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
   header.set([8, 2], 8);
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
@@ -37,3 +42,4 @@ function png(size) {
 }
 
 for (const size of [192, 512]) fs.writeFileSync(new URL(`../client/public/icon-${size}.png`, import.meta.url), png(size));
+fs.writeFileSync(new URL('../client/public/social.png', import.meta.url), png(1200, 630, 630));

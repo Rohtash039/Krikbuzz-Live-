@@ -7,6 +7,7 @@ import { Empty } from '../components/ui.jsx';
 import { Link, navigate } from '../lib/router.jsx';
 import { Loaded, useResource } from '../lib/resource.jsx';
 import { t } from '../i18n/index.js';
+import { pageTitle } from '../lib/title.js';
 
 /** An invite link carries its code after "#", so it is never sent to the server in an address. */
 function useInviteCode() {
@@ -87,7 +88,7 @@ function MyLeagues({ code, setCode }) {
 export function LeaguesPage() {
   const { session } = useApp();
   const [code, setCode] = useInviteCode(); // kept while the visitor logs in
-  useEffect(() => { document.title = `${t('league.title')} · Krikbuzz Live`; });
+  useEffect(() => { document.title = pageTitle(t('league.title')); });
 
   return (
     <Frame subtitle={t('league.title')} className="page">
@@ -183,7 +184,7 @@ function League({ id }) {
 
 export function LeaguePage({ id }) {
   const { session } = useApp();
-  useEffect(() => { document.title = `${t('league.one')} · Krikbuzz Live`; });
+  useEffect(() => { document.title = pageTitle(t('league.one')); });
   return (
     <Frame subtitle={t('league.title')} className="page">
       {session ? <League id={id} /> : <NeedsLogin />}

@@ -8,13 +8,14 @@ import { meter } from '../ai/budget.js';
 import { enqueue } from './jobs.js';
 import { workOnce } from './worker.js';
 import { log } from '../log.js';
+import { BRAND } from '../../../shared/brand.js';
 
 const HOURS = { verify: 48, reset: 1 };
 // Addresses that can never receive mail; sending to them would only spend the quota.
 const TEST_DOMAIN = /[@.](?:test|example|invalid|local|localhost)$|@example\.(?:com|net|org)$/i;
 const MESSAGES = {
-  verify: ['Confirm your Krikbuzz email', 'Open this link to confirm your email address. It works for two days.'],
-  reset: ['Reset your Krikbuzz password', 'Open this link to choose a new password. It works for one hour.'],
+  verify: [`Confirm your ${BRAND.name} email`, 'Open this link to confirm your email address. It works for two days.'],
+  reset: [`Reset your ${BRAND.name} password`, 'Open this link to choose a new password. It works for one hour.'],
 };
 
 const hash = (token) => crypto.createHash('sha256').update(String(token)).digest('hex');
@@ -38,7 +39,7 @@ async function sendWithBrevo(email, subject, text) {
     method: 'POST',
     headers: { 'api-key': /** @type {string} */ (config.brevoApiKey), 'content-type': 'application/json' },
     body: JSON.stringify({
-      sender: { name: 'Krikbuzz', email: config.emailFrom },
+      sender: { name: BRAND.name, email: config.emailFrom },
       to: [{ email }],
       subject,
       textContent: text,

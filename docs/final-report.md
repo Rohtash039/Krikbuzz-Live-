@@ -1,9 +1,10 @@
 # Final report
 
-26 December 2026. Branch `production`. Phases 1 to 3 are committed (last commit `0d0ddde`);
-Phases 4 to 6 are **not committed**, at your request. Nothing has been pushed or deployed.
+26 December 2026. All six phases are committed on the local branch `production`. Nothing has been
+pushed or deployed. The commits for Phases 4 to 6 were made afterwards, from a copy saved at each
+step, so they all carry the same date. Each passes its own unit tests and builds.
 
-**The one thing that matters most before grading:** there is no live link yet. Commit, push and
+**The one thing that matters most before grading:** there is no live link yet. Push and
 deploy, then run `BASE_URL=<your link> npm run test:load` and `npm run test:contract`.
 
 **Done** means built and checked by the named test. **Partly** says what is missing. Test files are
@@ -112,7 +113,7 @@ under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 | Rule | State |
 |---|---|
 | Plan and approval before each phase | Done |
-| Small logical commits | Partly: Phases 1–3 only; you asked for none after that |
+| Small logical commits | Mostly: Phases 4–6 were committed at the end, one per step; the main Phase 5 change is one 53-file commit |
 | Failing test first for bug fixes | Mostly; new features had tests written with them |
 | No paid service without asking | Done: none used |
 | Secrets never committed; variables in `.env.example` | Done |

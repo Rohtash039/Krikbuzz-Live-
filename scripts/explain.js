@@ -2,7 +2,7 @@
 // auto_explain for that database only, drives the real endpoints, and reports each query's time
 // and any full scan of a large table. Needs the compose Postgres.
 //   node scripts/explain.js
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { freshDb, dropDb, sql, urlFor } from '../tests/helpers/db.js';
 import { startServer } from '../tests/helpers/server.js';
 
@@ -73,10 +73,10 @@ await get('/api/admin/audit', admin);
 await get('/api/admin/jobs', admin);
 await server.stop();
 
-const log = execFileSync('docker', ['logs', 'krickbuzz-postgres-1', '--since', since], { encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'pipe'] });
-const stderr = execFileSync('docker', ['logs', 'krickbuzz-postgres-1', '--since', since], { encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'ignore', 'pipe'] }) ?? '';
+// Postgres logs to stderr, so both streams are needed.
+const logs = spawnSync('docker', ['logs', 'krickbuzz-postgres-1', '--since', since], { encoding: 'utf8', maxBuffer: 1e9 });
 const queries = new Map();
-for (const entry of `${log}\n${stderr}`.split(/(?=^\d{4}-\d\d-\d\d [\d:.]+ \w+ \[\d+\] )/m)) {
+for (const entry of `${logs.stdout}\n${logs.stderr}`.split(/(?=^\d{4}-\d\d-\d\d [\d:.]+ \w+ \[\d+\] )/m)) {
   const found = /duration: ([\d.]+) ms {2}plan:\s+Query Text: ([\s\S]*?)\n\s*((?:[A-Z][\w ]+?)\s+\(cost=[\s\S]*)/.exec(entry);
   if (!found) continue;
   const [, ms, text, plan] = found;

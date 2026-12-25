@@ -200,7 +200,7 @@ staffRoute(adminRoutes, 'get', '/jobs', { action: 'jobs.list' }, async () => {
        FROM jobs GROUP BY kind, status ORDER BY kind, status`);
   const { rows: dead } = await query(
     `SELECT id::int, kind, attempts, last_error AS error, created_at AS "createdAt"
-       FROM jobs WHERE status = 'failed' ORDER BY id DESC LIMIT 100`);
+       FROM jobs WHERE status = 'failed' ORDER BY jobs.id DESC LIMIT 100`);
   return { body: { queue, dead } };
 });
 
@@ -225,7 +225,7 @@ staffRoute(adminRoutes, 'get', '/ai', { action: 'ai.usage' }, async () => ({
 staffRoute(adminRoutes, 'get', '/audit', { action: 'audit.read' }, async (req) => {
   const { rows } = await query(
     `SELECT id::int, at, actor_id AS "actorId", actor_role AS "actorRole", action, target, detail
-       FROM audit_log WHERE ($1::int IS NULL OR id < $1) ORDER BY id DESC LIMIT ${PAGE}`,
+       FROM audit_log WHERE ($1::int IS NULL OR id < $1) ORDER BY audit_log.id DESC LIMIT ${PAGE}`,
     [before(req)]);
   return { body: { entries: rows } };
 });

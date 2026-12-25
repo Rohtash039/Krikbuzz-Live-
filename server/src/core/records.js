@@ -47,7 +47,7 @@ export const scheduledMatches = async () => (await query(
 /** Newest first; `before` pages back. */
 export const finishedMatches = async ({ before = null, limit = 20, tournamentId = null, teamId = null } = {}) => (await query(
   `${SELECT}
-    WHERE ${FINISHED}
+    WHERE ${FINISHED} AND m.completed_at IS NOT NULL -- lets the partial index serve this
       AND ($1::timestamptz IS NULL OR m.completed_at < $1)
       AND ($3::int IS NULL OR m.tournament_id = $3)
       AND ($4::int IS NULL OR $4 IN (m.team_a_id, m.team_b_id))

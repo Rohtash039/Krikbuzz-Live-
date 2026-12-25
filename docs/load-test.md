@@ -17,6 +17,14 @@ at a fixed **5 a second** instead, balls still arrived on time (worst 180 ms ove
 **70 to 75% of signups timed out after 30 s**: a password hash costs 41 ms of a full core, so a
 tenth of a core manages about two a second. The hash is left that strong on purpose.
 
+### Again after Phase 6
+
+Logging, metrics and schemas add work to every request, so the same test was repeated
+(`sh tests/load/contract.sh krik-load:after`). It passed every time, with the worst ball at
+0.2–0.5 s and all signups succeeding. Signups completed in the minute ranged from 60 to 90;
+the Phase 4 image, run alternately on the same machine, gave 65, 65 and 70, so the spread is the
+machine's, not the code's.
+
 ## How the larger runs were made
 
 - **Machine:** Intel i5-11400H (6 cores, 12 threads), 16 GB, Windows 11, Docker Desktop.

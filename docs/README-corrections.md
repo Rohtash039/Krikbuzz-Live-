@@ -1,5 +1,7 @@
 # README corrections to make when asked
 
+**All applied:** README.md was rewritten on 26 December 2026. Kept for the history; safe to delete.
+
 Things the current README says that are no longer true (branch `production`, Phase 1).
 
 - **Database:** `schema.sql` is now versioned migrations in `server/src/db/migrations`.

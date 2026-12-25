@@ -26,9 +26,10 @@ async function check(page, where, found) {
 }
 const report = (found) => Object.fromEntries(Object.entries(found).map(([rule, nodes]) => [rule, nodes.slice(0, 4)]));
 
-for (const language of ['en', 'hi']) {
-  test(`no automated violations on any page or dialog, ${language}`, async ({ page }) => {
+for (const [language, width] of [['en', 375], ['hi', 375], ['en', 1440]]) {
+  test(`no automated violations on any page or dialog, ${language} at ${width}px`, async ({ page }) => {
     test.setTimeout(240_000);
+    await page.setViewportSize({ width, height: 900 });
     await page.addInitScript((lang) => localStorage.setItem('lang', lang), language);
     const found = {};
     await page.goto('/');
@@ -51,11 +52,12 @@ for (const language of ['en', 'hi']) {
     await page.goto('/');
     await settled(page);
     for (const tab of await page.getByRole('tab').all()) {
+      if (!(await tab.isVisible())) continue; // the phone's bar is not there on a desktop
       await tab.click();
       await settled(page);
       await check(page, `tab ${await tab.getAttribute('id')}`, found);
     }
-    await page.locator('#tab-scorecard').click();
+    await page.getByRole('tab', { name: language === 'en' ? 'Scorecard' : 'स्कोरकार्ड' }).click();
     await page.locator('button:has(svg.lucide-image)').click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await check(page, 'image dialog', found);
@@ -72,8 +74,33 @@ for (const language of ['en', 'hi']) {
   });
 }
 
-test('the keyboard alone reaches the match, a prediction and the chat, and nothing hides what has focus', async ({ page }) => {
-  await page.request.post('/api/auth/login', { data: ADMIN });
+/** Presses Tab (or Shift+Tab) until the wanted control has focus, checking each stop can be seen. */
+async function tabTo(page, wanted, key = 'Tab') {
+  for (let i = 0; i < 150; i++) {
+    await page.keyboard.press(key);
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement;
+      const box = el.getBoundingClientRect();
+      const top = document.elementFromPoint(Math.min(box.x + box.width / 2, innerWidth - 1), Math.min(box.y + box.height / 2, innerHeight - 1));
+      return {
+        name: `${el.getAttribute('aria-label') ?? ''} ${el.textContent}`.trim().slice(0, 60),
+        tag: el.tagName,
+        visible: box.height > 0 && (el.contains(top) || top?.contains(el)),
+        ringed: getComputedStyle(el).outlineStyle !== 'none',
+      };
+    });
+    expect(stop.visible, `"${stop.name}" (${stop.tag}) has focus but is covered or off screen`).toBe(true);
+    expect(stop.ringed, `"${stop.name}" (${stop.tag}) shows no focus ring`).toBe(true);
+    if (wanted.test(`${stop.tag} ${stop.name}`)) return;
+  }
+  throw new Error(`never reached ${wanted}`);
+}
+
+test('the keyboard alone skips to the match, makes a pick and sends a chat message', async ({ page, request }) => {
+  const { token } = await (await request.post('/api/auth/login', { data: ADMIN })).json();
+  await request.post('/api/matches/demo/simulate', { headers: { authorization: `Bearer ${token}` }, data: { count: 2 } });
+  await page.setViewportSize({ width: 1440, height: 900 }); // where a keyboard is used
+  await page.request.post('/api/auth/signup', { data: { email: `keys-${Date.now()}@krik.dev`, password: 'secret123', name: 'Keys' } });
   await page.goto('/');
   await settled(page);
   await page.keyboard.press('Tab');
@@ -81,30 +108,41 @@ test('the keyboard alone reaches the match, a prediction and the chat, and nothi
   await page.keyboard.press('Enter');
   await expect(page.locator('#main')).toBeFocused();
 
-  /** Presses Tab until the wanted control has focus, checking each stop can be seen. */
-  const tabTo = async (wanted) => {
-    for (let i = 0; i < 120; i++) {
-      await page.keyboard.press('Tab');
-      const stop = await page.evaluate(() => {
-        const el = document.activeElement;
-        const box = el.getBoundingClientRect();
-        const top = document.elementFromPoint(Math.min(box.x + box.width / 2, innerWidth - 1), Math.min(box.y + box.height / 2, innerHeight - 1));
-        return {
-          name: `${el.getAttribute('aria-label') ?? ''} ${el.textContent}`.trim().slice(0, 60),
-          visible: box.height > 0 && (el.contains(top) || top?.contains(el)),
-          ringed: getComputedStyle(el).outlineStyle !== 'none',
-        };
-      });
-      expect(stop.visible, `"${stop.name}" has focus but is covered or off screen`).toBe(true);
-      expect(stop.ringed, `"${stop.name}" shows no focus ring`).toBe(true);
-      if (wanted.test(stop.name)) return stop.name;
-    }
-    throw new Error(`never reached ${wanted}`);
-  };
-  await tabTo(/^Live/);
+  await tabTo(page, /^BUTTON Predict$/);
+  await tabTo(page, /^BUTTON 0-5/);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: /^0-5/ }).first()).toHaveAttribute('aria-pressed', 'true');
+
+  await tabTo(page, /^BUTTON Predict$/, 'Shift+Tab');
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('tab', { name: 'Scorecard' })).toBeFocused();
+  await expect(page.getByRole('tab', { name: 'Chat' })).toBeFocused();
+  await tabTo(page, /^INPUT/);
+  await page.keyboard.type('typed without a mouse');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'Chat messages' })).toContainText('typed without a mouse');
 });
+
+// Android offers an install button; an iPhone gets written steps, which take more room.
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+for (const [device, userAgent] of [['Android', undefined], ['iPhone', IPHONE]]) {
+  test(`with the ${device} install banner showing, what has focus is still in sight`, async ({ browser }) => {
+    const context = await browser.newContext({ viewport: { width: 375, height: 812 }, ...(userAgent && { userAgent }) });
+    const page = await context.newPage();
+    await page.goto('/');
+    await settled(page);
+    if (!userAgent) {
+      await page.evaluate(() => {
+        const event = new Event('beforeinstallprompt', { cancelable: true });
+        event.prompt = async () => {};
+        dispatchEvent(event);
+      });
+    }
+    await expect(page.getByRole('button', { name: 'Not now' })).toBeVisible();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/banner-${device}.png` });
+    await tabTo(page, /^A Privacy policy/);
+    await context.close();
+  });
+}
 
 test('chat speaks a count of new messages, not each message', async ({ page, request }) => {
   await page.goto('/');

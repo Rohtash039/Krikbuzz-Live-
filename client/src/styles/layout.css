@@ -71,4 +71,10 @@ main.layout, main.page { min-height: 100vh; min-height: 100dvh; }
 
 /* Laid over the page: appearing must not push what is being read. */
 .appbar { position: fixed; z-index: 35; left: .5rem; right: .5rem; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; padding: .5rem .75rem; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: var(--shadow); font-size: .85rem; }
+/* While one is up, the page can scroll far enough for nothing to stay underneath it, and the
+   keyboard brings what it focuses into view above it. */
+:root:has(.appbar) { scroll-padding-bottom: 200px; }
+body:has(.appbar) { padding-bottom: 120px; }
 @media (min-width: 800px) { .appbar { bottom: 1rem; max-width: 640px; margin-inline: auto; } }
+.appbar > span { flex: 1; min-width: 0; } /* the text wraps, not the buttons beside it */
+.appbar > button { flex: none; }

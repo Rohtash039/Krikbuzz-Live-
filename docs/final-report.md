@@ -95,12 +95,12 @@ under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 |---|---|---|
 | Structured logs, request ids, no personal data | Done | `i/ops`, `u/watch` |
 | `/metrics`, `/api/ready`, error tracking | Done (tracking tried against a stand-in, not Sentry) | `i/ops` |
-| Metrics that matter, 10-second alert | Done; send delay is commit-to-send on the server | `i/ops`, `u/watch` |
-| CI | Partly: **never run on GitHub**; its commands passed in a Linux container except the TLS test | `.github/workflows/ci.yml`, `actionlint` |
+| Metrics that matter, 10-second alert | Done, also with the database stopped mid-match; send delay is commit-to-send on the server | `i/ops`, `i/outage`, `u/watch` |
+| CI | Partly: **never run on GitHub**; its commands passed in a Linux container, except the two tests that start their own database (TLS, outage) | `.github/workflows/ci.yml`, `actionlint` |
 | End-to-end flows | Done | `ui/flows`, `ui/chat` |
-| Type safety | Partly: `shared/` strict; server strict except untyped parameters; React loosely | `npm run typecheck` |
+| Type safety | Partly: `shared/` strict; server strict except untyped parameters and untyped caught errors; React loosely. No `@ts-ignore`; 26 type casts (5 to `any`), 29 places declared `any`, 2 lint rules switched off on one line each | `npm run typecheck`, `npm run lint` |
 | Shared schemas and OpenAPI | Done (server side); 365 recorded answers unchanged | `i/validation`, `i/openapi` |
-| Accessibility, WCAG 2.2 AA | Partly: no automated violations and keyboard checks; no screen reader | `ui/accessibility` |
+| Accessibility, WCAG 2.2 AA | Partly: no automated violations (phone in both languages, desktop in English); skip, pick and chat by keyboard; no screen reader | `ui/accessibility` |
 | Performance budget | Done, as a lab figure | `npm run perf` |
 | Virtualised feeds | Partly: older overs are added on scroll, not removed again | `ui/long-match` |
 | Titles and share previews | Done | `i/pages` |
@@ -120,7 +120,8 @@ under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 
 ## Load and speed
 
-Intel i5-11400H, 16 GB, Docker Desktop. Full tables: [load-test.md](load-test.md).
+Intel i5-11400H, 16 GB, Docker Desktop. Full tables: [load-test.md](load-test.md). Only the first row
+was rerun on the finished code; the others were measured on Phase 5 code.
 
 | Server | Result |
 |---|---|
@@ -129,7 +130,7 @@ Intel i5-11400H, 16 GB, Docker Desktop. Full tables: [load-test.md](load-test.md
 | 1 CPU, 10,000 fans | Ball p99 273 ms; recovery poor (71 not back in 40 s) |
 | 0.1 CPU | About 500 watching; past 1,000 balls take over a second |
 
-First visit, lab profile (4× slower CPU, 1.6 Mbps, 150 ms): largest paint **2.05 s** on a quiet
+First visit, lab profile (4× slower CPU, 1.6 Mbps, 150 ms): largest paint **1.9 to 2.1 s** on a quiet
 machine and **2.3 to 2.5 s** while another program was using 11 of 12 cores (budget 2.5), layout
 shift **0.03** (0.1), script **106 KB** gzipped (120). Before Phase 6: 2.2 s, 0.12, 124 KB.
 

@@ -49,8 +49,14 @@ npm run perf                  # first-load budget in a throttled browser
 ```
 
 `.github/workflows/ci.yml` runs all but `perf`. Against a deployment:
-`BASE_URL=https://your-app.onrender.com npm run test:load`. Load tests and their results are in
-[docs/load-test.md](docs/load-test.md).
+
+```bash
+BASE_URL=https://your-app.onrender.com npm run test:load          # bash
+$env:BASE_URL = "https://your-app.onrender.com"; npm run test:load   # PowerShell
+```
+
+`test:load` and `test:contract` **create accounts and chat messages** in whatever they point at.
+Load tests and their results are in [docs/load-test.md](docs/load-test.md).
 
 ## Deploy (Render + Supabase)
 
@@ -59,9 +65,9 @@ npm run perf                  # first-load budget in a throttled browser
    the database's CA certificate and set `DATABASE_CA`.
 2. Push to GitHub. In Render choose **New > Blueprint**; `render.yaml` sets up the service from the
    `production` branch.
-3. Enter `DATABASE_URL`, `DATABASE_CA`, `GROQ_API_KEY`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Set
-   `APP_URL` to the public address (email links and share previews need it). Tables are created on
-   start.
+3. Enter `DATABASE_URL`, `DATABASE_CA`, `GROQ_API_KEY`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Tables
+   are created on start. Email links and share previews use Render's own address; set `APP_URL`
+   only for a custom domain.
 4. **Keep it awake.** Render's free plan sleeps after 15 idle minutes, and while it sleeps `demo`
    is not live. Have a free uptime monitor request `/api/health` every 5 minutes, and a second
    watch `/api/ready`, which fails when balls stop.

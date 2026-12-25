@@ -58,6 +58,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci
+      - run: npm run build # some tests ask the server for pages
       - run: npm run test:integration
       # The contract tests, 50 clients (live and replaying) and two instances through Redis.
       - run: npm run test:regression

@@ -2,8 +2,9 @@
 import { query } from '../db/pool.js';
 
 /** Pass a transaction client as `db` to enqueue together with other writes. */
-export const enqueue = (kind, payload, db = { query }) =>
-  db.query('INSERT INTO jobs (kind, payload) VALUES ($1, $2)', [kind, JSON.stringify(payload)]);
+export const enqueue = (kind, payload, { db = { query }, delayMs = 0 } = {}) => db.query(
+  'INSERT INTO jobs (kind, payload, run_at) VALUES ($1, $2, now() + make_interval(secs => $3))',
+  [kind, JSON.stringify(payload), delayMs / 1000]);
 
 export async function claim(kind, limit) {
   const { rows } = await query(

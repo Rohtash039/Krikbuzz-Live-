@@ -37,7 +37,7 @@ test('a signed-in fan\'s subscription is in their export and goes with their acc
   assert.equal((await subscribe('pias-secret', body.token)).status, 201);
   assert.deepEqual(await stored(), [{ auth: 'pias-secret', user_id: body.user.id }]);
   const exported = (await server.call('/api/me/export', { token: body.token })).body;
-  assert.deepEqual(exported.alerts, [{ matchId: 'demo', endpoint }]);
+  assert.deepEqual(exported.alerts.map((a) => [a.matchId, a.endpoint, a.events]), [['demo', endpoint, ['wicket']]]);
   await server.call('/api/me', { method: 'DELETE', token: body.token, body: { password: 'secret123' } });
   assert.equal((await stored()).length, 0);
 });

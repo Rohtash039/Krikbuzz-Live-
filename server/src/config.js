@@ -67,6 +67,7 @@ export const config = {
     wsOpenPerIp: ['LIMIT_WS_OPEN_PER_IP', 1000],
     wsNewPerIp: ['LIMIT_WS_NEW_PER_IP', 3000],
   }).map(([name, [key, fallback]]) => [name, Number(env[key] ?? fallback)])),
+  pushWorker: env.PUSH_WORKER !== 'false', // whether this instance sends queued notifications
   // Password hashes computed at once; the rest wait, so sign-ups never starve the server.
   hashConcurrency: Number(env.HASH_CONCURRENCY || 2),
   hashQueue: Number(env.HASH_QUEUE ?? 500), // beyond this many waiting, answer "busy"

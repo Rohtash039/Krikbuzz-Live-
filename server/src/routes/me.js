@@ -91,7 +91,8 @@ meRoutes.get('/export', async (req, res) => {
       `SELECT l.name, l.owner_id = $1 AS owner, m.joined_at AS "joinedAt" FROM league_members m
          JOIN leagues l ON l.id = m.league_id WHERE m.user_id = $1 ORDER BY m.joined_at`),
     alerts: await rows(
-      `SELECT match_id AS "matchId", endpoint FROM push_subscriptions WHERE user_id = $1`),
+      `SELECT match_id AS "matchId", endpoint, events, teams, quiet_from AS "quietFrom", quiet_to AS "quietTo", tz AS "timeZone", lang
+         FROM push_subscriptions WHERE user_id = $1`),
     sessions: await rows(
       `SELECT created_at AS "createdAt", last_used_at AS "lastUsedAt", expires_at AS "expiresAt",
               revoked_at AS "endedAt", user_agent AS "browser"

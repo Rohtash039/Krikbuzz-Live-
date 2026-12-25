@@ -20,7 +20,7 @@ import { publish } from '../realtime/bus.js';
 import { bowl, record } from '../sim/writer.js';
 import { prepare, stateAfter } from '../sources/manual.js';
 import { replay, Impossible } from '../../../shared/corrections.js';
-import { subscribe, unsubscribe, vapidPublicKey } from '../push.js';
+import { subscribe, unsubscribe, preferences, vapidPublicKey } from '../push.js';
 
 export const matchRoutes = Router();
 
@@ -286,6 +286,12 @@ matchRoutes.get('/:id/push-key', channel, (_req, res) => res.json({ publicKey: v
 matchRoutes.post('/:id/push', pushByAddress, channel, async (req, res) => {
   await subscribe(req.match.id, req.body, await signedInId(req));
   res.status(201).json({ ok: true });
+});
+
+matchRoutes.post('/:id/push/preferences', pushByAddress, async (req, res) => {
+  const found = await preferences(req.body);
+  if (!found) throw new HttpError(404, 'Not found');
+  res.json(found);
 });
 
 matchRoutes.delete('/:id/push', pushByAddress, async (req, res) => {

@@ -25,7 +25,8 @@ import { forget } from './core/sessions.js';
 import { llmEnabled } from './ai/llm.js';
 import { recheck } from './ai/moderation.js';
 import { board } from './core/boards.js';
-import { initPush, notifyWicket } from './push.js';
+import { initPush } from './push.js';
+import { deliverNotifications } from './core/notify.js';
 import { authRoutes } from './routes/auth.js';
 import { matchRoutes } from './routes/matches.js';
 import { meRoutes } from './routes/me.js';
@@ -76,6 +77,16 @@ if (mailAvailable()) {
   console.warn('email: no provider configured, so verification and password reset are unavailable');
 }
 
+if (config.pushWorker) {
+  let pushing = false;
+  setInterval(async () => {
+    if (pushing) return;
+    pushing = true;
+    await deliverNotifications().catch(report('push'));
+    pushing = false;
+  }, 1000).unref();
+}
+
 // Side effects of a new ball. None of these are awaited by the feed.
 onBall((match, event) => {
   broadcastBall(match.id, event);
@@ -85,10 +96,7 @@ onBall((match, event) => {
   for (const inn of innings ?? []) {
     if (inn.complete) summarise(match.id, event.run, structuredClone(inn), { watched: watched() }).catch(report('summary'));
   }
-  if (event.type !== 'ball') return;
-  wickets.add(event);
-  const inn = match.state.innings[event.innings - 1];
-  if (event.wicket) notifyWicket(match.id, event, structuredClone(inn)).catch(report('push'));
+  if (event.type === 'ball') wickets.add(event);
 });
 
 onMessage(async (message) => {

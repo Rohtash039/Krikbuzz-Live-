@@ -53,8 +53,9 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('push', (event) => {
-  const { title, body, url } = event.data.json();
-  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', tag: 'wicket', data: { url } }));
+  const { title, body, url, tag } = event.data.json();
+  // One notification per match: the next one replaces it instead of piling up.
+  event.waitUntil(self.registration.showNotification(title, { body, icon: '/icon-192.png', tag, renotify: true, data: { url } }));
 });
 
 self.addEventListener('notificationclick', (event) => {

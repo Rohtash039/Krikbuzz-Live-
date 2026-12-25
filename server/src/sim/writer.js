@@ -8,6 +8,7 @@ import { ensureMatch, ingest, refresh, RETAINED_RUNS } from '../core/store.js';
 import { HttpError } from '../http.js';
 import { publish } from '../realtime/bus.js';
 import { decorate } from '../ai/commentary.js';
+import { announce } from '../core/notify.js';
 import { recordResult, forgetResult } from '../core/archive.js';
 import { config } from '../config.js';
 import { simulated } from '../sources/simulator.js';
@@ -65,6 +66,7 @@ async function write(matchId, prepare, { expectedSeq }) {
       ? replay([...match.events.filter((e) => e.run === run), event]).state
       : applyEvent(match.state ? structuredClone(match.state) : null, event);
     await saveRow(client, row, event, state);
+    await announce(client, matchId, match.teams, event, match.state, state);
 
     // Summaries of the run are written again from the corrected scorecard, or not at all.
     if (correction) await client.query('DELETE FROM summaries WHERE match_id = $1 AND run = $2', [matchId, run]);

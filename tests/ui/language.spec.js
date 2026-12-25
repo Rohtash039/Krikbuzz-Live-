@@ -61,6 +61,11 @@ test('no page shows interface text that is not translated', async ({ page }) => 
     await page.waitForTimeout(150);
     await note(`tab ${await tab.innerText()}`);
   }
+  await page.getByRole('banner').getByRole('button', { name: /Wicket alerts/ }).click();
+  await expect(page.getByRole('dialog').locator('form')).toBeVisible();
+  await page.getByRole('dialog').getByRole('checkbox').last().check(); // shows the quiet-hour times
+  await note('alerts dialog');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: /Account/ }).first().click();
   await note('menu');
   await page.locator('.menu button').filter({ hasText: /Account settings/ }).click();

@@ -129,3 +129,10 @@ dialog { max-height: 90dvh; }
 .msg-actions .emoji { display: flex; flex-wrap: wrap; gap: .25rem; }
 .msg-actions [aria-pressed="true"] { border-color: var(--accent); }
 .chat .note { color: var(--good); font-size: .82rem; margin: .3rem 0; }
+
+.dialog-body fieldset { margin: 0; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: var(--r-sm); }
+.dialog-body legend { font-size: .8rem; font-weight: 700; }
+.dialog-body label.check { flex-direction: row; align-items: center; gap: .6rem; min-height: 44px; font-size: .9rem; color: var(--ink); }
+.dialog-body .check input { width: 22px; min-height: 22px; accent-color: var(--accent); }
+.times { display: flex; gap: .5rem; }
+.times label { flex: 1; }

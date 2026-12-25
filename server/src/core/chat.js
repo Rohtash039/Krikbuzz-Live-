@@ -70,7 +70,7 @@ export function addMessage({ matchId, user, text, replyTo, needsCheck }) {
       `INSERT INTO chat (match_id, user_id, name, text, reply_to) VALUES ($1, $2, $3, $4, $5)
        RETURNING id, user_id AS "userId", name, text, created_at AS "createdAt"`,
       [matchId, user.id, user.name, text, quote?.id ?? null]);
-    if (needsCheck) await enqueue('moderate', { id: message.id }, client);
+    if (needsCheck) await enqueue('moderate', { id: message.id }, { db: client });
     return { ...message, replyTo: quote, reactions: {}, mine: [] };
   });
 }

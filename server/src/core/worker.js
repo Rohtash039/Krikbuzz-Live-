@@ -1,6 +1,7 @@
 // Runs one kind of job. A handler returns to say done, returns { later: ms } when now is a bad
 // time (a spent budget, a provider that is down), or throws to be retried and, in the end, parked.
 import { claim, complete, postpone, retry } from './jobs.js';
+import { log, report, safeError, context } from '../log.js';
 
 /**
  * One round. The handler gets the claimed batch, or with `each`, one job at a time so that a
@@ -15,11 +16,12 @@ export async function workOnce(kind, handle, { batch = 10, each = false, maxAtte
   const jobs = await claim(kind, batch, { maxAttempts });
   for (const group of each ? jobs.map((job) => [job]) : jobs.length ? [jobs] : []) {
     try {
-      const result = await handle(each ? group[0] : group);
+      // Whatever the job logs carries what it was.
+      const result = await context.run({ job: kind, jobId: Number(group[0].id) }, () => handle(each ? group[0] : group));
       if (result?.later) await postpone(group, result.later);
       else await complete(group);
     } catch (err) {
-      console.error(`${kind} job:`, err.message);
+      log.error('job failed', { kind, ...safeError(err) });
       await retry(group, err.message, { maxAttempts, baseMs });
     }
   }
@@ -33,7 +35,7 @@ export function repeat(label, round, every) {
   const timer = setInterval(() => {
     running ??= Promise.resolve()
       .then(round)
-      .catch((err) => console.error(`${label}:`, err.message))
+      .catch(report(label))
       .finally(() => { running = null; });
   }, every);
   timer.unref();

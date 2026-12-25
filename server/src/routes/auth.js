@@ -11,6 +11,7 @@ import {
   accessToken, startSession, rotate, sessionUser, sessionOfToken, endSession, endUserSessions, changed,
 } from '../core/sessions.js';
 import { refreshCookie, setRefreshCookie, clearRefreshCookie, sameOrigin } from '../cookies.js';
+import { log, safeError } from '../log.js';
 
 export const authRoutes = Router();
 
@@ -128,7 +129,7 @@ authRoutes.post('/forgot', needsMail, mailByAddress, async (req, res) => {
     const { rows: [user] } = await query('SELECT id FROM users WHERE email = $1', [email]);
     if (user) await queueEmail(user.id, 'reset');
   } catch (err) {
-    console.error('forgot password:', err.message);
+    log.error('forgot password failed', safeError(err));
   }
 });
 

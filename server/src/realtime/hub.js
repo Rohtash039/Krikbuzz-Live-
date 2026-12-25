@@ -8,8 +8,9 @@ import { clientIp } from '../client-ip.js';
 import { memoryLimiter } from '../core/ratelimit.js';
 import { sender } from './pressure.js';
 import { config } from '../config.js';
+import { sendDelay, socketsOpened, socketsRefused, socketsDropped } from '../metrics.js';
 
-const send = sender(config.ws);
+const send = sender({ ...config.ws, onDrop: () => socketsDropped.inc() });
 const rooms = new Map(); // matchId -> Set<ws>
 const chatWindows = new Map(); // matchId -> messages waiting for the current window to close
 
@@ -58,11 +59,14 @@ function flushChat(matchId) {
 
 export function broadcastBall(matchId, ball) {
   const data = wire(ball);
-  for (const ws of rooms.get(matchId) ?? []) {
+  const room = rooms.get(matchId);
+  if (!room?.size) return;
+  for (const ws of room) {
     if (ball.seq <= ws.lastSeq) continue;
     ws.lastSeq = ball.seq;
     send(ws, data);
   }
+  sendDelay.observe(Math.max(Date.now() - ball.ts, 0) / 1000);
 }
 
 export function attachHub(server) {
@@ -80,10 +84,12 @@ export function attachHub(server) {
     const match = url.pathname === '/ws' && getMatch(url.searchParams.get('matchId'));
     if (!match) return refuse(socket, 404, 'Not Found');
     if (draining || wss.clients.size >= config.ws.maxConnections) {
+      socketsRefused.inc({ reason: draining ? 'restarting' : 'full' });
       return refuse(socket, 503, 'Service Unavailable', 'Retry-After: 5\r\n');
     }
     const address = clientIp(req);
     if ((openByAddress.get(address) ?? 0) >= config.limits.wsOpenPerIp || newSockets(address)) {
+      socketsRefused.inc({ reason: 'address' });
       return refuse(socket, 429, 'Too Many Requests');
     }
     const raw = url.searchParams.get('since');
@@ -92,6 +98,7 @@ export function attachHub(server) {
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.alive = true;
       ws.batches = url.searchParams.get('v') === '2';
+      socketsOpened.inc({ reconnect: String(url.searchParams.get('r') === '1') });
       ws.on('pong', () => { ws.alive = true; });
       ws.on('error', () => ws.terminate());
       openByAddress.set(address, (openByAddress.get(address) ?? 0) + 1);

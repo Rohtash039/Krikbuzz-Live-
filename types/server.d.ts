@@ -6,6 +6,7 @@ declare global {
       /** Set by requireAuth. */
       user?: any;
       sessionId?: string;
+      requestId?: string;
       /** A live channel, or else the record of a finished or scheduled match. */
       match?: any;
       record?: any;

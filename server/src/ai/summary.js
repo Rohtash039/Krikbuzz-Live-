@@ -7,6 +7,7 @@ import { publish } from '../realtime/bus.js';
 import { complete, parseJson, llmEnabled, unavailable } from './llm.js';
 import { meter } from './budget.js';
 import { summaryProblem } from './validator.js';
+import { log, report } from '../log.js';
 
 
 export function highlightsOf(inn) {
@@ -80,7 +81,7 @@ export async function reword({ matchId, run, innings }) {
   const problem = !Array.isArray(lines) || lines.length !== data.highlights.length ? 'wrong shape'
     : lines.map((line, i) => summaryProblem(line, data.highlights[i], data.names)).find(Boolean);
   if (problem) {
-    console.warn(`summary rejected: ${problem}`);
+    log.warn('summary rejected', { problem });
     await budget.reject();
     return save({ ai: 'rejected' });
   }
@@ -99,7 +100,7 @@ export async function summaries(matchId, currentRun, { only = false } = {}) {
   for (const { data } of rows) {
     if (data.run === currentRun && data.source === 'template') {
       if (data.ai !== 'rejected') {
-        queueRewording(matchId, data.run, data.innings).catch((err) => console.error('summary:', err.message));
+        queueRewording(matchId, data.run, data.innings).catch(report('summary'));
       }
     }
   }

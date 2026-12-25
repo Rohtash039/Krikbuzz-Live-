@@ -8,6 +8,7 @@ import { meter } from './budget.js';
 import { templateProblem, unfill, vocabularyFor, slotsFor } from './validator.js';
 import { OUTCOMES, DESCRIPTIONS, outcomeKey, targetFor, valuesOf, fill } from './outcomes.js';
 import { BUILTIN } from './builtin.js';
+import { log as logger } from '../log.js';
 
 const aiPool = new Map(); // outcome -> [{ id, text }]
 
@@ -118,13 +119,13 @@ export function parseList(reply) {
  * missing, within the daily cap. A rate limit means wait and try again, not give up.
  */
 /** @param {{ pauseMs?: number, backoffMs?: number, log?: (line: string) => void, onReply?: Function, outcomes?: string[] }} [options] */
-export async function generateTemplates({ pauseMs = 20_000, backoffMs = 65_000, log = console.log, onReply, outcomes = OUTCOMES } = {}) {
+export async function generateTemplates({ pauseMs = 20_000, backoffMs = 65_000, log: say = (line) => logger.info(line), onReply, outcomes = OUTCOMES } = {}) {
   const stats = { added: 0, duplicates: 0, calls: 0, rejected: /** @type {any[]} */ ([]), stopped: 'every outcome is filled' };
   if (!llmEnabled()) return { ...stats, stopped: 'no LLM key' };
   const budget = meter('template', config.caps.template);
   const finish = (stopped) => {
     Object.assign(stats, stopped && { stopped });
-    if (stats.added || stopped) log(`commentary templates: added ${stats.added}; ${stats.stopped}`);
+    if (stats.added || stopped) say(`commentary templates: added ${stats.added}; ${stats.stopped}`);
     return stats;
   };
 
@@ -152,7 +153,7 @@ export async function generateTemplates({ pauseMs = 20_000, backoffMs = 65_000, 
       stats.calls++;
       onReply?.(key, reply);
       const lines = parseList(reply);
-      if (!lines) log(`commentary templates ${key}: the reply was not a JSON list`);
+      if (!lines) say(`commentary templates ${key}: the reply was not a JSON list`);
       let kept = 0;
       const problems = [];
       const refuse = async (text, problem) => {
@@ -184,7 +185,7 @@ export async function generateTemplates({ pauseMs = 20_000, backoffMs = 65_000, 
         } else stats.duplicates++;
       }
       if (problems.length) {
-        log(`commentary templates ${key}: kept ${kept}, rejected ${problems.length} (${[...new Set(problems)].slice(0, 5).join('; ')})`);
+        say(`commentary templates ${key}: kept ${kept}, rejected ${problems.length} (${[...new Set(problems)].slice(0, 5).join('; ')})`);
       }
       stats.added += kept;
       barren = kept ? 0 : barren + 1;
@@ -213,7 +214,7 @@ Reply with only the sentence.`,
   const line = reply.trim().replace(/^["']+|["']+$/g, '');
   const problem = lineProblem(line, ball);
   if (problem) {
-    console.warn(`wicket line rejected: ${problem}`);
+    logger.warn('wicket line rejected', { problem });
     await budget.reject();
     return null;
   }

@@ -22,6 +22,7 @@ import { bowl, record } from '../sim/writer.js';
 import { prepare, stateAfter } from '../sources/manual.js';
 import { replay, Impossible } from '../../../shared/corrections.js';
 import { subscribe, unsubscribe, preferences, vapidPublicKey } from '../push.js';
+import { moderationResults } from '../metrics.js';
 
 export const matchRoutes = Router();
 
@@ -205,6 +206,7 @@ matchRoutes.post('/:id/chat', requireAuth, channel, async (req, res) => {
   }
   await assertCanPost(pool, req.user, req.match.id); // before spending a model call on it
   const verdict = await review(text);
+  moderationResults.inc({ verdict });
   if (verdict === 'abusive') throw new HttpError(422, 'Message blocked by moderation. Keep it friendly.');
   const message = await addMessage({
     matchId: req.match.id, user: req.user, text, replyTo, needsCheck: verdict === 'unsure',

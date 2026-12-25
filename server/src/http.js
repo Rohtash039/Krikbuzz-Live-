@@ -1,4 +1,6 @@
 import { codeFor } from '../../shared/errors.js';
+import { log, safeError, frames } from './log.js';
+import { track } from './tracking.js';
 
 // For messages without a code of their own. The underscore keeps them apart from the
 // translation keys, so none of them can replace a specific message on screen.
@@ -9,9 +11,14 @@ const BY_STATUS = {
 const PARSING = { 'entity.parse.failed': 'Request body is not valid JSON', 'entity.too.large': 'Request is too large' };
 
 /** The last handler: every error leaves as { error, code }. */
-export function errors(err, _req, res, _next) {
+export function errors(err, req, res, _next) {
   const status = err.status ?? 500;
-  if (status >= 500) console.error(err);
+  if (status >= 500) {
+    // One of our own (busy, email off) is expected; anything else is a fault worth a report.
+    const ours = err instanceof HttpError;
+    log[ours ? 'warn' : 'error']('request failed', { requestId: req.requestId, status, ...safeError(err), ...(!ours && { at: frames(err) }) });
+    if (!ours) track(err, { requestId: req.requestId });
+  }
   if (err.headers) res.set(err.headers);
   // Only our own messages go out; anything unexpected stays in the log.
   const message = PARSING[err.type]

@@ -7,6 +7,7 @@ import { query } from '../db/pool.js';
 import { meter } from '../ai/budget.js';
 import { enqueue } from './jobs.js';
 import { workOnce } from './worker.js';
+import { log } from '../log.js';
 
 const HOURS = { verify: 48, reset: 1 };
 // Addresses that can never receive mail; sending to them would only spend the quota.
@@ -57,7 +58,7 @@ async function deliver({ userId, purpose }) {
     // The last of the day's quota is kept for people who are locked out.
     const cap = config.emailDailyCap - (purpose === 'reset' ? 0 : config.emailResetReserve);
     if (!(await meter('email', cap).reserve())) {
-      console.warn(`email: today's limit is reached, a ${purpose} message was not sent`);
+      log.warn('email: the daily limit is reached, a message was not sent', { purpose });
       return;
     }
   }
@@ -70,7 +71,8 @@ async function deliver({ userId, purpose }) {
   // After "#", so the token is never sent to the server in a URL or written to its logs.
   const link = `${siteUrl()}/#${purpose}=${token}`;
   if (provider === 'log') {
-    console.log(`email (not sent, development) to ${user.email}: ${link}`);
+    // Development only: the link is how you get the message. The fan is named by id, not address.
+    log.info('email not sent (development)', { userId, link });
     return;
   }
   // No display name in the text: anyone can sign up with your address and choose the name.

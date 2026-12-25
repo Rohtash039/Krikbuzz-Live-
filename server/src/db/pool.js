@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { config } from '../config.js';
 import { databaseOptions } from './tls.js';
+import { report } from '../log.js';
 
 export const connectionOptions = databaseOptions(config.databaseUrl);
 
@@ -16,7 +17,7 @@ function open(max, statementMs) {
     onConnect: (client) => client.query(
       `SET statement_timeout = ${statementMs}; SET idle_in_transaction_session_timeout = 30000`),
   });
-  made.on('error', (err) => console.error('postgres pool error:', err.message));
+  made.on('error', report('postgres pool'));
   return made;
 }
 

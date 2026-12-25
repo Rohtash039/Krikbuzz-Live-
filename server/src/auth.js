@@ -7,6 +7,7 @@ import { HttpError } from './http.js';
 import { sessionUser, endUserSessions } from './core/sessions.js';
 import { blocklisted } from './ai/moderation.js';
 import { limit } from './limits.js';
+import { log } from './log.js';
 
 // Async scrypt runs on the libuv pool, so signups never stall ball delivery. Only a few run at
 // once: the pool is small and shared, and a burst of signups must not take all of it.
@@ -121,7 +122,7 @@ export async function seedAdmin() {
   const { rows: [existing] } = await query('SELECT role FROM users WHERE email = $1', [config.adminEmail]);
   if (existing) {
     if (existing.role !== 'admin') {
-      console.warn('ADMIN_EMAIL belongs to a non-admin account. Run "npm run admin:reset" to make it the admin.');
+      log.warn('ADMIN_EMAIL belongs to a non-admin account. Run "npm run admin:reset" to make it the admin.');
     }
     return;
   }

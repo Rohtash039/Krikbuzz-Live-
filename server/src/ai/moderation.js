@@ -6,6 +6,7 @@ import { workOnce } from '../core/worker.js';
 import { complete, parseJson, llmEnabled, unavailable } from './llm.js';
 import { meter } from './budget.js';
 import { config } from '../config.js';
+import { moderationResults } from '../metrics.js';
 
 // ---------------------------------------------------------------- normalising
 
@@ -204,7 +205,9 @@ export async function recheck({ onRemove }) {
     for (const row of rows.filter((r) => abusive.includes(r.id))) {
       const { rowCount } = await query(
         `UPDATE chat SET removed_at = now(), removed_reason = 'llm' WHERE id = $1 AND removed_at IS NULL`, [row.id]);
-      if (rowCount) await onRemove(row.match_id, row.id);
+      if (!rowCount) continue;
+      moderationResults.inc({ verdict: 'removed_later' });
+      await onRemove(row.match_id, row.id);
     }
     return undefined;
   }, { batch: 20, maxAttempts: 6, baseMs: 15_000 });

@@ -36,11 +36,23 @@ import { leagueRoutes } from './routes/leagues.js';
 import { moderationRoutes } from './routes/moderation.js';
 import { enqueue } from './core/jobs.js';
 import { startWorkers } from './workers.js';
+import { log, report, safeError, frames } from './log.js';
+import { requests, mountOps } from './ops.js';
+import { ballWatch, alerter } from './alerts.js';
+import { lastDemoBall } from './ready.js';
+import { initTracking, track, flushTracking } from './tracking.js';
 
-const report = (label) => (err) => console.error(`${label}:`, err.message);
 const web = config.role !== 'worker';
 const worker = config.role !== 'web';
 
+// A bug nothing caught: say so, safely, and let the host start a fresh process.
+process.on('uncaughtException', (err) => {
+  log.error('uncaught exception', { ...safeError(err), at: frames(err) });
+  track(err);
+  flushTracking().finally(() => process.exit(1));
+});
+
+await initTracking(config.sentryDsn);
 await migrate();
 await seedCatalogue();
 await backfill();
@@ -102,12 +114,13 @@ onMessage(async (message) => {
       }
     }
   } catch (err) {
-    console.error(`bus ${type}:`, err.message);
+    log.error('bus message failed', { type, ...safeError(err) });
   }
 });
 
 const app = express();
 app.disable('x-powered-by');
+app.use(requests);
 app.use(securityHeaders);
 // Never where a response holds a token: compression would help an attacker guess at it.
 app.use(compression({ filter: (req, res) => !req.originalUrl.startsWith('/api/auth') && compression.filter(req, res) }));
@@ -115,6 +128,7 @@ app.use(['/api/auth', '/api/me', '/api/admin', '/api/moderation'], noStore);
 app.use(express.json({ limit: '10kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
+mountOps(app); // before the pages, which would otherwise answer these
 if (web) serveWeb();
 app.use(errors);
 
@@ -148,8 +162,14 @@ let stopSync = () => {};
 // A whole crowd reconnects at once after a blip. Node's default queue of 511 would overflow, and
 // the rest would wait for TCP to retry, seconds later. (The system may hold this lower.)
 server.listen({ port: config.port, backlog: 4096 }, () => {
-  console.log(`krikbuzz (${config.role}) listening on :${config.port}`);
+  log.info('listening', { role: config.role, port: config.port });
   stopSync = startSync();
+  if (web && config.simEnabled) {
+    setInterval(ballWatch({
+      lastBallAt: lastDemoBall, notify: alerter(config.alertWebhookUrl),
+      afterMs: config.alertAfterMs, graceMs: config.alertGraceMs,
+    }), 1000).unref();
+  }
   if (!worker) return;
   startSimulator();
   if (!config.commentaryWarmup || !llmEnabled()) return;
@@ -175,6 +195,7 @@ async function shutdown() {
   stopSync(); // until now balls still reached the sockets being closed
   await stopBus();
   await closePools().catch(() => {});
+  await flushTracking();
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);

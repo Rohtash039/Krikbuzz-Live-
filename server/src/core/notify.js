@@ -6,6 +6,7 @@ import { query, transaction } from '../db/pool.js';
 import { complete, enqueue } from './jobs.js';
 import { workOnce } from './worker.js';
 import { sendPush } from '../push.js';
+import { log } from '../log.js';
 
 export const BATCH = 200;
 const AT_ONCE = 20;
@@ -106,7 +107,7 @@ async function handle(job, send) {
     }
     await complete([job], client);
   });
-  if (failed.length && attempt >= ATTEMPTS) console.warn(`notifications: gave up on ${failed.length} after ${ATTEMPTS} tries`);
+  if (failed.length && attempt >= ATTEMPTS) log.warn('notifications given up', { count: failed.length, tries: ATTEMPTS });
 }
 
 export const deliverNotifications = ({ send = sendPush } = {}) => workOnce('notify', (job) => handle(job, send),

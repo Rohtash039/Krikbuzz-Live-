@@ -18,12 +18,15 @@ async function fan(name = 'Asha') {
   const email = `a${n++}-${Date.now()}@krik.dev`;
   const res = await server.call('/api/auth/signup', { body: { email, password: 'secret123', name } });
   assert.equal(res.status, 200, JSON.stringify(res.body));
+  ids.set(email, res.body.user.id);
   return { email, token: res.body.token, id: res.body.user.id };
 }
 const post = (path, body, token) => server.call(`/api/auth/${path}`, { body, token });
 const login = (email, password) => post('login', { email, password });
 /** The newest link of one kind that the server "sent" to an address. */
-const link = (email, kind) => [...server.logs().matchAll(new RegExp(`to ${email}: \\S+#${kind}=([\\w-]+)`, 'g'))].at(-1)?.[1];
+const ids = new Map(); // address -> user id, which is what the log names
+const link = (email, kind) => [...server.logs().matchAll(
+  new RegExp(`"userId":${ids.get(email) ?? -1},"link":"[^"]*#${kind}=([\\w-]+)"`, 'g'))].at(-1)?.[1];
 const linkFor = (email, kind) => waitFor(() => link(email, kind));
 
 test('signup sends a verification link that never has to be used', async () => {

@@ -137,7 +137,7 @@ export function useMatch(id) {
 
     function connect() {
       const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
-      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${id}&since=${lastSeq}&v=2`);
+      socket = new WebSocket(`${scheme}://${location.host}/ws?matchId=${id}&since=${lastSeq}&v=2${connected ? '&r=1' : ''}`); // r: this is a reconnect
       socket.onopen = () => {
         // Only a connection that lasts clears the back-off.
         steady = setTimeout(() => { delay = 1000; }, 10_000);

@@ -2,6 +2,8 @@
 // It never throws: every caller has a non-LLM fallback, so failure is just `null`.
 import { config } from '../config.js';
 import { breaker } from './breaker.js';
+import { log, safeError } from '../log.js';
+import { llmCalls } from '../metrics.js';
 
 const RPM = Number(process.env.LLM_RPM || 10);
 const limits = new Map(); // provider:model -> { calls: number[], blockedUntil, plain }
@@ -31,7 +33,7 @@ function reportLimits(limit, label, headers) {
   const [perDay, perMinute] = ['requests', 'tokens'].map((k) => headers.get(`x-ratelimit-limit-${k}`));
   if (limit.reported || !perDay) return;
   limit.reported = true;
-  console.log(`llm: ${label} allows ${perDay} requests/day and ${perMinute} tokens/minute`);
+  log.info('llm limits', { model: label, perDay, tokensPerMinute: perMinute });
 }
 
 function extraParams(model) {
@@ -46,7 +48,11 @@ function extraParams(model) {
  * @param {{ system: string, user: string, maxTokens?: number, timeoutMs?: number,
  *   meter?: { reserve: () => Promise<boolean>, fail: () => Promise<any> }, trace?: (t: any) => void }} options
  */
-export async function complete(task, { system, user, maxTokens = 400, timeoutMs = 8000, meter, trace = () => {} }) {
+export async function complete(task, { system, user, maxTokens = 400, timeoutMs = 8000, meter, trace: tell = () => {} }) {
+  const trace = (/** @type {any} */ event) => {
+    llmCalls.inc({ task, outcome: event.cause });
+    tell(event);
+  };
   const deadline = Date.now() + timeoutMs;
   for (const provider of config.llmProviders) {
     const model = provider.models[task];
@@ -68,7 +74,7 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
       }
       // If the budget cannot be read, no call is made, and the breaker is not left waiting for one.
       const allowed = meter ? await meter.reserve().catch((err) => {
-        console.warn('llm budget:', err.message);
+        log.warn('llm budget unreadable', safeError(err));
         return null;
       }) : true;
       if (!allowed) { // today's budget is spent, or unreadable
@@ -108,11 +114,11 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
         if (res.status === 429) {
           const wait = Number(res.headers.get('retry-after')) || 60;
           limit.blockedUntil = Date.now() + wait * 1000;
-          console.warn(`llm: ${provider.name}/${model} rate limited for ${wait}s`);
+          log.warn('llm rate limited', { model: `${provider.name}/${model}`, seconds: wait });
           break;
         }
         if (!res.ok) {
-          console.warn(`llm: ${provider.name}/${model} returned ${res.status}`);
+          log.warn('llm refused', { model: `${provider.name}/${model}`, status: res.status });
           limit.blockedUntil = Date.now() + 30_000;
           break;
         }
@@ -125,7 +131,7 @@ export async function complete(task, { system, user, maxTokens = 400, timeoutMs 
         circuit.fail();
         report(err.name === 'TimeoutError' ? 'timeout' : 'error');
         await meter?.fail().catch(() => {});
-        console.warn(`llm: ${provider.name}/${model} ${err.name}`);
+        log.warn('llm failed', { model: `${provider.name}/${model}`, error: err.name });
         break;
       }
     }

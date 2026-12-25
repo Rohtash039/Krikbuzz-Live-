@@ -1,6 +1,7 @@
 // Sliding window. Uses Redis when present so the limit holds across instances.
 import crypto from 'node:crypto';
 import { redis } from '../realtime/bus.js';
+import { log, safeError } from '../log.js';
 
 export function memoryLimiter(max, windowMs) {
   const hits = new Map();
@@ -35,7 +36,7 @@ export function limiter(name, max, windowMs) {
       try {
         return Number(await redis.eval(SCRIPT, 1, `rl:${name}:${key}`, Date.now(), windowMs, max, crypto.randomUUID()));
       } catch (err) {
-        console.error('redis rate limit:', err.message);
+        log.error('redis rate limit failed', safeError(err));
       }
     }
     return local(key);

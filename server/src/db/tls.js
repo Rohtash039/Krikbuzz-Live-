@@ -1,6 +1,7 @@
 // How to connect to Postgres. Anything that is not this machine must present a certificate we
 // can verify: encryption without that check still lets someone in the middle read everything.
 import fs from 'node:fs';
+import { log } from '../log.js';
 
 const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]', 'postgres']); // "postgres": the compose service
 
@@ -19,7 +20,7 @@ export function databaseOptions(databaseUrl, env = process.env) {
   const connectionString = url.toString();
   if (LOCAL.has(url.hostname)) return { connectionString, ssl: false };
   if (env.DATABASE_TLS_INSECURE === 'true') {
-    console.warn('DATABASE_TLS_INSECURE: the database certificate is NOT being verified.');
+    log.warn('DATABASE_TLS_INSECURE: the database certificate is NOT being verified.');
     return { connectionString, ssl: { rejectUnauthorized: false } };
   }
   const ca = authority(env.DATABASE_CA);

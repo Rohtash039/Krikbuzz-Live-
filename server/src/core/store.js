@@ -4,6 +4,7 @@
 import { applyEvent } from '../../../shared/scorecard.js';
 import { replay } from '../../../shared/corrections.js';
 import { query } from '../db/pool.js';
+import { report } from '../log.js';
 
 export const RETAINED_RUNS = 5;
 const IDLE_MS = 5 * 60_000;
@@ -145,7 +146,7 @@ export function ingest(matchId, ball) {
     if (ball.seq <= match.lastSeq) return;
     if (ball.seq > match.lastSeq + 1) await catchUp(match, true);
     if (ball.seq > match.lastSeq) append(match, ball, true);
-  }).catch((err) => console.error('ingest failed:', err.message));
+  }).catch(report('ingest'));
   return match.queue;
 }
 
@@ -154,7 +155,7 @@ export function refresh(matchId) {
   if (!match) return Promise.resolve();
   match.queue = match.queue
     .then(() => catchUp(match, true))
-    .catch((err) => console.error('refresh failed:', err.message));
+    .catch(report('refresh'));
   return match.queue;
 }
 

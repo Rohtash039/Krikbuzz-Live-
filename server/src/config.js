@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { log } from './log.js';
 
 const env = process.env;
 const production = env.NODE_ENV === 'production';
@@ -16,7 +17,7 @@ function provider(name, baseUrl, apiKey, models) {
   // Guard against a key for another service (xAI's "Grok" is easily taken for Groq): sending
   // it to Groq would hand a secret to the wrong company. The value is never logged.
   if (new URL(baseUrl).hostname === 'api.groq.com' && !apiKey.startsWith('gsk_')) {
-    console.warn('LLM disabled: the key set for api.groq.com is not a Groq key (they start "gsk_"). It has not been sent.');
+    log.warn('LLM disabled: the key set for api.groq.com is not a Groq key (they start "gsk_"). It has not been sent.');
     return null;
   }
   return { name, baseUrl: baseUrl.replace(/\/$/, ''), apiKey, models };
@@ -33,6 +34,12 @@ export const config = {
     writeTimeoutMs: Number(env.PG_WRITE_TIMEOUT_MS ?? 10_000),
   },
   redisUrl: env.REDIS_URL || null,
+  // Watching the app. All optional.
+  metricsToken: env.METRICS_TOKEN || null, // /metrics is off without it
+  alertWebhookUrl: env.ALERT_WEBHOOK_URL || null, // Discord or Slack; alerts are only logged without it
+  alertAfterMs: Number(env.ALERT_AFTER_MS || 10_000), // no ball for this long is an alert
+  alertGraceMs: Number(env.ALERT_GRACE_MS ?? 60_000), // time to start up before any alert
+  sentryDsn: env.SENTRY_DSN || null,
   readCacheMs: Number(env.READ_CACHE_MS ?? 1000), // how long identical public reads are shared
   jwtSecret: env.JWT_SECRET || crypto.randomBytes(32).toString('hex'),
   accessTokenTtl: env.ACCESS_TOKEN_TTL || '2h',

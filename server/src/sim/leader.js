@@ -6,6 +6,7 @@ import { connectionOptions } from '../db/pool.js';
 import { config } from '../config.js';
 import { listMatches, getMatch, refresh, sync } from '../core/store.js';
 import { bowl, StaleStateError } from './writer.js';
+import { log, report, safeError } from '../log.js';
 
 const LOCK_ID = 727002;
 const timers = new Map(); // matchId -> timeout
@@ -37,7 +38,7 @@ function tick(id, due, mine) {
       await bowl(id);
     } catch (err) {
       if (err instanceof StaleStateError) await refresh(id);
-      else console.error(`simulator ${id}:`, err.message);
+      else log.error('simulator failed', { match: id, ...safeError(err) });
     }
     if (mine !== term) return;
     const match = getMatch(id);
@@ -67,12 +68,12 @@ async function campaign() {
     const { rows } = await client.query('SELECT pg_try_advisory_lock($1) AS locked', [LOCK_ID]);
     if (rows[0].locked) {
       leading = true;
-      console.log('simulator: this instance is the leader');
+      log.info('simulator: this instance is the leader');
       for (const match of listMatches()) await refresh(match.id);
       arrange();
     }
   } catch (err) {
-    console.error('simulator election:', err.message);
+    log.error('simulator election failed', safeError(err));
     demote(client);
   } finally {
     campaigning = false;
@@ -95,7 +96,7 @@ export function startSync() {
   const timer = setInterval(async () => {
     if (busy) return;
     busy = true;
-    await sync().catch((err) => console.error('sync:', err.message));
+    await sync().catch(report('sync'));
     busy = false;
     arrange();
   }, 1000);

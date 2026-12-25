@@ -14,7 +14,7 @@ const precache = () => ({
   closeBundle() {
     const assets = fs.readdirSync(`${outDir}/assets`)
       .filter((f) => !f.endsWith('.woff2') || f.startsWith('inter-latin-'))
-      .filter((f) => !/^(AdminPage|ScorePage)-/.test(f)) // only admins open these
+      .filter((f) => !/^(AdminPage|ScorePage|ModeratePage)-/.test(f)) // only staff open these
       .map((f) => `/assets/${f}`);
     const file = `${outDir}/sw.js`;
     const version = createHash('sha1').update(assets.join()).digest('hex').slice(0, 8);

@@ -17,6 +17,7 @@ export function useMatch(id) {
   const [data, setData] = useState({
     match: null, state: null, balls: [], chat: [], leaderboard: [], summaries: [], lastOutcome: null,
     liveFrom: Infinity, // balls after this seq arrived live, so they may animate
+    moreChat: false, slowSeconds: 0, older: 0, // chat history beyond the live window
   });
   const [status, setStatus] = useState('loading'); // loading | live | reconnecting | error | finished | missing
   const [attempt, setAttempt] = useState(0);
@@ -61,7 +62,7 @@ export function useMatch(id) {
     function extras() {
       matchApi('/summaries').then(({ summaries }) => patch(() => ({ summaries }))).catch(() => {});
       if (!playing()) return;
-      matchApi('/chat').then(({ messages }) => patch(() => ({ chat: messages }))).catch(() => {});
+      matchApi('/chat').then(({ messages, more, slowSeconds }) => patch(() => ({ chat: messages, moreChat: more, slowSeconds, older: 0 }))).catch(() => {});
       matchApi('/leaderboard').then(({ leaderboard }) => patch(() => ({ leaderboard }))).catch(() => {});
     }
 
@@ -92,9 +93,14 @@ export function useMatch(id) {
       } else if (msg.type === 'commentary') {
         patch((d) => ({ balls: d.balls.map((b) => (b.seq === msg.ballSeq ? { ...b, commentary: msg.text, commentarySource: msg.source ?? 'ai_live' } : b)) }));
       } else if (msg.type === 'chat') {
-        patch((d) => (d.chat.some((m) => m.id === msg.id) ? {} : { chat: [...d.chat, msg].slice(-CHAT) }));
+        patch((d) => (d.chat.some((m) => m.id === msg.id) ? {} : { chat: [...d.chat, msg].slice(-(CHAT + d.older)) }));
       } else if (msg.type === 'chat_removed') {
-        patch((d) => ({ chat: d.chat.filter((m) => m.id !== msg.id) }));
+        // Quotes of a removed message go with it.
+        patch((d) => ({ chat: d.chat.filter((m) => m.id !== msg.id).map((m) => (m.replyTo?.id === msg.id ? { ...m, replyTo: null } : m)) }));
+      } else if (msg.type === 'chat_reaction') {
+        patch((d) => ({ chat: d.chat.map((m) => (m.id === msg.id ? { ...m, reactions: msg.reactions } : m)) }));
+      } else if (msg.type === 'chat_settings') {
+        patch(() => ({ slowSeconds: msg.slowSeconds }));
       } else if (msg.type === 'leaderboard') {
         patch(() => ({ leaderboard: msg.leaderboard }));
       } else if (msg.type === 'summary') {
@@ -170,7 +176,17 @@ export function useMatch(id) {
   }, [id, matchApi, attempt]);
 
   const addChat = useCallback((message) => setData((d) =>
-    (d.chat.some((m) => m.id === message.id) ? d : { ...d, chat: [...d.chat, message].slice(-CHAT) })), []);
+    (d.chat.some((m) => m.id === message.id) ? d : { ...d, chat: [...d.chat, message].slice(-(CHAT + d.older)) })), []);
+  const changeChat = useCallback((messageId, change) => setData((d) =>
+    ({ ...d, chat: d.chat.map((m) => (m.id === messageId ? { ...m, ...change } : m)) })), []);
+  const olderChat = useCallback(async () => {
+    const before = data.chat[0]?.id;
+    if (!before) return;
+    const page = await matchApi(`/chat?before=${before}`);
+    setData((d) => ({ ...d, chat: [...page.messages, ...d.chat], moreChat: page.more, older: d.older + page.messages.length }));
+  }, [data.chat[0]?.id, matchApi]);
 
-  return { ...data, status, retry: () => { setStatus('loading'); setAttempt((n) => n + 1); }, addChat };
+  return {
+    ...data, status, retry: () => { setStatus('loading'); setAttempt((n) => n + 1); }, addChat, changeChat, olderChat,
+  };
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, CircleUser, LogOut, MonitorX, Settings, User, Users, Wrench } from 'lucide-react';
+import { CalendarDays, CircleUser, LogOut, MonitorX, Settings, ShieldCheck, User, Users, Wrench } from 'lucide-react';
 import { Alerts } from './Alerts.jsx';
 import { useApp } from '../lib/app.js';
 import { setLanguage, t, useLanguage } from '../i18n/index.js';
@@ -74,6 +74,11 @@ export function Header({ status, subtitle }) {
                 <Link to="/leagues" onClick={() => setMenu(false)}>
                   <Users size={16} aria-hidden="true" /> {t('nav.leagues')}
                 </Link>
+                {session.user.role !== 'fan' && (
+                  <Link to="/moderate" onClick={() => setMenu(false)}>
+                    <ShieldCheck size={16} aria-hidden="true" /> {t('nav.moderate')}
+                  </Link>
+                )}
                 {session.user.role === 'admin' && (
                   <Link to="/admin" onClick={() => setMenu(false)}>
                     <Wrench size={16} aria-hidden="true" /> {t('nav.admin')}

@@ -14,6 +14,25 @@ async function download() {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
+/** Who has been blocked from this fan's chat, and a way back. */
+function Blocked({ open }) {
+  const [blocked, setBlocked] = useState([]);
+  const load = () => api('/me/blocks').then((body) => setBlocked(body.blocked), () => {});
+  useEffect(() => { if (open) load(); }, [open]);
+  return (
+    <div className="account-part">
+      <h3>{t('blocked.title')}</h3>
+      {blocked.length === 0 && <p>{t('blocked.none')}</p>}
+      {blocked.map((b) => (
+        <button key={b.userId} type="button" className="btn"
+          onClick={() => api(`/me/blocks/${b.userId}`, { method: 'DELETE' }).then(load, () => {})}>
+          {t('blocked.undo', { name: b.name })}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function AccountDialog({ open, session, onClose, notify }) {
   const [message, setMessage] = useState(null); // { where, text, bad }
   const [busy, setBusy] = useState(false);
@@ -73,6 +92,8 @@ export function AccountDialog({ open, session, onClose, notify }) {
         {say('password')}
         <button type="submit" className="btn" disabled={busy}>{t('account.changePassword')}</button>
       </form>
+
+      <Blocked open={open} />
 
       <div className="account-part">
         <button type="button" className="btn" disabled={busy} onClick={() => run('export', download)}>

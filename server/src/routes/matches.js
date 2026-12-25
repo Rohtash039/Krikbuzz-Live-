@@ -11,8 +11,8 @@ import { openOver, predict, myPredictions } from '../core/predictions.js';
 import { board, periodOf } from '../core/boards.js';
 import { limiter } from '../core/ratelimit.js';
 import { perAddress, limits } from '../limits.js';
-import { query, transaction } from '../db/pool.js';
-import { enqueue } from '../core/jobs.js';
+import { pool, query } from '../db/pool.js';
+import { chatPage, slowSecondsOf, assertCanPost, addMessage, react, report, resolveReports } from '../core/chat.js';
 import { review } from '../ai/moderation.js';
 import { ask } from '../ai/ask/index.js';
 import { summaries } from '../ai/summary.js';
@@ -25,6 +25,8 @@ import { subscribe, unsubscribe, vapidPublicKey } from '../push.js';
 export const matchRoutes = Router();
 
 const chatLimit = limiter('chat', 5, 10_000);
+const reactLimit = limiter('react', 30, 10_000);
+const reportLimit = limiter('report', 10, 60_000);
 const askByAddress = perAddress('ask', limits.askPerIp, 'Too many questions, try again shortly');
 const pushByAddress = perAddress('push', limits.pushPerIp);
 
@@ -168,36 +170,43 @@ matchRoutes.get('/:id/leaderboard', async (req, res) => {
 });
 
 matchRoutes.get('/:id/chat', channel, async (req, res) => {
-  const { rows } = await query(
-    `SELECT id, user_id AS "userId", name, text, created_at AS "createdAt"
-       FROM chat WHERE match_id = $1 AND removed_at IS NULL ORDER BY id DESC LIMIT 50`, [req.match.id],
-  );
-  res.json({ messages: rows.reverse() });
+  const before = req.query.before ? idFrom(req.query.before) : null;
+  const page = await chatPage(req.match.id, { before, viewerId: await signedInId(req) });
+  res.json({ ...page, slowSeconds: await slowSecondsOf(req.match.id) });
 });
 
 matchRoutes.post('/:id/chat', requireAuth, channel, async (req, res) => {
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   if (!text || text.length > 300) throw new HttpError(400, 'Message must be 1-300 characters');
+  const replyTo = req.body.replyTo == null ? null : idFrom(req.body.replyTo);
   // Rate limit first, on receipt, so slow moderation can't stretch the window.
   const wait = await chatLimit(String(req.user.id));
   if (wait) {
     throw new HttpError(429, 'Slow down: 5 messages per 10 seconds',
       { 'Retry-After': String(Math.ceil(wait / 1000)) });
   }
+  await assertCanPost(pool, req.user, req.match.id); // before spending a model call on it
   const verdict = await review(text);
   if (verdict === 'abusive') throw new HttpError(422, 'Message blocked by moderation. Keep it friendly.');
-  // One transaction: a posted message that still needs a check can't lose its job.
-  const message = await transaction(async (client) => {
-    const { rows: [row] } = await client.query(
-      `INSERT INTO chat (match_id, user_id, name, text) VALUES ($1, $2, $3, $4)
-       RETURNING id, user_id AS "userId", name, text, created_at AS "createdAt"`,
-      [req.match.id, req.user.id, req.user.name, text],
-    );
-    if (verdict === 'unsure') await enqueue('moderate', { id: row.id }, client);
-    return row;
+  const message = await addMessage({
+    matchId: req.match.id, user: req.user, text, replyTo, needsCheck: verdict === 'unsure',
   });
   await publish({ type: 'chat', matchId: req.match.id, message });
   res.status(201).json({ message });
+});
+
+matchRoutes.put('/:id/chat/:messageId/reactions', requireAuth, channel, async (req, res) => {
+  if (await reactLimit(String(req.user.id))) throw new HttpError(429, 'Too many requests, try again shortly');
+  const id = idFrom(req.params.messageId);
+  const reactions = await react(req.match.id, id, req.user, req.body?.reaction, req.body?.on !== false);
+  await publish({ type: 'chat_reaction', matchId: req.match.id, id, reactions });
+  res.json({ reactions });
+});
+
+matchRoutes.post('/:id/chat/:messageId/report', requireAuth, channel, async (req, res) => {
+  if (await reportLimit(String(req.user.id))) throw new HttpError(429, 'Too many requests, try again shortly');
+  await report(req.match.id, idFrom(req.params.messageId), req.user.id, req.body?.reason);
+  res.status(201).json({ ok: true });
 });
 
 /** What a source needs to know about a match to check an entry. */
@@ -260,6 +269,7 @@ staffRoute(matchRoutes, 'delete', '/:id/chat/:messageId', { action: 'chat.remove
         WHERE id = $1 AND match_id = $2 AND removed_at IS NULL`,
       [id, req.match.id]);
     if (!rowCount) throw new HttpError(404, 'Message not found');
+    await resolveReports(id);
     await publish({ type: 'chat_removed', matchId: req.match.id, id });
     return { body: { ok: true }, target: `message:${id}`, detail: { match: req.match.id } };
   });

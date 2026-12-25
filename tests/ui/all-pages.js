@@ -18,7 +18,7 @@ export async function everyPage(request) {
   });
   const { tournaments } = await (await request.get('/api/tournaments')).json();
   return [
-    '/', '/leagues', '/matches', '/matches/demo-1', `/matches/${scheduled}`, `/matches/${started}`, `/teams/${teams[0].id}`,
+    '/', '/leagues', '/moderate', '/matches', '/matches/demo-1', `/matches/${scheduled}`, `/matches/${started}`, `/teams/${teams[0].id}`,
     `/players/${squads[0][0].id}`, '/tournaments', `/tournaments/${tournaments.at(-1).id}`, '/profile', '/admin',
     `/admin/score/${started}`, '/nowhere',
   ];

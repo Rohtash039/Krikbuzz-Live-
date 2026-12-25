@@ -8,6 +8,7 @@ import { publish } from '../realtime/bus.js';
 import { clearRefreshCookie } from '../cookies.js';
 import { statsFrom, BADGE_IDS } from '../core/stats.js';
 import { leaveAllLeagues } from '../core/leagues.js';
+import { idFrom } from './admin.js';
 
 export const meRoutes = Router();
 meRoutes.use(requireAuth);
@@ -34,6 +35,38 @@ meRoutes.get('/stats', async (req, res) => {
   res.json({ stats: statsFrom(rows), badges: BADGE_IDS });
 });
 
+meRoutes.get('/blocks', async (req, res) => {
+  const { rows } = await query(
+    `SELECT u.id AS "userId", u.name FROM user_blocks b JOIN users u ON u.id = b.blocked_id
+      WHERE b.blocker_id = $1 ORDER BY b.created_at`, [req.user.id]);
+  res.json({ blocked: rows });
+});
+
+meRoutes.post('/blocks', async (req, res) => {
+  const userId = idFrom(req.body?.userId);
+  if (userId === req.user.id) throw new HttpError(400, 'You cannot block yourself');
+  const { rowCount } = await query(
+    `INSERT INTO user_blocks (blocker_id, blocked_id) SELECT $1, id FROM users WHERE id = $2
+     ON CONFLICT (blocker_id, blocked_id) DO UPDATE SET created_at = user_blocks.created_at`, [req.user.id, userId]);
+  if (!rowCount) throw new HttpError(404, 'User not found');
+  res.status(201).json({ ok: true });
+});
+
+meRoutes.delete('/blocks/:userId', async (req, res) => {
+  await query('DELETE FROM user_blocks WHERE blocker_id = $1 AND blocked_id = $2', [req.user.id, idFrom(req.params.userId)]);
+  res.json({ ok: true });
+});
+
+/** Your own message. Hidden, not destroyed, so a report on it can still be looked at. */
+meRoutes.delete('/chat/:messageId', async (req, res) => {
+  const { rows: [row] } = await query(
+    `UPDATE chat SET removed_at = now(), removed_reason = 'author'
+      WHERE id = $1 AND user_id = $2 AND removed_at IS NULL RETURNING id, match_id`, [idFrom(req.params.messageId), req.user.id]);
+  if (!row) throw new HttpError(404, 'Message not found');
+  await publish({ type: 'chat_removed', matchId: row.match_id, id: row.id });
+  res.json({ ok: true });
+});
+
 meRoutes.get('/export', async (req, res) => {
   const rows = async (sql) => (await query(sql, [req.user.id])).rows;
   const [account] = await rows(
@@ -48,6 +81,12 @@ meRoutes.get('/export', async (req, res) => {
     chat: await rows(
       `SELECT match_id AS "matchId", text, created_at AS "createdAt", removed_at AS "removedAt"
          FROM chat WHERE user_id = $1 ORDER BY id`),
+    reactions: await rows(
+      'SELECT message_id AS "messageId", reaction FROM chat_reactions WHERE user_id = $1 ORDER BY message_id'),
+    reports: await rows(
+      'SELECT message_id AS "messageId", reason, created_at AS "createdAt" FROM chat_reports WHERE reporter_id = $1'),
+    blocked: await rows(
+      'SELECT u.name, b.created_at AS "createdAt" FROM user_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = $1'),
     leagues: await rows(
       `SELECT l.name, l.owner_id = $1 AS owner, m.joined_at AS "joinedAt" FROM league_members m
          JOIN leagues l ON l.id = m.league_id WHERE m.user_id = $1 ORDER BY m.joined_at`),

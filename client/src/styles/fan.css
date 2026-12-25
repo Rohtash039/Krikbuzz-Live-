@@ -56,9 +56,7 @@ legend { font-size: .76rem; color: var(--muted); margin-bottom: .35rem; padding:
 .ask > ul { flex: 1; min-height: 0; }
 .msg { display: flex; gap: .5rem; margin-top: .7rem; }
 .msg.follows { margin-top: .2rem; }
-.msg-remove { flex: none; align-self: flex-end; width: 44px; height: 36px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
-.msg-remove:hover { color: var(--bad); background: var(--hover); }
-.msg > div { min-width: 0; max-width: 85%; }
+.msg > div { min-width: 0; max-width: 75%; }
 .msg .gap { flex: none; width: 30px; }
 .msg .meta { display: block; margin: 0 .2rem .15rem; font-size: .75rem; color: var(--muted); }
 .msg p { display: inline-block; padding: .45rem .75rem; border-radius: 4px 14px 14px; background: var(--raised); overflow-wrap: anywhere; font-size: .9rem; }
@@ -114,3 +112,20 @@ dialog { max-height: 90dvh; }
 .dialog-body form.account-part { margin-top: 1rem; }
 .dialog-body .account-part > p { color: var(--muted); font-size: .85rem; }
 .btn-danger { border-color: var(--bad); color: var(--bad); }
+
+.slow, .replying { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin: 0 0 .4rem; color: var(--muted); font-size: .8rem; }
+.older { display: block; margin: 0 auto; }
+.msg-tool { flex: none; align-self: flex-end; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+.msg-tool:hover, .msg-tool[aria-expanded="true"] { color: var(--ink); background: var(--hover); }
+.msg-remove:hover { color: var(--bad); }
+.msg blockquote { margin: 0 .2rem .2rem; padding-left: .5rem; border-left: 2px solid var(--line-strong); color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+.reactions { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .2rem; }
+.msg.own .reactions { justify-content: flex-end; }
+.reactions button { min-width: 44px; min-height: 44px; padding: 0 .5rem; border-radius: 99px; border: 1px solid var(--line); font-size: .8rem; }
+.reactions button[aria-pressed="true"] { border-color: var(--accent); }
+.msg-actions { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .3rem; text-align: left; }
+.msg.own .msg-actions { justify-content: flex-end; }
+.msg-actions button { display: inline-flex; align-items: center; justify-content: center; gap: .3rem; min-height: 44px; min-width: 44px; padding: 0 .65rem; border-radius: 99px; border: 1px solid var(--line-strong); background: var(--surface); font-size: .78rem; font-weight: 600; }
+.msg-actions .emoji { display: flex; flex-wrap: wrap; gap: .25rem; }
+.msg-actions [aria-pressed="true"] { border-color: var(--accent); }
+.chat .note { color: var(--good); font-size: .82rem; margin: .3rem 0; }

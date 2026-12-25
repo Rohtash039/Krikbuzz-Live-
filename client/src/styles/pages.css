@@ -93,3 +93,7 @@ a.btn-primary { color: var(--on-accent); }
 .page > a.btn.wide { margin-bottom: 1rem; }
 .page table tr.me > * { color: var(--accent); }
 .page .btn-danger { margin-left: .5rem; }
+
+.report { display: flex; flex-direction: column; gap: .5rem; }
+.reported { overflow-wrap: anywhere; font-weight: 600; }
+.rows select { width: auto; margin: .3rem 0; }

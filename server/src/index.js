@@ -32,6 +32,7 @@ import { meRoutes } from './routes/me.js';
 import { adminRoutes } from './routes/admin.js';
 import { catalogueRoutes } from './routes/catalogue.js';
 import { leagueRoutes } from './routes/leagues.js';
+import { moderationRoutes } from './routes/moderation.js';
 import { deliverEmails, mailAvailable } from './core/mail.js';
 
 const report = (label) => (err) => console.error(`${label}:`, err.message);
@@ -99,6 +100,8 @@ onMessage(async (message) => {
     else if (type === 'match_changed') await reload(matchId);
     else if (type === 'chat') broadcast(matchId, { type, ...message.message });
     else if (type === 'chat_removed') broadcast(matchId, { type, id: message.id });
+    else if (type === 'chat_reaction') broadcast(matchId, { type, id: message.id, reactions: message.reactions });
+    else if (type === 'chat_settings') broadcast(matchId, { type, slowSeconds: message.slowSeconds });
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
     else if (type === 'scored') broadcast(matchId, { type: 'leaderboard', leaderboard: await board({ matchId }) });
     else if (type === 'commentary') {
@@ -120,13 +123,14 @@ onMessage(async (message) => {
 const app = express();
 app.disable('x-powered-by');
 app.use(securityHeaders);
-app.use(['/api/auth', '/api/me', '/api/admin'], noStore);
+app.use(['/api/auth', '/api/me', '/api/admin', '/api/moderation'], noStore);
 app.use(express.json({ limit: '10kb' }));
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
 app.use('/api/auth', authRoutes);
 app.use('/api/me', meRoutes);
 app.use('/api/leagues', leagueRoutes);
+app.use('/api/moderation', moderationRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api', catalogueRoutes);
 app.use('/api/matches', matchRoutes);

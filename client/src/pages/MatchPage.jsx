@@ -114,7 +114,12 @@ export function MatchPage({ id }) {
           onLogin={login} predictions={predictions} />
       );
     }
-    if (tab === 'chat') return <Chat messages={match.chat} session={session} onLogin={login} onSent={match.addChat} />;
+    if (tab === 'chat') {
+      return (
+        <Chat messages={match.chat} more={match.moreChat} slowSeconds={match.slowSeconds} session={session} onLogin={login}
+          onSent={match.addChat} onOlder={match.olderChat} onChange={match.changeChat} />
+      );
+    }
     return <Ask log={askLog} setLog={setAskLog} />;
   };
 

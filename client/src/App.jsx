@@ -7,6 +7,7 @@ import { AppContext } from './lib/app.js';
 import { MatchId } from './lib/match.js';
 import { usePath } from './lib/router.jsx';
 import { useEmailLink } from './lib/emailLink.js';
+import { t, useLanguage } from './i18n/index.js';
 import { useSession, useToasts } from './lib/hooks.js';
 import { AuthDialog } from './components/AuthDialog.jsx';
 import { AccountDialog } from './components/AccountDialog.jsx';
@@ -36,6 +37,7 @@ export function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const link = useEmailLink();
+  useLanguage(); // every page is drawn again in the chosen language
   const [, setTeams] = useState(0);
 
   // Colours of teams beyond the built-in six; re-fetched as pages change, so new ones appear.
@@ -49,7 +51,7 @@ export function App() {
   useEffect(() => {
     if (link?.kind === 'reset') setAuthOpen(true);
     if (link?.kind === 'verify') {
-      confirmEmail(link.token).then(() => notify('Email confirmed.', 'good'), (e) => notify(e.message, 'bad'));
+      confirmEmail(link.token).then(() => notify(t('toast.confirmed'), 'good'), (e) => notify(e.message, 'bad'));
     }
   }, [link]);
 
@@ -79,13 +81,13 @@ export function App() {
     <AppContext.Provider value={app}>
       <MatchId.Provider value={route.page === 'match' ? route.id : 'demo'}>
         {/* A new key starts a page afresh, so nothing of one match shows on another. */}
-        <Suspense fallback={<div className="page skeleton" role="status" aria-label="Loading"><div className="bone" /></div>}>
+        <Suspense fallback={<div className="page skeleton" role="status" aria-label={t('common.loading')}><div className="bone" /></div>}>
           <Page key={`${route.page}/${route.id ?? ''}`} id={route.id} />
         </Suspense>
       </MatchId.Provider>
       <Toasts toasts={toasts} />
       <AuthDialog open={authOpen} resetToken={link?.kind === 'reset' ? link.token : null} onClose={() => setAuthOpen(false)}
-        onSession={(s) => notify(`Welcome, ${s.user.name}.`, 'good')} />
+        onSession={(s) => notify(t('toast.welcome', { name: s.user.name }), 'good')} />
       <AccountDialog open={accountOpen} session={session} onClose={() => setAccountOpen(false)} notify={notify} />
     </AppContext.Provider>
   );

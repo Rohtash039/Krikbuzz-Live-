@@ -1,6 +1,8 @@
 // HTTP and the session. The access token lives only in memory, out of reach of anything that
 // reads storage; the HttpOnly cookie gets a new one after a reload or when it runs out.
 
+import { has, t } from './i18n/index.js';
+
 let token = null;
 let current = null; // { user } while signed in
 let renewal = null;
@@ -41,10 +43,13 @@ async function request(path, { body, method } = {}) {
       body: body && JSON.stringify(body),
     });
   } catch {
-    throw new Error('You appear to be offline.');
+    throw new Error(t('common.offline'));
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Request failed'), { status: res.status });
+  if (!res.ok) {
+    const message = data.code && has(`error.${data.code}`) ? t(`error.${data.code}`, data.vars) : data.error;
+    throw Object.assign(new Error(message || t('common.requestFailed')), { status: res.status });
+  }
   return data;
 }
 

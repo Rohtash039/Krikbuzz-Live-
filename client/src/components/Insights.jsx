@@ -5,6 +5,7 @@ import { MAX_OVERS } from '../../../shared/scorecard.js';
 import { team } from '../lib/teams.js';
 import { overByOver, strikeRate } from '../lib/cricket.js';
 import { Avatar, Crest, Empty } from './ui.jsx';
+import { t } from '../i18n/index.js';
 
 function useWidth() {
   const ref = useRef(null);
@@ -90,12 +91,12 @@ function Plot({ width, label, series, slots, children, value }) {
       </svg>
       {rows.length > 0 && (
         <div className="tooltip" style={{ left: Math.min(Math.max(cx, 80), width - 80) }} aria-live="polite">
-          <span>Over {over}</span>
+          <span>{t('common.overNumber', { over })}</span>
           {rows.map(({ s, o }) => (
             <p key={s.code}>
               <i style={{ background: s.color }} />
               <strong>{value(o)}</strong>
-              <span>{s.code}{o.wickets.length ? ` · ${o.wickets.length} wkt` : ''}</span>
+              <span translate="no">{s.code}{o.wickets.length ? ` · ${t('feed.wkt', { count: o.wickets.length })}` : ''}</span>
             </p>
           ))}
         </div>
@@ -107,8 +108,8 @@ function Plot({ width, label, series, slots, children, value }) {
 function Legend({ series }) {
   return (
     <ul className="legend">
-      {series.map((s) => <li key={s.code}><i style={{ background: s.color }} />{s.name}</li>)}
-      <li><i className="wkt" />Wicket</li>
+      {series.map((s) => <li key={s.code} translate="no"><i style={{ background: s.color }} />{s.name}</li>)}
+      <li><i className="wkt" />{t('charts.wicket')}</li>
     </ul>
   );
 }
@@ -125,12 +126,12 @@ function Worm({ series, width, target }) {
     low.y += 7;
   }
   return (
-    <Plot width={width} label="Cumulative runs by over for each team" series={series} value={(o) => o.total}>
+    <Plot width={width} label={t('charts.cumulative')} series={series} value={(o) => o.total}>
       <Axes width={width} max={max} y={y} overs={oversOf(series)} />
       {target && (
         <g className="reference">
           <line x1={PAD.left} x2={width - PAD.right} y1={y(target)} y2={y(target)} />
-          <text x={PAD.left + 6} y={y(target) - 5}>Target {target}</text>
+          <text x={PAD.left + 6} y={y(target) - 5}>{t('hero.target', { target })}</text>
         </g>
       )}
       {series.map((s) => (
@@ -140,7 +141,7 @@ function Worm({ series, width, target }) {
           {s.wickets.map((w) => <circle key={w.player} cx={x(w.x)} cy={y(w.y)} r="4.5" fill={s.color} className="ring" />)}
         </g>
       ))}
-      {ends.map(({ s, x: ex, y: ey }) => <text key={s.code} className="endlabel" x={ex + 7} y={ey + 4}>{s.code}</text>)}
+      {ends.map(({ s, x: ex, y: ey }) => <text key={s.code} translate="no" className="endlabel" x={ex + 7} y={ey + 4}>{s.code}</text>)}
     </Plot>
   );
 }
@@ -152,7 +153,7 @@ function PerOver({ series, width }) {
   const y = (runs) => PAD.top + (1 - runs / max) * (H - PAD.top - PAD.bottom);
   const base = y(0);
   return (
-    <Plot width={width} label="Runs scored in each over" series={series} slots value={(o) => o.runs}>
+    <Plot width={width} label={t('charts.scored')} series={series} slots value={(o) => o.runs}>
       <Axes width={width} max={max} y={y} overs={oversOf(series)} />
       {series.map((s, i) => s.overs.map((o) => {
         const x = PAD.left + (o.over - 1) * slot + (slot - bar * series.length - 2 * (series.length - 1)) / 2 + i * (bar + 2);
@@ -175,28 +176,28 @@ function Compare({ state, balls }) {
     const batters = Object.values(inn.batters);
     return {
       name: inn.battingTeam,
-      Fours: batters.reduce((n, b) => n + b.fours, 0),
-      Sixes: batters.reduce((n, b) => n + b.sixes, 0),
-      'Dot balls': mine.filter((b) => b.legal && b.total === 0).length,
-      Extras: inn.extras.total,
+      fours: batters.reduce((n, b) => n + b.fours, 0),
+      sixes: batters.reduce((n, b) => n + b.sixes, 0),
+      dots: mine.filter((b) => b.legal && b.total === 0).length,
+      extras: inn.extras.total,
     };
   });
   const [a, b] = figures;
   return (
     <section className="card">
-      <h3>{b ? 'Head to head' : 'Innings in numbers'}</h3>
+      <h3>{t(b ? 'charts.head' : 'charts.numbers')}</h3>
       <div className="h2h-teams">
-        <span><Crest name={a.name} size={28} />{team(a.name).code}</span>
-        {b && <span>{team(b.name).code}<Crest name={b.name} size={28} /></span>}
+        <span translate="no"><Crest name={a.name} size={28} />{team(a.name).code}</span>
+        {b && <span translate="no">{team(b.name).code}<Crest name={b.name} size={28} /></span>}
       </div>
       {/* Dot balls need the balls themselves, which old matches no longer have. */}
-      {['Fours', 'Sixes', ...(balls.length ? ['Dot balls'] : []), 'Extras'].map((key) => {
+      {['fours', 'sixes', ...(balls.length ? ['dots'] : []), 'extras'].map((key) => {
         const max = Math.max(1, a[key], b?.[key] ?? 0);
         return (
           <div className="h2h" key={key}>
             <strong>{a[key]}</strong>
             <span className="h2h-bar left"><i style={{ width: `${(a[key] / max) * 100}%`, background: team(a.name).color }} /></span>
-            <span className="h2h-label">{key}</span>
+            <span className="h2h-label">{t(`charts.${key}`)}</span>
             <span className="h2h-bar">{b && <i style={{ width: `${(b[key] / max) * 100}%`, background: team(b.name).color }} />}</span>
             <strong>{b ? b[key] : '—'}</strong>
           </div>
@@ -209,19 +210,19 @@ function Compare({ state, balls }) {
 function Performers({ state }) {
   return (
     <section className="card">
-      <h3>Top performers</h3>
+      <h3>{t('charts.top')}</h3>
       <div className="performers">
         {state.innings.slice(0, 2).flatMap((inn) => {
           const bat = Object.values(inn.batters).sort((a, b) => b.runs - a.runs || a.balls - b.balls)[0];
           const bowl = Object.values(inn.bowlers).sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
           return [
-            bat && { key: `b${inn.innings}`, name: bat.name, team: inn.battingTeam, big: bat.runs, small: `${bat.balls} balls · SR ${strikeRate(bat)}`, role: 'Top score' },
-            bowl && { key: `w${inn.innings}`, name: bowl.name, team: inn.bowlingTeam, big: `${bowl.wickets}-${bowl.runs}`, small: `${bowl.overs} ov · Econ ${bowl.economy.toFixed(1)}`, role: 'Best bowling' },
+            bat && { key: `b${inn.innings}`, name: bat.name, team: inn.battingTeam, big: bat.runs, small: t('charts.batFigs', { balls: bat.balls, rate: strikeRate(bat) }), role: t('charts.topScore') },
+            bowl && { key: `w${inn.innings}`, name: bowl.name, team: inn.bowlingTeam, big: `${bowl.wickets}-${bowl.runs}`, small: t('charts.bowlFigs', { overs: bowl.overs, economy: bowl.economy.toFixed(1) }), role: t('charts.bestBowling') },
           ].filter(Boolean);
         }).map((p) => (
           <article key={p.key} style={{ '--team': team(p.team).color }}>
             <span className="label">{p.role}</span>
-            <div><Avatar name={p.name} size={30} /><span>{p.name}<small>{team(p.team).code}</small></span></div>
+            <div translate="no"><Avatar name={p.name} size={30} /><span>{p.name}<small>{team(p.team).code}</small></span></div>
             <strong>{p.big}</strong>
             <small>{p.small}</small>
           </article>
@@ -239,22 +240,22 @@ export function Insights({ state, balls }) {
 
   return (
     <div ref={ref}>
-      {!series.length && <Empty Icon={ChartColumn} title="No charts yet">They start with the first ball.</Empty>}
+      {!series.length && <Empty Icon={ChartColumn} title={t('charts.empty')}>{t('charts.emptyNote')}</Empty>}
       {series.length > 0 && width > 0 && (
         <>
           <section className="card chart">
             <header>
-              <h3>Run race</h3>
+              <h3>{t('charts.race')}</h3>
               <button type="button" className="btn btn-sm" aria-pressed={table} onClick={() => setTable((t) => !t)}>
-                {table ? 'Show charts' : 'Show table'}
+                {t(table ? 'charts.showCharts' : 'charts.showTable')}
               </button>
             </header>
             <Legend series={series} />
             {table ? (
               <div className="tablewrap">
                 <table>
-                  <caption className="sr-only">Runs and totals by over</caption>
-                  <thead><tr><th scope="col">Over</th>{series.map((s) => <th scope="col" key={s.code}>{s.code} (total)</th>)}</tr></thead>
+                  <caption className="sr-only">{t('charts.caption')}</caption>
+                  <thead><tr><th scope="col">{t('charts.over')}</th>{series.map((s) => <th scope="col" key={s.code}>{t('charts.total', { team: s.code })}</th>)}</tr></thead>
                   <tbody>
                     {Array.from({ length: Math.max(...series.map((s) => s.overs.length)) }, (_, i) => (
                       <tr key={i}>
@@ -269,7 +270,7 @@ export function Insights({ state, balls }) {
           </section>
           {!table && (
             <section className="card chart">
-              <h3>Runs per over</h3>
+              <h3>{t('charts.perOver')}</h3>
               <Legend series={series} />
               <PerOver series={series} width={width - 34} />
             </section>

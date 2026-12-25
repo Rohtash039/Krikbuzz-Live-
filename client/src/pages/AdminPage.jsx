@@ -7,6 +7,7 @@ import { Frame } from '../components/Frame.jsx';
 import { Empty } from '../components/ui.jsx';
 import { Link } from '../lib/router.jsx';
 import { useResource } from '../lib/resource.jsx';
+import { t } from '../i18n/index.js';
 
 const values = (form) => Object.fromEntries(new FormData(form));
 
@@ -43,8 +44,8 @@ function AdminForm({ name, action, done, onDone, send, children }) {
 const TeamSelect = ({ name, label, teams, ...props }) => (
   <label>{label}
     <select name={name} required {...props}>
-      <option value="">Choose a team</option>
-      {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      <option value="">{t('admin.chooseTeam')}</option>
+      {teams.map((x) => <option translate="no" key={x.id} value={x.id}>{x.name}</option>)}
     </select>
   </label>
 );
@@ -53,11 +54,11 @@ const TeamSelect = ({ name, label, teams, ...props }) => (
 function Start({ match, teams, onDone }) {
   const [squads, setSquads] = useState(null);
   const [error, setError] = useState('');
-  const sides = match.teams.map((name) => teams.find((t) => t.name === name));
+  const sides = match.teams.map((name) => teams.find((x) => x.name === name));
 
   async function open() {
     try {
-      const loaded = await Promise.all(sides.map((t) => api(`/teams/${t.id}`)));
+      const loaded = await Promise.all(sides.map((x) => api(`/teams/${x.id}`)));
       setSquads(loaded.map((s) => s.players));
     } catch (e) {
       setError(e.message);
@@ -85,28 +86,28 @@ function Start({ match, teams, onDone }) {
   if (!squads) {
     return (
       <>
-        <button type="button" className="btn" onClick={open}>Toss and teams</button>
+        <button type="button" className="btn" onClick={open}>{t('admin.toss')}</button>
         {error && <p className="error" role="alert">{error}</p>}
       </>
     );
   }
   return (
     <form onSubmit={start}>
-      <label>Batting first
-        <select name="battingFirst">{sides.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+      <label>{t('admin.battingFirst')}
+        <select name="battingFirst">{sides.map((x) => <option translate="no" key={x.id} value={x.id}>{x.name}</option>)}</select>
       </label>
       <div className="xi">
         {sides.map((team, side) => (
           <fieldset key={team.id}>
-            <legend>{team.name}: choose 11</legend>
+            <legend>{t('admin.choose11', { team: team.name })}</legend>
             {squads[side].map((p, i) => (
-              <label key={p.id}><input type="checkbox" name={`xi-${team.id}`} value={p.id} defaultChecked={i < 11} /> {p.name}</label>
+              <label key={p.id} translate="no"><input type="checkbox" name={`xi-${team.id}`} value={p.id} defaultChecked={i < 11} /> {p.name}</label>
             ))}
           </fieldset>
         ))}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      <button type="submit" className="btn btn-primary">Start the match</button>
+      <button type="submit" className="btn btn-primary">{t('admin.start')}</button>
     </form>
   );
 }
@@ -114,16 +115,19 @@ function Start({ match, teams, onDone }) {
 function Matches({ teams, version }) {
   const resource = useResource(`/matches?v=${version}`);
   const list = (resource.data?.matches ?? []).filter((m) => m.status === 'scheduled' || (m.source && m.source !== 'simulator'));
-  if (!list.length) return <p className="hint card">No matches waiting. Create one below.</p>;
+  if (!list.length) return <p className="hint card">{t('admin.noMatches')}</p>;
   return (
     <div className="cards">
       {list.map((m) => (
         <article className="card" key={m.id}>
-          <h3>{m.name}</h3>
-          <p className="hint">{[m.venue, m.status === 'scheduled' ? 'Scheduled' : 'Under way'].filter(Boolean).join(' · ')}</p>
+          <h3 translate="no">{m.name}</h3>
+          <p className="hint">
+            {m.venue && <><span translate="no">{m.venue}</span> · </>}
+            {t(m.status === 'scheduled' ? 'admin.scheduled' : 'admin.underway')}
+          </p>
           {m.status === 'scheduled'
             ? teams.length > 0 && <Start match={m} teams={teams} onDone={resource.reload} />
-            : <Link className="btn btn-primary" to={`/admin/score/${m.id}`}>Score this match</Link>}
+            : <Link className="btn btn-primary" to={`/admin/score/${m.id}`}>{t('admin.score')}</Link>}
         </article>
       ))}
     </div>
@@ -153,38 +157,38 @@ function Users() {
     }
   };
   return (
-    <section className="page-section" aria-label="Users">
-      <h2>Users</h2>
+    <section className="page-section" aria-label={t('admin.users')}>
+      <h2>{t('admin.users')}</h2>
       <form className="searchrow" onSubmit={(e) => { e.preventDefault(); search(query); }}>
-        <label>Find a user<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name or email" /></label>
-        <button type="submit" className="btn">Search</button>
+        <label>{t('admin.find')}<input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('admin.findHint')} /></label>
+        <button type="submit" className="btn">{t('common.search')}</button>
       </form>
       {error && <p className="error" role="alert">{error}</p>}
       {users && (users.length ? (
         <div className="tablewrap card">
           <table>
-            <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Access</th></tr></thead>
+            <thead><tr><th scope="col">{t('admin.user')}</th><th scope="col">{t('admin.role')}</th><th scope="col">{t('admin.access')}</th></tr></thead>
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <th scope="row">{u.name}<small>{u.email}</small></th>
+                  <th scope="row" translate="no">{u.name}<small>{u.email}</small></th>
                   <td>
-                    <select aria-label={`Role of ${u.name}`} value={u.role}
+                    <select aria-label={t('admin.roleOf', { name: u.name })} value={u.role}
                       onChange={(e) => change(`/admin/users/${u.id}/role`, { body: { role: e.target.value } })}>
-                      {ROLES.map((r) => <option key={r}>{r}</option>)}
+                      {ROLES.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
                     </select>
                   </td>
                   <td>
                     {u.bannedUntil
-                      ? <button type="button" className="btn btn-sm" onClick={() => change(`/admin/users/${u.id}/ban`, { method: 'DELETE' })}>Lift ban</button>
-                      : <button type="button" className="btn btn-sm btn-danger" onClick={() => change(`/admin/users/${u.id}/ban`, { method: 'POST', body: { hours: 24 } })}>Ban for a day</button>}
+                      ? <button type="button" className="btn btn-sm" onClick={() => change(`/admin/users/${u.id}/ban`, { method: 'DELETE' })}>{t('admin.liftBan')}</button>
+                      : <button type="button" className="btn btn-sm btn-danger" onClick={() => change(`/admin/users/${u.id}/ban`, { method: 'POST', body: { hours: 24 } })}>{t('admin.banDay')}</button>}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      ) : <p className="hint card">Nobody matches that.</p>)}
+      ) : <p className="hint card">{t('admin.nobody')}</p>)}
     </section>
   );
 }
@@ -196,12 +200,12 @@ function Setup() {
   const teams = teamList.data?.teams ?? [];
   return (
     <>
-      <section className="page-section" aria-label="Matches">
-        <h2>Matches</h2>
+      <section className="page-section" aria-label={t('admin.matches')}>
+        <h2>{t('admin.matches')}</h2>
         <Matches teams={teams} version={version} />
       </section>
       <div className="cards">
-        <AdminForm name="New match" action="Create match" done="Match created" onDone={() => setVersion((v) => v + 1)}
+        <AdminForm name={t('admin.newMatch')} action={t('admin.createMatch')} done={t('admin.matchCreated')} onDone={() => setVersion((v) => v + 1)}
           send={({ teamAId, teamBId, maxOvers, venue, startsAt, tournamentId, source }) => api('/admin/matches', {
             body: {
               teamAId: Number(teamAId), teamBId: Number(teamBId), maxOvers: Number(maxOvers), source,
@@ -209,39 +213,39 @@ function Setup() {
               tournamentId: tournamentId ? Number(tournamentId) : null,
             },
           })}>
-          <TeamSelect name="teamAId" label="First team" teams={teams} />
-          <TeamSelect name="teamBId" label="Second team" teams={teams} />
-          <label>Overs a side<input name="maxOvers" type="number" min="1" max="50" defaultValue="20" required /></label>
-          <label>Venue<input name="venue" maxLength={80} /></label>
-          <label>Starts<input name="startsAt" type="datetime-local" /></label>
-          <label>Tournament
+          <TeamSelect name="teamAId" label={t('admin.firstTeam')} teams={teams} />
+          <TeamSelect name="teamBId" label={t('admin.secondTeam')} teams={teams} />
+          <label>{t('admin.overs')}<input name="maxOvers" type="number" min="1" max="50" defaultValue="20" required /></label>
+          <label>{t('admin.venue')}<input name="venue" maxLength={80} /></label>
+          <label>{t('admin.starts')}<input name="startsAt" type="datetime-local" /></label>
+          <label>{t('admin.tournament')}
             <select name="tournamentId">
-              <option value="">None</option>
-              {(tournamentList.data?.tournaments ?? []).filter((t) => !t.season).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              <option value="">{t('admin.noTournament')}</option>
+              {(tournamentList.data?.tournaments ?? []).filter((x) => !x.season).map((x) => <option translate="no" key={x.id} value={x.id}>{x.name}</option>)}
             </select>
           </label>
-          <label>Scored by
+          <label>{t('admin.scoredBy')}
             <select name="source">
-              <option value="manual">A scorer, by hand</option>
-              <option value="simulator">The simulator</option>
-              <option value="provider">A data provider (stub)</option>
+              <option value="manual">{t('admin.byHand')}</option>
+              <option value="simulator">{t('admin.bySimulator')}</option>
+              <option value="provider">{t('admin.byProvider')}</option>
             </select>
           </label>
         </AdminForm>
-        <AdminForm name="Add a player" action="Add player" done="Player added"
+        <AdminForm name={t('admin.addPlayer')} action={t('admin.addPlayerButton')} done={t('admin.playerAdded')}
           send={({ teamId, name }) => api('/admin/players', { body: { teamId: Number(teamId), name } })}>
-          <TeamSelect name="teamId" label="Team" teams={teams} />
-          <label>Player name<input name="name" required maxLength={40} /></label>
+          <TeamSelect name="teamId" label={t('admin.team')} teams={teams} />
+          <label>{t('admin.playerName')}<input name="name" required maxLength={40} /></label>
         </AdminForm>
-        <AdminForm name="Add a team" action="Add team" done="Team added" onDone={teamList.reload}
+        <AdminForm name={t('admin.addTeam')} action={t('admin.addTeamButton')} done={t('admin.teamAdded')} onDone={teamList.reload}
           send={(body) => api('/admin/teams', { body })}>
-          <label>Team name<input name="name" required maxLength={40} /></label>
-          <label>Short code<input name="code" required maxLength={4} /></label>
-          <label>Colour<input name="color" type="color" defaultValue="#2b8fe8" /></label>
+          <label>{t('admin.teamName')}<input name="name" required maxLength={40} /></label>
+          <label>{t('admin.code')}<input name="code" required maxLength={4} /></label>
+          <label>{t('admin.colour')}<input name="color" type="color" defaultValue="#2b8fe8" /></label>
         </AdminForm>
-        <AdminForm name="Add a tournament" action="Add tournament" done="Tournament added" onDone={tournamentList.reload}
+        <AdminForm name={t('admin.addTournament')} action={t('admin.addTournamentButton')} done={t('admin.tournamentAdded')} onDone={tournamentList.reload}
           send={(body) => api('/admin/tournaments', { body })}>
-          <label>Tournament name<input name="name" required maxLength={60} /></label>
+          <label>{t('admin.tournamentName')}<input name="name" required maxLength={60} /></label>
         </AdminForm>
       </div>
       <Users />
@@ -251,13 +255,13 @@ function Setup() {
 
 export function AdminPage() {
   const { session } = useApp();
-  useEffect(() => { document.title = 'Admin · Krikbuzz Live'; }, []);
+  useEffect(() => { document.title = `${t('admin.title')} · Krikbuzz Live`; });
   return (
-    <Frame subtitle="Admin" className="page">
-      <header className="page-head"><h1 className="page-title">Admin</h1></header>
+    <Frame subtitle={t('admin.title')} className="page">
+      <header className="page-head"><h1 className="page-title">{t('admin.title')}</h1></header>
       {session?.user.role === 'admin'
         ? <Setup />
-        : <Empty Icon={ShieldAlert} title="This page is for admins">Log in with an admin account to use it.</Empty>}
+        : <Empty Icon={ShieldAlert} title={t('admin.only')}>{t('admin.onlyNote')}</Empty>}
     </Frame>
   );
 }

@@ -2,7 +2,7 @@
 // reconnects with the last seq it saw, so no ball is ever skipped. Only a match that is
 // being played gets a socket.
 import { useCallback, useEffect, useState } from 'react';
-import { applyEvent } from '../../shared/scorecard.js';
+import { applyEvent, outcomeOf } from '../../shared/scorecard.js';
 import { useMatchApi } from './lib/match.js';
 
 const FEED = 320; // a whole T20 match
@@ -15,7 +15,7 @@ const EVENTS = new Set(['over_start', 'retire', 'penalty', 'revise', 'status']);
 export function useMatch(id) {
   const matchApi = useMatchApi(id);
   const [data, setData] = useState({
-    match: null, state: null, balls: [], chat: [], leaderboard: [], summaries: [], lastResult: null,
+    match: null, state: null, balls: [], chat: [], leaderboard: [], summaries: [], lastOutcome: null,
     liveFrom: Infinity, // balls after this seq arrived live, so they may animate
   });
   const [status, setStatus] = useState('loading'); // loading | live | reconnecting | error | finished | missing
@@ -45,7 +45,7 @@ export function useMatch(id) {
       ({ state, match } = snap);
       lastSeq = snap.lastSeq;
       save(match, state, snap.recentBalls);
-      patch(() => ({ match, state, balls: snap.recentBalls, lastResult: snap.lastResult ?? null }));
+      patch(() => ({ match, state, balls: snap.recentBalls, lastOutcome: snap.lastOutcome ?? null }));
     }
 
     // Entries can arrive while a snapshot is on its way; take another if it is behind them.
@@ -71,13 +71,13 @@ export function useMatch(id) {
       seen = Math.max(seen, msg.seq);
       // A correction changes what came before it, so ask for the match as it now stands.
       if (msg.type === 'correction') return resync().then(extras).catch(() => {});
-      const finished = state && msg.run !== state.run ? state.result : null;
+      const finished = state && msg.run !== state.run ? outcomeOf(state) : null;
       state = applyEvent(state && structuredClone(state), msg);
       const next = state;
       return patch((d) => {
         const balls = msg.type === 'ball' ? [...d.balls, msg].slice(-FEED) : d.balls;
         save(match, next, balls);
-        return { state: next, balls, lastResult: finished ?? d.lastResult };
+        return { state: next, balls, lastOutcome: finished ?? d.lastOutcome };
       });
     }
 

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, CircleUser, LogOut, MonitorX, Settings, User, Wrench } from 'lucide-react';
 import { Alerts } from './Alerts.jsx';
 import { useApp } from '../lib/app.js';
+import { setLanguage, t, useLanguage } from '../i18n/index.js';
 import { Link, usePath } from '../lib/router.jsx';
 import { Avatar } from './ui.jsx';
 
@@ -16,14 +17,10 @@ export function Logo({ size = 30 }) {
   );
 }
 
-const STATUS = {
-  live: 'Live', loading: 'Connecting', reconnecting: 'Reconnecting', error: 'Offline',
-  finished: 'Full time', abandoned: 'Abandoned', upcoming: 'Upcoming',
-};
-
 export function Header({ status, subtitle }) {
   const { session, notify, login, openAccount, logout } = useApp();
   const path = usePath();
+  const language = useLanguage();
   const leave = (options) => { setMenu(false); logout(options); };
   const [menu, setMenu] = useState(false);
   const box = useRef(null);
@@ -42,54 +39,58 @@ export function Header({ status, subtitle }) {
   return (
     <header className="topbar">
       <div className="topbar-in">
-        <h1 className="sr-only">Krikbuzz Live match centre</h1>
+        <h1 className="sr-only">{t('nav.title')}</h1>
         <Link className="brand" to="/">
           <Logo />
-          <span>krikbuzz</span>
+          <span translate="no">krikbuzz</span>
         </Link>
         {subtitle && <p className="competition">{subtitle}</p>}
         <span className="spacer" />
-        {status && <span className={`status status-${status}`}>{STATUS[status]}</span>}
+        {status && <span className={`status status-${status}`}><span>{t(`status.${status}`)}</span></span>}
         <Link className="nav-matches" to="/matches" aria-current={path === '/matches' ? 'page' : undefined}>
           <CalendarDays size={19} aria-hidden="true" />
-          <span>Matches</span>
+          <span>{t('nav.matches')}</span>
         </Link>
         <Alerts notify={notify} open={!['finished', 'abandoned'].includes(status)} />
+        {/* Named in the language it switches to, so a reader of that one can find it. */}
+        <button type="button" className="icon-btn lang" translate="no" aria-label={t('language.label')} title={t('language.switch')}
+          onClick={() => setLanguage(language === 'hi' ? 'en' : 'hi')}>
+          {language === 'hi' ? 'EN' : 'हि'}
+        </button>
         {session ? (
           <div className="account" ref={box}>
             <button type="button" className="icon-btn avatar-btn" aria-haspopup="true" aria-expanded={menu}
-              aria-label={`Account: ${session.user.name}`} onClick={() => setMenu((m) => !m)}>
+              aria-label={t('nav.account', { name: session.user.name })} onClick={() => setMenu((m) => !m)}>
               <Avatar name={session.user.name} seed={session.user.id} size={32} />
             </button>
             {menu && (
               <div className="menu">
-                <strong>{session.user.name}</strong>
-                <span>{session.user.email}</span>
-                {session.user.role === 'admin' && <span className="badge">Admin</span>}
-                {session.user.role === 'moderator' && <span className="badge">Moderator</span>}
+                <strong translate="no">{session.user.name}</strong>
+                <span translate="no">{session.user.email}</span>
+                {session.user.role !== 'fan' && <span className="badge">{t(`role.${session.user.role}`)}</span>}
                 <Link to="/profile" onClick={() => setMenu(false)}>
-                  <CircleUser size={16} aria-hidden="true" /> Profile
+                  <CircleUser size={16} aria-hidden="true" /> {t('nav.profile')}
                 </Link>
                 {session.user.role === 'admin' && (
                   <Link to="/admin" onClick={() => setMenu(false)}>
-                    <Wrench size={16} aria-hidden="true" /> Admin
+                    <Wrench size={16} aria-hidden="true" /> {t('nav.admin')}
                   </Link>
                 )}
                 <button type="button" onClick={() => { setMenu(false); openAccount(); }}>
-                  <Settings size={16} aria-hidden="true" /> Account settings
+                  <Settings size={16} aria-hidden="true" /> {t('nav.settings')}
                 </button>
                 <button type="button" onClick={() => leave()}>
-                  <LogOut size={16} aria-hidden="true" /> Log out
+                  <LogOut size={16} aria-hidden="true" /> {t('nav.logOut')}
                 </button>
                 <button type="button" onClick={() => leave({ everywhere: true })}>
-                  <MonitorX size={16} aria-hidden="true" /> Log out everywhere
+                  <MonitorX size={16} aria-hidden="true" /> {t('nav.logOutAll')}
                 </button>
               </div>
             )}
           </div>
         ) : (
           <button type="button" className="btn btn-primary btn-sm" onClick={login}>
-            <User size={16} aria-hidden="true" /> Log in
+            <User size={16} aria-hidden="true" /> {t('nav.logIn')}
           </button>
         )}
       </div>

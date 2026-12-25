@@ -113,3 +113,8 @@ input::placeholder { color: #737d94; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Devanagari: letter spacing breaks the joins between letters, and it sits taller. */
+:root:lang(hi) *, :root:lang(hi) *::before { letter-spacing: normal !important; }
+:root:lang(hi) body { line-height: 1.6; }
+.lang { flex: none; font-size: .9rem; font-weight: 800; }

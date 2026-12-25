@@ -49,7 +49,7 @@ const SYNONYMS = table([
 ]);
 
 const PHRASES = [
-  ['strike rate', 'STRIKE_RATE'], ['run rate', 'RATE'], ['scoring rate', 'RATE'], ['dot ball', 'DOT'],
+  ['strike rate', 'STRIKE_RATE'], ['run rate', 'RATE'], ['scoring rate', 'RATE'], ['रन रेट', 'RATE'], ['स्ट्राइक रेट', 'STRIKE_RATE'], ['dot ball', 'DOT'],
   ['dot balls', 'DOT'], ['no ball', 'NOBALL'], ['no balls', 'NOBALL'], ['leg byes', 'EXTRAS'], ['on strike', 'ONSTRIKE'],
   ['head to head', 'COMPARE'],
   ['run out', 'RUNOUT'], ['right now', 'CURRENT'], ['has the ball', 'HOLDING CURRENT'],
@@ -65,6 +65,7 @@ const STOP = new Set(fold(`a an the is are was were be been of in on at for to a
   with match game innings team teams side they them their it any playing going happened hit hits doing performance performing perform figures stats out of
   kya hai hain tha thi ka ke ki ne ko se mein me par tak kitna kitne kitni hua hue diya diye liya liye liye kiya kar
   raha rahe rahi batao bataye bata lage laga mara maara mare maare lagaye lagaya lad guy man player
+  kaisa kaisi kaise कैसा कैसी कैसे
   क्या है हैं था का के की ने को से में पर तक कितना कितने कितनी हुआ हुए दिया दिए लिया लिए रहा रहे बताओ बताएं मारे लगे`)
   .split(/\s+/).filter((w) => w !== 'out'));
 

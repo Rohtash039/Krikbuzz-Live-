@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { renew, session } from '../api.js';
 import { useMatchApi } from './match.js';
+import { t } from '../i18n/index.js';
 
 export function useMedia(query) {
   const [matches, setMatches] = useState(() => matchMedia(query).matches);
@@ -50,9 +51,7 @@ export function usePredictions(signedIn, refreshKey, notify) {
       for (const p of predictions) {
         const key = `${p.run}-${p.innings}-${p.over}`;
         if (p.status === 'scored' && seen.current?.get(key) === 'pending') {
-          notify(p.points
-            ? `+${p.points} points! Over ${p.over} went for ${p.actual}.`
-            : `Over ${p.over} went for ${p.actual}. No points this time.`, p.points ? 'good' : 'info');
+          notify(t(p.points ? 'predict.won' : 'predict.missed', p), p.points ? 'good' : 'info');
         }
       }
       seen.current = new Map(predictions.map((p) => [`${p.run}-${p.innings}-${p.over}`, p.status]));

@@ -1,6 +1,7 @@
 // Small shared pieces: crest, avatar, ball chip, tabs, empty state.
 import { useRef } from 'react';
 import { team } from '../lib/teams.js';
+import { t } from '../i18n/index.js';
 
 export function Crest({ name, size = 44 }) {
   const { color, deep, Icon } = team(name);
@@ -16,7 +17,7 @@ const initials = (name = '?') => name.split(/\s+/).slice(0, 2).map((w) => w[0]).
 export function Avatar({ name, size = 32, seed = 0 }) {
   const hue = (Number(seed) * 67 + 200) % 360;
   return (
-    <span className="avatar" style={{ '--hue': hue, width: size, height: size, fontSize: Math.max(12, size * 0.38) }} aria-hidden="true">
+    <span translate="no" className="avatar" style={{ '--hue': hue, width: size, height: size, fontSize: Math.max(12, size * 0.38) }} aria-hidden="true">
       {initials(name)}
     </span>
   );
@@ -27,8 +28,8 @@ export const chipTone = (label) =>
     : /wd|nb|b$/.test(label) ? 'extra' : label === '0' ? 'dot' : 'run');
 
 export const Chip = ({ label, small }) => (
-  <span className={`chip chip-${chipTone(label)}${small ? ' chip-sm' : ''}`}>
-    {label === '0' ? <><span aria-hidden="true">•</span><span className="sr-only">dot ball</span></> : label}
+  <span translate="no" className={`chip chip-${chipTone(label)}${small ? ' chip-sm' : ''}`}>
+    {label === '0' ? <><span aria-hidden="true">•</span><span className="sr-only" translate="yes">{t('common.dotBall')}</span></> : label}
   </span>
 );
 

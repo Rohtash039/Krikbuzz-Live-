@@ -4,32 +4,33 @@ import { Crest } from '../components/ui.jsx';
 import { Link } from '../lib/router.jsx';
 import { Loaded, Stats, useResource } from '../lib/resource.jsx';
 import { MatchCard } from './MatchesPage.jsx';
+import { t } from '../i18n/index.js';
 
 export function TeamPage({ id }) {
   const resource = useResource(`/teams/${id}`);
   const name = resource.data?.team.name;
-  useEffect(() => { document.title = `${name ?? 'Team'} · Krikbuzz Live`; }, [name]);
+  useEffect(() => { document.title = `${name ?? t('team.title')} · Krikbuzz Live`; }, [name]);
 
   return (
-    <Frame subtitle={name} className="page">
-      <Loaded resource={resource} missing="Team not found">
+    <Frame subtitle={name && <span translate="no">{name}</span>} className="page">
+      <Loaded resource={resource} missing={t('team.missing')}>
         {({ team, players, record, matches }) => (
           <>
             <header className="page-head">
-              <h1 className="page-title"><Crest name={team.name} size={44} /> {team.name}</h1>
+              <h1 className="page-title" translate="no"><Crest name={team.name} size={44} /> {team.name}</h1>
             </header>
-            <Stats items={[['Played', record.played], ['Won', record.won], ['Lost', record.lost], ['Tied', record.tied]]} />
-            <section className="page-section" aria-label="Squad">
-              <h2>Squad</h2>
-              <ul className="rows card">
+            <Stats items={[[t('team.played'), record.played], [t('team.won'), record.won], [t('team.lost'), record.lost], [t('team.tied'), record.tied]]} />
+            <section className="page-section" aria-label={t('team.squad')}>
+              <h2>{t('team.squad')}</h2>
+              <ul className="rows card" translate="no">
                 {players.map((p) => <li key={p.id}><Link to={`/players/${p.id}`}>{p.name}</Link></li>)}
               </ul>
             </section>
-            <section className="page-section" aria-label="Recent matches">
-              <h2>Recent matches</h2>
+            <section className="page-section" aria-label={t('team.recent')}>
+              <h2>{t('team.recent')}</h2>
               {matches.length
                 ? <div className="cards">{matches.map((m) => <MatchCard key={m.id} match={m} />)}</div>
-                : <p className="hint card">No finished matches yet.</p>}
+                : <p className="hint card">{t('team.none')}</p>}
             </section>
           </>
         )}

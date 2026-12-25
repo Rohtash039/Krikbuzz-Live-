@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { buildState } from '../../../shared/scorecard.js';
+import { buildState, outcomeOf } from '../../../shared/scorecard.js';
 import { HttpError } from '../http.js';
 import { requireAuth, signedInId } from '../auth.js';
 import { staffRoute } from '../staff.js';
@@ -58,6 +58,7 @@ function describe(match) {
     teams: state?.innings[0] ? [state.innings[0].battingTeam, state.innings[0].bowlingTeam] : match.teams ?? [],
     score: state?.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, overs: i.overs, runRate: i.runRate })) ?? [],
     result: state?.result ?? null,
+    outcome: outcomeOf(state),
     openPrediction: open,
     repeats: match.repeats,
     source: match.source,
@@ -104,7 +105,7 @@ matchRoutes.get('/:id/scorecard', async (req, res) => {
     return res.json({
       match: summaryOf(record), lastSeq: 0, state: record.scorecard,
       recentBalls: replay(log).events.filter((e) => e.type === 'ball'), // empty once they are past retention
-      lastResult: null,
+      lastOutcome: null,
     });
   }
   return res.json({
@@ -117,7 +118,7 @@ matchRoutes.get('/:id/scorecard', async (req, res) => {
       entries: replay(match.events).events.filter((e) => e.type !== 'ball'),
     }),
     recentBalls: match.state ? runBalls(match) : [], // the current match, for feed and charts
-    lastResult: match.state ? buildState(runBalls(match, match.state.run - 1))?.result ?? null : null,
+    lastOutcome: match.state ? outcomeOf(buildState(runBalls(match, match.state.run - 1))) : null,
   });
 });
 

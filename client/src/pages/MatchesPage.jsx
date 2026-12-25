@@ -4,12 +4,14 @@ import { api } from '../api.js';
 import { Link } from '../lib/router.jsx';
 import { Frame } from '../components/Frame.jsx';
 import { Crest, Empty } from '../components/ui.jsx';
+import { locale, t } from '../i18n/index.js';
+import { outcomeText } from '../i18n/cricket.js';
 
 const REFRESH_MS = 10_000;
-const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (date) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
 const STATUS = {
-  live: 'Live', innings_break: 'Innings break', scheduled: 'Upcoming', upcoming: 'Upcoming',
-  completed: 'Result', abandoned: 'Abandoned',
+  live: 'matches.live_', innings_break: 'matches.break', scheduled: 'matches.scheduled', upcoming: 'matches.scheduled',
+  completed: 'matches.completed', abandoned: 'matches.abandoned',
 };
 
 export function MatchCard({ match, note }) {
@@ -18,17 +20,17 @@ export function MatchCard({ match, note }) {
   return (
     <Link to={`/matches/${match.id}`} className="matchcard">
       <span className="matchcard-top">
-        <span className={`tag${match.status === 'live' ? ' tag-live' : ''}`}>{STATUS[match.status] ?? match.status}</span>
-        <span>{note ?? [match.venue, time && when.format(new Date(time))].filter(Boolean).join(' · ')}</span>
+        <span className={`tag${match.status === 'live' ? ' tag-live' : ''}`}>{t(STATUS[match.status] ?? 'matches.scheduled')}</span>
+        <span translate={note ? undefined : 'no'}>{note ?? [match.venue, time && when(time)].filter(Boolean).join(' · ')}</span>
       </span>
       {match.teams.map((name) => (
-        <span className="matchcard-team" key={name}>
+        <span className="matchcard-team" key={name} translate="no">
           <Crest name={name} size={28} />
           <span>{name}</span>
           {scoreOf(name) && <strong>{scoreOf(name).runs}/{scoreOf(name).wickets} <small>({scoreOf(name).overs})</small></strong>}
         </span>
       ))}
-      {match.result && <span className="matchcard-result">{match.result}</span>}
+      {match.result && <span className="matchcard-result">{outcomeText(match.outcome, match.result)}</span>}
     </Link>
   );
 }
@@ -49,7 +51,7 @@ export function MatchesPage() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    document.title = 'Matches · Krikbuzz Live';
+    document.title = `${t('matches.title')} · Krikbuzz Live`;
     let closed = false;
     const load = () => document.visibilityState === 'visible' && api('/matches').then(
       (body) => !closed && (setData(body), setFailed(false)),
@@ -72,42 +74,42 @@ export function MatchesPage() {
   const results = [...list, ...older.matches].filter((m) => ['completed', 'abandoned'].includes(m.status));
 
   return (
-    <Frame subtitle="All matches" className="page">
+    <Frame subtitle={t('matches.all')} className="page">
       <header className="page-head">
-        <h1 className="page-title">Matches</h1>
-        <Link to="/tournaments" className="btn btn-sm"><Trophy size={16} aria-hidden="true" /> Points table</Link>
+        <h1 className="page-title">{t('matches.title')}</h1>
+        <Link to="/tournaments" className="btn btn-sm"><Trophy size={16} aria-hidden="true" /> {t('matches.table')}</Link>
       </header>
       {failed && !data && (
-        <Empty Icon={WifiOff} title="We could not load the matches" action={(
+        <Empty Icon={WifiOff} title={t('matches.failed')} action={(
           <button type="button" className="btn btn-primary" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>
-            <RefreshCw size={16} aria-hidden="true" /> Try again
+            <RefreshCw size={16} aria-hidden="true" /> {t('common.tryAgain')}
           </button>
-        )}>Check your connection.</Empty>
+        )}>{t('matches.check')}</Empty>
       )}
-      {failed && data && <p className="error" role="alert">Could not refresh. This list may be out of date.</p>}
+      {failed && data && <p className="error" role="alert">{t('matches.stale')}</p>}
       {!data && !failed && (
-        <div className="skeleton" role="status" aria-label="Loading matches">
+        <div className="skeleton" role="status" aria-label={t('matches.loading')}>
           <div className="bone" /><div className="bone" /><div className="bone" />
         </div>
       )}
       {data && (
         <>
-          <Section title="Live now" Icon={Radio} empty="Nothing is being played right now.">
+          <Section title={t('matches.live')} Icon={Radio} empty={t('matches.noLive')}>
             {playing.map((m) => <MatchCard key={m.id} match={m} />)}
           </Section>
-          <Section title="Upcoming" Icon={CalendarClock} empty="Nothing is scheduled.">
+          <Section title={t('matches.upcoming')} Icon={CalendarClock} empty={t('matches.noUpcoming')}>
             {[
               ...scheduled.map((m) => <MatchCard key={m.id} match={m} />),
               ...data.fixtures.map((f) => (
-                <MatchCard key={`demo-${f.run}`} note={`Match ${f.run} of the demo`}
+                <MatchCard key={`demo-${f.run}`} note={t('matches.demoNumber', { number: f.run })}
                   match={{ id: 'demo', status: 'scheduled', teams: f.teams, score: [] }} />
               )),
             ]}
           </Section>
-          <Section title="Results" Icon={History} empty="No results yet.">
+          <Section title={t('matches.results')} Icon={History} empty={t('matches.noResults')}>
             {results.map((m) => <MatchCard key={m.id} match={m} />)}
           </Section>
-          {cursor && <button type="button" className="btn wide" onClick={more}>Show older results</button>}
+          {cursor && <button type="button" className="btn wide" onClick={more}>{t('matches.older')}</button>}
         </>
       )}
     </Frame>

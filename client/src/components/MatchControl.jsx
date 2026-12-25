@@ -2,15 +2,16 @@
 import { useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { useMatchApi } from '../lib/match.js';
+import { t } from '../i18n/index.js';
 
 const ACTIONS = [
-  ['Next ball', {}],
-  ['Four', { runs: 4 }],
-  ['Six', { runs: 6 }],
-  ['Wicket', { wicket: true }],
-  ['Wide', { extraType: 'wide' }],
-  ['One over', { count: 6 }],
-  ['Five overs', { count: 30 }],
+  ['control.next', {}],
+  ['control.four', { runs: 4 }],
+  ['control.six', { runs: 6 }],
+  ['control.wicket', { wicket: true }],
+  ['control.wide', { extraType: 'wide' }],
+  ['control.over', { count: 6 }],
+  ['control.fiveOvers', { count: 30 }],
 ];
 
 export function MatchControl({ notify }) {
@@ -30,10 +31,10 @@ export function MatchControl({ notify }) {
 
   return (
     <details className="control">
-      <summary><SlidersHorizontal size={16} aria-hidden="true" /> Match control <span className="badge">Admin</span></summary>
+      <summary><SlidersHorizontal size={16} aria-hidden="true" /> {t('control.title')} <span className="badge">{t('nav.admin')}</span></summary>
       <div>
         {ACTIONS.map(([name, body]) => (
-          <button key={name} type="button" className="btn btn-sm" disabled={busy} onClick={() => run(body)}>{name}</button>
+          <button key={name} type="button" className="btn btn-sm" disabled={busy} onClick={() => run(body)}>{t(name)}</button>
         ))}
       </div>
     </details>

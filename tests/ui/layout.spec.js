@@ -1,31 +1,13 @@
 // Every page at a phone, tablet and desktop width: nothing scrolls sideways, nothing throws.
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { everyPage } from './all-pages.js';
 
 const WIDTHS = [375, 768, 1440];
 let pages;
 
 test.beforeAll(async ({ request }) => {
-  const { token } = await (await request.post('/api/auth/login', { data: ADMIN })).json();
-  const headers = { authorization: `Bearer ${token}` };
-  // A finished demo match, so results, the table and player figures have something in them.
-  for (let i = 0; i < 16 && (await request.get('/api/matches/demo-1')).status() !== 200; i++) {
-    await request.post('/api/matches/demo/simulate', { headers, data: { count: 36 } });
-  }
-  const { teams } = await (await request.get('/api/teams')).json();
-  const squads = await Promise.all(teams.slice(0, 2).map(async (t) => (await (await request.get(`/api/teams/${t.id}`)).json()).players));
-  const made = async () => (await (await request.post('/api/admin/matches', { headers, data: { teamAId: teams[0].id, teamBId: teams[1].id } })).json()).id;
-  const scheduled = await made();
-  const started = await made();
-  await request.patch(`/api/admin/matches/${started}`, {
-    headers, data: { action: 'start', xiA: squads[0].slice(0, 11).map((p) => p.id), xiB: squads[1].slice(0, 11).map((p) => p.id) },
-  });
-  const { tournaments } = await (await request.get('/api/tournaments')).json();
-  pages = [
-    '/', '/matches', '/matches/demo-1', `/matches/${scheduled}`, `/matches/${started}`, `/teams/${teams[0].id}`,
-    `/players/${squads[0][0].id}`, '/tournaments', `/tournaments/${tournaments.at(-1).id}`, '/profile', '/admin',
-    `/admin/score/${started}`,
-  ];
+  pages = await everyPage(request);
 });
 
 for (const width of WIDTHS) {

@@ -19,22 +19,16 @@ import { Ask } from '../components/Ask.jsx';
 import { MatchControl } from '../components/MatchControl.jsx';
 import { Crest, Empty, Tabs } from '../components/ui.jsx';
 import { NotFound } from './NotFound.jsx';
+import { locale, t } from '../i18n/index.js';
 
-const MATCH_TABS = [
-  { id: 'live', name: 'Live', Icon: Radio },
-  { id: 'scorecard', name: 'Scorecard', Icon: ClipboardList },
-  { id: 'stats', name: 'Stats', Icon: ChartColumn },
-];
-const FAN_TABS = [
-  { id: 'predict', name: 'Predict', Icon: Target },
-  { id: 'chat', name: 'Chat', Icon: MessagesSquare },
-  { id: 'ask', name: 'Ask AI', Icon: Sparkles },
-];
+const MATCH_TABS = [{ id: 'live', Icon: Radio }, { id: 'scorecard', Icon: ClipboardList }, { id: 'stats', Icon: ChartColumn }];
+const FAN_TABS = [{ id: 'predict', Icon: Target }, { id: 'chat', Icon: MessagesSquare }, { id: 'ask', Icon: Sparkles }];
+const named = (tabs) => tabs.map((tab) => ({ ...tab, name: t(`tab.${tab.id}`) }));
 const PLAYING = ['live', 'innings_break', 'upcoming', 'scheduled'];
-const when = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const when = (date) => new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(date));
 
 const Skeleton = () => (
-  <div className="skeleton" role="status" aria-label="Loading match">
+  <div className="skeleton" role="status" aria-label={t('match.loading')}>
     <div className="bone tall" /><div className="bone" /><div className="bone" /><div className="bone" />
   </div>
 );
@@ -42,13 +36,13 @@ const Skeleton = () => (
 /** Before the first ball of a scheduled match. */
 function Fixture({ info }) {
   return (
-    <section className="card fixture" aria-label="Scoreboard">
-      <p className="label">{info.status === 'abandoned' ? 'Abandoned' : 'Upcoming'}</p>
-      <div className="fixture-teams">
+    <section className="card fixture" aria-label={t('hero.scoreboard')}>
+      <p className="label">{t(info.status === 'abandoned' ? 'match.abandoned' : 'match.upcoming')}</p>
+      <div className="fixture-teams" translate="no">
         {info.teams.map((name) => <span key={name}><Crest name={name} size={48} />{name}</span>)}
       </div>
-      <p className="hint">
-        {[info.venue, info.startsAt && when.format(new Date(info.startsAt))].filter(Boolean).join(' · ') || 'Waiting for the first ball'}
+      <p className="hint" translate={info.venue || info.startsAt ? 'no' : undefined}>
+        {[info.venue, info.startsAt && when(info.startsAt)].filter(Boolean).join(' · ') || t('match.waiting')}
       </p>
     </section>
   );
@@ -78,7 +72,7 @@ export function MatchPage({ id }) {
   useEffect(() => {
     document.title = inn
       ? `${team(inn.battingTeam).code} ${inn.runs}/${inn.wickets} (${inn.overs}) · Krikbuzz Live`
-      : `${info?.name ?? 'Match'} · Krikbuzz Live`;
+      : `${info?.name ?? t('tab.match')} · Krikbuzz Live`;
   }, [inn?.battingTeam, inn?.runs, inn?.wickets, inn?.overs, info?.name]);
 
   // Phones: show the slim score once the hero has scrolled away.
@@ -89,7 +83,7 @@ export function MatchPage({ id }) {
     return () => observer.disconnect();
   }, [loading, failed]);
 
-  if (match.status === 'missing') return <NotFound title="That match does not exist" />;
+  if (match.status === 'missing') return <NotFound title={t('match.missing')} />;
 
   async function share() {
     const url = `${location.origin}/matches/${id}`;
@@ -97,18 +91,18 @@ export function MatchPage({ id }) {
       if (navigator.share) await navigator.share({ title: document.title, url });
       else {
         await navigator.clipboard.writeText(url);
-        notify('Link copied', 'good');
+        notify(t('match.linkCopied'), 'good');
       }
     } catch (e) {
       if (e.name !== 'AbortError') notify(url);
     }
   }
 
-  const heading = (tab) => <h2 className="sr-only">{[...MATCH_TABS, ...FAN_TABS].find((t) => t.id === tab).name}</h2>;
+  const heading = (tab) => <h2 className="sr-only">{t(`tab.${tab}`)}</h2>;
   const panel = (tab) => {
     if (tab === 'live') {
       if (!playing && !match.balls.length) {
-        return <Empty Icon={Radio} title="No ball-by-ball">The scorecard and charts of this match are kept.</Empty>;
+        return <Empty Icon={Radio} title={t('match.noBalls')}>{t('match.noBallsNote')}</Empty>;
       }
       return <Feed state={match.state} balls={match.balls} summaries={match.summaries} liveFrom={match.liveFrom} />;
     }
@@ -129,48 +123,49 @@ export function MatchPage({ id }) {
     scrollTo({ top: 0 });
   }
 
-  const banner = (match.status === 'reconnecting' && 'Connection lost. Reconnecting; you will not miss a ball.')
-    || (match.status === 'error' && match.state && 'You are offline. Showing the last saved score.');
+  const banner = (match.status === 'reconnecting' && t('match.lost'))
+    || (match.status === 'error' && match.state && t('match.offlineScore'));
   const pill = match.status === 'finished' ? (info.status === 'abandoned' ? 'abandoned' : 'finished')
     : match.status === 'live' && info?.status === 'scheduled' && !match.state ? 'upcoming' : match.status;
-  const current = phoneTabs.some((t) => t.id === phoneTab) ? phoneTab : 'live';
+  const current = phoneTabs.some((tab) => tab.id === phoneTab) ? phoneTab : 'live';
 
   return (
     <>
       <Frame status={pill}
-        subtitle={info?.repeats === false ? info.name : `Krikbuzz Premier T20${match.state?.run ? ` · Match ${match.state.run}` : ''}`}
+        subtitle={info?.repeats === false ? <span translate="no">{info.name}</span>
+          : [t('common.competition'), match.state?.run && t('common.matchNumber', { number: match.state.run })].filter(Boolean).join(' · ')}
         className={`layout${fans.length ? '' : ' layout-solo'}`}
         banner={banner && (
           <div className="banner" role="status">
             <WifiOff size={16} aria-hidden="true" /> {banner}
             {match.status === 'error' && (
-              <button type="button" onClick={match.retry}><RefreshCw size={14} aria-hidden="true" /> Retry</button>
+              <button type="button" onClick={match.retry}><RefreshCw size={14} aria-hidden="true" /> {t('match.retry')}</button>
             )}
           </div>
         )}>
         {failed ? (
           <div className="fail">
-            <Empty Icon={WifiOff} title="We can't reach the match" action={(
+            <Empty Icon={WifiOff} title={t('match.unreachable')} action={(
               <button type="button" className="btn btn-primary" onClick={match.retry}>
-                <RefreshCw size={16} aria-hidden="true" /> Try again
+                <RefreshCw size={16} aria-hidden="true" /> {t('common.tryAgain')}
               </button>
-            )}>Check your connection. We will keep trying.</Empty>
+            )}>{t('match.unreachableNote')}</Empty>
           </div>
         ) : loading ? <Skeleton /> : (
           <>
             <div className="primary">
               {!match.state?.innings.length && info && !info.repeats ? <Fixture info={info} /> : (
                 <Hero state={match.state} lastBall={match.balls.at(-1)} liveFrom={match.liveFrom}
-                  lastResult={match.lastResult} compact={!wide && current !== 'live'} onShare={share} />
+                  lastOutcome={match.lastOutcome} compact={!wide && current !== 'live'} onShare={share} />
               )}
               <div ref={heroEnd} />
               {session?.user.role === 'admin' && playing && info.source === 'simulator' && <MatchControl notify={notify} />}
               {session?.user.role === 'admin' && info && info.source && info.source !== 'simulator' && (
-                <Link className="btn wide scorer-link" to={`/admin/score/${id}`}>Open the scorer console</Link>
+                <Link className="btn wide scorer-link" to={`/admin/score/${id}`}>{t('match.scorer')}</Link>
               )}
               {wide ? (
                 <>
-                  <Tabs items={MATCH_TABS} value={matchTab} onChange={setMatchTab} label="Match" panel="match-panel" />
+                  <Tabs items={named(MATCH_TABS)} value={matchTab} onChange={setMatchTab} label={t('tab.match')} panel="match-panel" />
                   <div id="match-panel" role="tabpanel" aria-labelledby={`tab-${matchTab}`}>{heading(matchTab)}{panel(matchTab)}</div>
                 </>
               ) : (
@@ -180,8 +175,8 @@ export function MatchPage({ id }) {
               )}
             </div>
             {wide && fans.length > 0 && (
-              <aside className="rail" aria-label="Fan zone">
-                <Tabs items={FAN_TABS} value={fanTab} onChange={setFanTab} label="Fan zone" panel="fan-panel" />
+              <aside className="rail" aria-label={t('tab.fanZone')}>
+                <Tabs items={named(FAN_TABS)} value={fanTab} onChange={setFanTab} label={t('tab.fanZone')} panel="fan-panel" />
                 <div id="fan-panel" role="tabpanel" aria-labelledby={`tab-${fanTab}`} className={`rail-panel on-${fanTab}`}>
                   {heading(fanTab)}{panel(fanTab)}
                 </div>
@@ -194,8 +189,8 @@ export function MatchPage({ id }) {
       {!wide && !loading && !failed && (
         <>
           <MiniScore state={match.state} visible={scrolled} />
-          <nav aria-label="Sections">
-            <Tabs items={phoneTabs} value={current} onChange={changePhoneTab} label="Sections" panel="phone-panel"
+          <nav aria-label={t('tab.sections')}>
+            <Tabs items={named(phoneTabs)} value={current} onChange={changePhoneTab} label={t('tab.sections')} panel="phone-panel"
               className={`bottomnav tabs-${phoneTabs.length}`} />
           </nav>
         </>

@@ -178,6 +178,8 @@ export function applyBall(state, ball) {
 
   if (ball.wicket) {
     fallOfWicket(inn, ball.wicket.playerOut, dismissalText(ball.wicket, ball.bowler));
+    // The parts too, so it can be said in another language.
+    inn.batters[ball.wicket.playerOut].dismissal = { kind: ball.wicket.kind, bowler: ball.bowler, fielder: ball.wicket.fielder };
     if (BOWLERS_WICKET.has(ball.wicket.kind)) bowler.wickets += 1;
   }
 
@@ -307,6 +309,19 @@ export function winnerOf(state) {
   const [first, second] = state.innings.slice(-2);
   if (second.runs >= second.target) return second.battingTeam;
   return second.runs === second.target - 1 ? null : first.battingTeam;
+}
+
+/** A finished match's result as facts, for wording in any language. Null while it is going. */
+export function outcomeOf(state) {
+  if (!state?.complete) return null;
+  if (state.abandoned) return { key: 'abandoned' };
+  const team = winnerOf(state);
+  if (!team) return { key: 'tied' };
+  if (state.innings.length > 2) return { key: 'superOver', team };
+  const [first, second] = state.innings;
+  return team === second.battingTeam
+    ? { key: 'byWickets', team, count: (second.maxWickets ?? MAX_WICKETS) - second.wickets }
+    : { key: 'byRuns', team, count: (second.target ?? first.runs + 1) - 1 - second.runs };
 }
 
 /** "1st innings", "2nd innings", then "Super Over", "Super Over 2"… */

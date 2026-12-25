@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, SearchX, WifiOff } from 'lucide-react';
 import { api } from '../api.js';
 import { Empty } from '../components/ui.jsx';
+import { t } from '../i18n/index.js';
 
 export function useResource(path) {
   const [result, setResult] = useState({ data: null, error: null });
@@ -23,14 +24,14 @@ export function Loaded({ resource, missing, children }) {
   if (error?.status === 404) return <Empty Icon={SearchX} title={missing} />;
   if (!data && error) {
     return (
-      <Empty Icon={WifiOff} title="We could not load this" action={(
-        <button type="button" className="btn btn-primary" onClick={reload}><RefreshCw size={16} aria-hidden="true" /> Try again</button>
+      <Empty Icon={WifiOff} title={t('resource.failed')} action={(
+        <button type="button" className="btn btn-primary" onClick={reload}><RefreshCw size={16} aria-hidden="true" /> {t('common.tryAgain')}</button>
       )}>{error.message}</Empty>
     );
   }
   if (!data) {
     return (
-      <div className="skeleton" role="status" aria-label="Loading">
+      <div className="skeleton" role="status" aria-label={t('common.loading')}>
         <div className="bone" /><div className="bone" /><div className="bone" />
       </div>
     );

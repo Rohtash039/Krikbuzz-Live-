@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { QUESTIONS } from '../data/questions.js';
 import { ask } from '../../server/src/ai/ask/index.js';
+import { blocklisted } from '../../server/src/ai/moderation.js';
+import en from '../../client/src/i18n/en.js';
+import hi from '../../client/src/i18n/hi.js';
 import { nextBall } from '../../server/src/sim/simulator.js';
 import { applyBall, buildState } from '../../shared/scorecard.js';
 
@@ -100,4 +103,19 @@ test('a match with its own teams and players is understood by their names', asyn
     assert.match(answer, /Zed Newman|Harbour Hawks/);
   }
   assert.match((await ask('what happened in over 3', match)).answer, /2 overs/);
+});
+
+test('the Ask buttons are answered in both languages, without the model', async () => {
+  for (const [name, strings] of [['en', en], ['hi', hi]]) {
+    for (let i = 1; i <= 6; i++) {
+      const question = strings[`ask.q${i}`];
+      assert.equal((await ask(question, match)).answered, true, `${name}: ${question}`);
+    }
+  }
+});
+
+test('the quick chat phrases pass moderation', () => {
+  for (const strings of [en, hi]) {
+    for (let i = 1; i <= 5; i++) assert.equal(blocklisted(strings[`chat.q${i}`]), false, strings[`chat.q${i}`]);
+  }
 });

@@ -1,4 +1,5 @@
 // Matches read from the database: finished ones and ones still to come.
+import { outcomeOf } from '../../../shared/scorecard.js';
 import { query } from '../db/pool.js';
 
 const SELECT = `
@@ -23,6 +24,7 @@ export const summaryOf = (row) => ({
   teams: [row.teamA, row.teamB].filter(Boolean),
   score: scoreOf(row.scorecard),
   result: row.result,
+  outcome: outcomeOf(row.scorecard),
   winner: row.winner,
   openPrediction: null,
   venue: row.venue,

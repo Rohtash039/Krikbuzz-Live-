@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { config } from './config.js';
 import { canonicalPath } from '../../shared/site.js';
+import { codeFor } from '../../shared/errors.js';
 import { HttpError } from './http.js';
 import { securityHeaders, noStore } from './security.js';
 import { pool, query } from './db/pool.js';
@@ -152,7 +153,9 @@ app.use((err, _req, res, _next) => {
   const status = err.status ?? 500;
   if (status >= 500) console.error(err);
   if (err.headers) res.set(err.headers);
-  res.status(status).json({ error: status >= 500 ? 'Something went wrong' : err.message });
+  // Only our own messages go out; anything unexpected stays in the log.
+  if (status >= 500 && !(err instanceof HttpError)) return res.status(status).json({ error: 'Something went wrong' });
+  res.status(status).json({ error: err.message, ...codeFor(err.message) });
 });
 
 const server = http.createServer(app);

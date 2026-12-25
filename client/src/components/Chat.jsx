@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowDown, MessagesSquare, Send, Trash2 } from 'lucide-react';
 import { useMatchApi } from '../lib/match.js';
+import { locale, t } from '../i18n/index.js';
 import { Avatar, Empty } from './ui.jsx';
 
-const QUICK = ['What a shot!', 'Howzat!', 'Huge six!', 'Superb bowling', 'Game on!'];
-const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const QUICK = ['chat.q1', 'chat.q2', 'chat.q3', 'chat.q4', 'chat.q5'];
+const clock = (date) => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(date));
 
 export function Chat({ messages, session, onLogin, onSent }) {
   const matchApi = useMatchApi();
@@ -78,9 +79,9 @@ export function Chat({ messages, session, onLogin, onSent }) {
   return (
     <div className="chat">
       <div className="chat-scroll">
-        <ul ref={list} role="log" aria-label="Chat messages" tabIndex={0} onScroll={onScroll}>
+        <ul ref={list} role="log" aria-label={t('chat.list')} tabIndex={0} onScroll={onScroll}>
           {messages.length === 0 && (
-            <li><Empty Icon={MessagesSquare} title="It's quiet in here">Start the conversation.</Empty></li>
+            <li><Empty Icon={MessagesSquare} title={t('chat.quiet')}>{t('chat.start')}</Empty></li>
           )}
           {messages.map((m, i) => {
             const own = m.userId === session?.user.id;
@@ -89,13 +90,13 @@ export function Chat({ messages, session, onLogin, onSent }) {
               <li key={m.id} className={`msg${own ? ' own' : ''}${follows ? ' follows' : ''}`}>
                 {!own && (follows ? <span className="gap" /> : <Avatar name={m.name} seed={m.userId} size={30} />)}
                 <div>
-                  {!follows && <span className="meta">{own ? 'You' : m.name} · {clock.format(new Date(m.createdAt))}</span>}
-                  {follows && <span className="sr-only">{m.name}:</span>}
-                  <p>{m.text}</p>
+                  {!follows && <span className="meta"><span translate={own ? undefined : 'no'}>{own ? t('chat.you') : m.name}</span> · {clock(m.createdAt)}</span>}
+                  {follows && <span className="sr-only" translate="no">{m.name}:</span>}
+                  <p translate="no">{m.text}</p>
                 </div>
                 {staff && (
                   <button type="button" className="msg-remove" onClick={() => remove(m.id)}
-                    aria-label={`Remove message from ${m.name}: ${m.text}`}>
+                    aria-label={t('chat.remove', { name: m.name, text: m.text })}>
                     <Trash2 size={15} aria-hidden="true" />
                   </button>
                 )}
@@ -105,25 +106,25 @@ export function Chat({ messages, session, onLogin, onSent }) {
         </ul>
         {unread && (
           <button type="button" className="newmsg" onClick={toBottom}>
-            <ArrowDown size={14} aria-hidden="true" /> New messages
+            <ArrowDown size={14} aria-hidden="true" /> {t('chat.newMessages')}
           </button>
         )}
       </div>
 
       <div className="quick">
-        {QUICK.map((q) => <button key={q} type="button" disabled={busy || wait > 0} onClick={() => send(q)}>{q}</button>)}
+        {QUICK.map((key) => <button key={key} type="button" disabled={busy || wait > 0} onClick={() => send(t(key))}>{t(key)}</button>)}
       </div>
       {error && <p className="error" role="alert">{error}{wait > 0 && ` (${wait}s)`}</p>}
       {session ? (
         <form className="composer" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-          <label className="sr-only" htmlFor="chat-text">Message</label>
-          <input id="chat-text" value={text} maxLength={300} autoComplete="off" placeholder="Say something…"
+          <label className="sr-only" htmlFor="chat-text">{t('chat.message')}</label>
+          <input id="chat-text" value={text} maxLength={300} autoComplete="off" placeholder={t('chat.placeholder')}
             onChange={(e) => setText(e.target.value)} />
-          <button type="submit" className="send" aria-label="Send" disabled={busy || wait > 0 || !text.trim()}>
+          <button type="submit" className="send" aria-label={t('chat.send')} disabled={busy || wait > 0 || !text.trim()}>
             <Send size={18} aria-hidden="true" />
           </button>
         </form>
-      ) : <button type="button" className="btn btn-primary wide" onClick={onLogin}>Log in to chat</button>}
+      ) : <button type="button" className="btn btn-primary wide" onClick={onLogin}>{t('chat.logIn')}</button>}
     </div>
   );
 }

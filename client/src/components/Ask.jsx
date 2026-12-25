@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Send, ShieldCheck, Sparkles, Square } from 'lucide-react';
 import { useMatchApi } from '../lib/match.js';
+import { getLanguage, t } from '../i18n/index.js';
 
 const Recognition = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
-const EXAMPLES = [
-  'Who is the top scorer?', 'What is the run rate?', 'Who took the last wicket?',
-  'How was the last over?', "What's the partnership?", 'Who has the most sixes?',
-];
+const EXAMPLES = ['ask.q1', 'ask.q2', 'ask.q3', 'ask.q4', 'ask.q5', 'ask.q6'];
 
 /** `log` lives with the caller so the conversation survives switching tabs. */
 export function Ask({ log, setLog }) {
@@ -47,10 +45,10 @@ export function Ask({ log, setLog }) {
     if (listening) return recognition.current.stop();
     const rec = new Recognition();
     recognition.current = rec;
-    rec.lang = 'en-IN';
+    rec.lang = getLanguage() === 'hi' ? 'hi-IN' : 'en-IN';
     rec.onresult = (event) => ask(event.results[0][0].transcript, true);
     rec.onerror = (event) => setError(event.error === 'not-allowed'
-      ? 'Microphone access is blocked.' : "Didn't catch that. Try again.");
+      ? t('ask.micBlocked') : t('ask.missed'));
     rec.onend = () => setListening(false);
     setError('');
     setListening(true);
@@ -61,20 +59,20 @@ export function Ask({ log, setLog }) {
 
   return (
     <div className="ask">
-      <ul ref={list} aria-live="polite" aria-label="Questions and answers">
+      <ul ref={list} aria-live="polite" aria-label={t('ask.list')}>
         <li className="reply">
           {bot}
-          <div><p>Ask me about this match. I answer only from its ball-by-ball data, so I never make up a number.</p></div>
+          <div><p>{t('ask.intro')}</p></div>
         </li>
         {log.map((item) => (
           <li key={item.id} className="turn">
-            <p className="q">{item.q}</p>
+            <p className="q" translate="no">{item.q}</p>
             <div className="reply">
               {bot}
               <div>
-                <p>{item.answer}</p>
+                <p translate="no">{item.answer}</p>
                 <small className={item.answered ? 'grounded' : undefined}>
-                  <ShieldCheck size={12} aria-hidden="true" /> {item.answered ? 'From match data' : 'Outside the match data'}
+                  <ShieldCheck size={12} aria-hidden="true" /> {t(item.answered ? 'ask.grounded' : 'ask.outside')}
                 </small>
               </div>
             </div>
@@ -82,27 +80,27 @@ export function Ask({ log, setLog }) {
         ))}
         {pending && (
           <li className="turn">
-            <p className="q">{pending}</p>
-            <div className="reply">{bot}<div><p className="typing" aria-label="Thinking"><i /><i /><i /></p></div></div>
+            <p className="q" translate="no">{pending}</p>
+            <div className="reply">{bot}<div><p className="typing" aria-label={t('ask.thinking')}><i /><i /><i /></p></div></div>
           </li>
         )}
       </ul>
 
       <div className="quick">
-        {EXAMPLES.map((e) => <button type="button" key={e} disabled={Boolean(pending)} onClick={() => ask(e)}>{e}</button>)}
+        {EXAMPLES.map((key) => <button type="button" key={key} disabled={Boolean(pending)} onClick={() => ask(t(key))}>{t(key)}</button>)}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <form className="composer" onSubmit={(e) => { e.preventDefault(); ask(question); }}>
-        <label className="sr-only" htmlFor="ask-text">Your question</label>
+        <label className="sr-only" htmlFor="ask-text">{t('ask.label')}</label>
         <input id="ask-text" value={question} maxLength={300} autoComplete="off"
-          placeholder={listening ? 'Listening…' : 'Ask about the match…'} onChange={(e) => setQuestion(e.target.value)} />
+          placeholder={t(listening ? 'ask.listening' : 'ask.placeholder')} onChange={(e) => setQuestion(e.target.value)} />
         {Recognition && (
           <button type="button" className={`mic${listening ? ' on' : ''}`} onClick={listen} aria-pressed={listening}
-            aria-label={listening ? 'Stop listening' : 'Ask by voice'}>
+            aria-label={t(listening ? 'ask.stop' : 'ask.voice')}>
             {listening ? <Square size={16} aria-hidden="true" /> : <Mic size={18} aria-hidden="true" />}
           </button>
         )}
-        <button type="submit" className="send" aria-label="Ask" disabled={Boolean(pending) || !question.trim()}>
+        <button type="submit" className="send" aria-label={t('ask.send')} disabled={Boolean(pending) || !question.trim()}>
           <Send size={18} aria-hidden="true" />
         </button>
       </form>

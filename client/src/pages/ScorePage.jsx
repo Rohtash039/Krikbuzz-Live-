@@ -2,18 +2,19 @@
 // laws; this only offers the choices and sends them.
 import { useCallback, useEffect, useState } from 'react';
 import { ShieldAlert, Undo2 } from 'lucide-react';
-import { ballLabel, inningsName, sidesFor, DISMISSAL_KINDS } from '../../../shared/scorecard.js';
+import { ballLabel, sidesFor, DISMISSAL_KINDS } from '../../../shared/scorecard.js';
+import { t } from '../i18n/index.js';
+import { inningsName, resultText } from '../i18n/cricket.js';
 import { api } from '../api.js';
 import { useApp } from '../lib/app.js';
 import { Link } from '../lib/router.jsx';
 import { Frame } from '../components/Frame.jsx';
 import { Empty } from '../components/ui.jsx';
 
-const EXTRAS = [['wide', 'Wide'], ['noball', 'No ball'], ['bye', 'Bye'], ['legbye', 'Leg bye']];
-const KIND_NAMES = {
-  bowled: 'Bowled', caught: 'Caught', lbw: 'LBW', stumped: 'Stumped', hitwicket: 'Hit wicket', runout: 'Run out',
-  obstructing: 'Obstructing the field', hittwice: 'Hit the ball twice',
-};
+const EXTRAS = ['wide', 'noball', 'bye', 'legbye'];
+const extraOptions = () => EXTRAS.map((value) => [value, t(`score.${value}`)]);
+const kindOptions = () => DISMISSAL_KINDS.map((k) => [k, t(`kind.${k}`)]);
+const offOptions = () => [['bat', t('score.offBat')], ['byes', t('score.byes')], ['legbyes', t('score.legbyes')]];
 const FIELDED = ['caught', 'stumped', 'runout'];
 const POLL_MS = 4000; // another scorer's entries, or a reply that got lost
 
@@ -32,12 +33,13 @@ function situation({ state, match }) {
   return { inn, last, number, batting, fielding, over, underWay, bowler: named ?? (underWay ? inn.bowler : null) };
 }
 
-const Select = ({ label, value, options, onChange, placeholder = 'Choose' }) => (
+const Select = ({ label, value, options, onChange, placeholder = t('score.choose') }) => (
   <label>{label}
     {/* Named explicitly: a wrapping label's text would take in every option. */}
     <select aria-label={label} value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
       <option value="">{placeholder}</option>
-      {options.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option key={o}>{o}</option>))}
+      {/* Bare options are names; labelled ones are interface text. */}
+      {options.map((o) => (Array.isArray(o) ? <option key={o[0]} value={o[0]}>{o[1]}</option> : <option translate="no" key={o}>{o}</option>))}
     </select>
   </label>
 );
@@ -86,62 +88,62 @@ function Entry({ card, now, busy, send }) {
   }
 
   return (
-    <section className="card entry" aria-label="Next ball">
+    <section className="card entry" aria-label={t('score.next')}>
       {!inn && (
         <div className="pickrow">
-          <Select label="Striker" value={first} options={available(second)} onChange={(v) => pick({ striker: v })} />
-          <Select label="Non-striker" value={second} options={available(first)} onChange={(v) => pick({ nonStriker: v })} />
+          <Select label={t('score.striker')} value={first} options={available(second)} onChange={(v) => pick({ striker: v })} />
+          <Select label={t('score.nonStriker')} value={second} options={available(first)} onChange={(v) => pick({ nonStriker: v })} />
         </div>
       )}
       {arriving && (
-        <Select label="New batter" value={form.picks[inn.striker ? 'nonStriker' : 'striker']}
+        <Select label={t('score.newBatter')} value={form.picks[inn.striker ? 'nonStriker' : 'striker']}
           options={available(inn.striker ?? inn.nonStriker)}
           onChange={(v) => pick({ [inn.striker ? 'nonStriker' : 'striker']: v })} />
       )}
       {inn && (
         <div className="facing">
-          <span>On strike: <strong>{striker || 'new batter'}</strong></span>
-          <button type="button" className="btn btn-sm" aria-pressed={form.swapped} onClick={() => set({ swapped: !form.swapped })}>Swap ends</button>
+          <span>{t('score.onStrike')} <strong translate={striker ? 'no' : undefined}>{striker || t('score.arriving')}</strong></span>
+          <button type="button" className="btn btn-sm" aria-pressed={form.swapped} onClick={() => set({ swapped: !form.swapped })}>{t('score.swap')}</button>
         </div>
       )}
       {!bowler && (
         <div className="pickrow">
-          <Select label="Bowler" value={bowling} options={card.squads[fielding]} onChange={(v) => pick({ bowler: v })} />
+          <Select label={t('score.bowler')} value={bowling} options={card.squads[fielding]} onChange={(v) => pick({ bowler: v })} />
           <button type="button" className="btn btn-primary" disabled={busy || !bowling}
-            onClick={() => send({ type: 'over_start', bowler: bowling })}>Start over</button>
+            onClick={() => send({ type: 'over_start', bowler: bowling })}>{t('score.startOver')}</button>
         </div>
       )}
 
-      <div className="toggles" role="group" aria-label="Extra or wicket">
-        {EXTRAS.map(([value, name]) => (
+      <div className="toggles" role="group" aria-label={t('score.extraOrWicket')}>
+        {extraOptions().map(([value, name]) => (
           <button key={value} type="button" className="btn" aria-pressed={form.extra === value}
             onClick={() => set({ extra: form.extra === value ? null : value })}>{name}</button>
         ))}
-        <button type="button" className="btn btn-danger" aria-pressed={form.wicket} onClick={() => set({ wicket: !form.wicket })}>Wicket</button>
+        <button type="button" className="btn btn-danger" aria-pressed={form.wicket} onClick={() => set({ wicket: !form.wicket })}>{t('score.wicket')}</button>
       </div>
 
       {form.extra === 'noball' && (
-        <Select label="Runs off the no-ball were" value={form.noballRuns} placeholder="off the bat" onChange={(v) => set({ noballRuns: v || 'bat' })}
-          options={[['bat', 'off the bat'], ['byes', 'byes'], ['legbyes', 'leg byes']]} />
+        <Select label={t('score.noballRuns')} value={form.noballRuns} placeholder={t('score.offBat')} onChange={(v) => set({ noballRuns: v || 'bat' })}
+          options={offOptions()} />
       )}
       {form.wicket && (
         <div className="pickrow">
-          <Select label="How out" value={form.kind} options={DISMISSAL_KINDS.map((k) => [k, KIND_NAMES[k]])} onChange={(v) => set({ kind: v || 'bowled' })} />
-          <Select label="Who is out" value={form.out} onChange={(v) => set({ out: v || 'striker' })}
-            options={[['striker', striker || 'Striker'], ['non', nonStriker || 'Non-striker']]} />
+          <Select label={t('score.howOut')} value={form.kind} options={kindOptions()} onChange={(v) => set({ kind: v || 'bowled' })} />
+          <Select label={t('score.who')} value={form.out} onChange={(v) => set({ out: v || 'striker' })}
+            options={[['striker', striker || t('score.striker')], ['non', nonStriker || t('score.nonStriker')]]} />
           {FIELDED.includes(form.kind) && (
-            <Select label="Fielder" value={form.fielder} options={card.squads[fielding]} onChange={(v) => set({ fielder: v })} />
+            <Select label={t('score.fielder')} value={form.fielder} options={card.squads[fielding]} onChange={(v) => set({ fielder: v })} />
           )}
         </div>
       )}
 
-      <div className="runpad" role="group" aria-label="Runs">
+      <div className="runpad" role="group" aria-label={t('score.runs')}>
         {[0, 1, 2, 3, 4, 5, 6].map((n) => (
-          <button key={n} type="button" className="btn" disabled={busy} aria-label={`Record ${n}`} onClick={() => record(n)}>{n}</button>
+          <button key={n} type="button" className="btn" disabled={busy} aria-label={t('score.record', { runs: n })} onClick={() => record(n)}>{n}</button>
         ))}
       </div>
-      <label className="check"><input type="checkbox" checked={form.allRun} onChange={(e) => set({ allRun: e.target.checked })} /> A 4 or 6 that was run, not a boundary</label>
-      <p className="hint">{inningsName(number)} · {batting} batting. Choosing the bowler closes predictions for the over.</p>
+      <label className="check"><input type="checkbox" checked={form.allRun} onChange={(e) => set({ allRun: e.target.checked })} /> {t('score.allRun')}</label>
+      <p className="hint">{t('score.batting', { innings: inningsName(number), team: batting })}</p>
     </section>
   );
 }
@@ -155,47 +157,49 @@ function Other({ card, now, busy, send }) {
   const toCome = inn ? card.squads[batting].filter((n) => !inn.batters[n]) : [];
   return (
     <details className="card other">
-      <summary>Change bowler, retirement, penalty, rain, abandon</summary>
+      <summary>{t('score.more')}</summary>
       {underWay && (
         <div className="pickrow">
-          <Select label="Replacement bowler" value={form.bowler} options={card.squads[fielding].filter((n) => n !== bowler)}
+          <Select label={t('score.replacement')} value={form.bowler} options={card.squads[fielding].filter((n) => n !== bowler)}
             onChange={(v) => set({ bowler: v })} />
           <button type="button" className="btn" disabled={busy || !form.bowler}
-            onClick={() => send({ type: 'over_start', bowler: form.bowler })}>Change bowler</button>
+            onClick={() => send({ type: 'over_start', bowler: form.bowler })}>{t('score.changeBowler')}</button>
         </div>
       )}
       {inn && (
         <div className="pickrow">
-          <Select label="Retiring" value={form.player} options={form.kind === 'timedout' ? toCome : crease} onChange={(v) => set({ player: v })} />
-          <Select label="How" value={form.kind} onChange={(v) => set({ kind: v || 'hurt', player: '' })}
-            options={[['hurt', 'Retired hurt'], ['out', 'Retired out'], ['timedout', 'Timed out']]} />
+          <Select label={t('score.retiring')} value={form.player} options={form.kind === 'timedout' ? toCome : crease} onChange={(v) => set({ player: v })} />
+          <Select label={t('score.how')} value={form.kind} onChange={(v) => set({ kind: v || 'hurt', player: '' })}
+            options={[['hurt', t('score.hurt')], ['out', t('score.retiredOut')], ['timedout', t('score.timedOut')]]} />
           <button type="button" className="btn" disabled={busy || !form.player}
-            onClick={() => send({ type: 'retire', player: form.player, kind: form.kind })}>Retire</button>
+            onClick={() => send({ type: 'retire', player: form.player, kind: form.kind })}>{t('score.retire')}</button>
         </div>
       )}
       <div className="pickrow">
-        <label>Overs a side<input type="number" inputMode="numeric" min="1" max="50" value={form.overs} onChange={(e) => set({ overs: e.target.value })} /></label>
-        <label>New target<input type="number" inputMode="numeric" min="1" value={form.target} onChange={(e) => set({ target: e.target.value })} /></label>
+        <label>{t('score.newOvers')}<input type="number" inputMode="numeric" min="1" max="50" value={form.overs} onChange={(e) => set({ overs: e.target.value })} /></label>
+        <label>{t('score.newTarget')}<input type="number" inputMode="numeric" min="1" value={form.target} onChange={(e) => set({ target: e.target.value })} /></label>
         <button type="button" className="btn" disabled={busy || !form.overs}
-          onClick={() => send({ type: 'revise', maxOvers: Number(form.overs), ...(form.target && { target: Number(form.target) }) })}>Change overs</button>
+          onClick={() => send({ type: 'revise', maxOvers: Number(form.overs), ...(form.target && { target: Number(form.target) }) })}>{t('score.changeOvers')}</button>
       </div>
-      <p className="hint">Enter the revised target yourself: Duckworth-Lewis-Stern is not calculated.</p>
+      <p className="hint">{t('score.dls')}</p>
       <div className="pickrow">
-        {inn && <button type="button" className="btn" disabled={busy} onClick={() => send({ type: 'penalty', runs: 5 })}>5 penalty runs</button>}
+        {inn && <button type="button" className="btn" disabled={busy} onClick={() => send({ type: 'penalty', runs: 5 })}>{t('score.penalty')}</button>}
         <button type="button" className="btn btn-danger" disabled={busy}
-          onClick={() => window.confirm('Abandon this match?') && send({ type: 'status', status: 'abandoned' })}>Abandon match</button>
+          onClick={() => window.confirm(t('score.abandonAsk')) && send({ type: 'status', status: 'abandoned' })}>{t('score.abandon')}</button>
       </div>
     </details>
   );
 }
 
 const describe = (e) => {
-  if (e.type === 'ball') return `${e.bowler} to ${e.striker}: ${ballLabel(e)}`;
-  if (e.type === 'over_start') return `Over ${e.over}: ${e.bowler} to bowl`;
-  if (e.type === 'retire') return `${e.player} ${e.kind === 'hurt' ? 'retired hurt' : e.kind === 'out' ? 'retired out' : 'timed out'}`;
-  if (e.type === 'penalty') return `${e.runs} penalty runs`;
-  if (e.type === 'revise') return `Reduced to ${e.maxOvers} overs${e.target ? `, target ${e.target}` : ''}`;
-  return 'Match abandoned';
+  if (e.type === 'ball') return `${t('feed.to', { bowler: e.bowler, striker: e.striker })}: ${ballLabel(e)}`;
+  if (e.type === 'over_start') return t('score.overEntry', { over: e.over, name: e.bowler });
+  if (e.type === 'retire') {
+    return t({ hurt: 'score.retiredHurt', out: 'score.retiredOutEntry', timedout: 'score.timedOutEntry' }[e.kind], { name: e.player });
+  }
+  if (e.type === 'penalty') return t('score.penaltyEntry', { runs: e.runs });
+  if (e.type === 'revise') return t(e.target ? 'score.reducedTarget' : 'score.reduced', { overs: e.maxOvers, target: e.target });
+  return t('result.abandoned');
 };
 
 /** Changing a ball already entered. */
@@ -226,22 +230,22 @@ function Fix({ ball, fielding, busy, onSave, onRemove, onCancel }) {
     });
   }
   return (
-    <form className="fix" aria-label="Correct this ball" onSubmit={save}>
+    <form className="fix" aria-label={t('score.fix')} onSubmit={save}>
       <div className="pickrow">
-        <Select label="Runs" value={String(form.runs)} options={['0', '1', '2', '3', '4', '5', '6']} onChange={(v) => set({ runs: v || 0 })} />
-        <Select label="Extra" value={form.extra} placeholder="None" options={EXTRAS} onChange={(v) => set({ extra: v })} />
+        <Select label={t('score.runs')} value={String(form.runs)} options={['0', '1', '2', '3', '4', '5', '6']} onChange={(v) => set({ runs: v || 0 })} />
+        <Select label={t('score.extra')} value={form.extra} placeholder={t('score.noExtra')} options={extraOptions()} onChange={(v) => set({ extra: v })} />
         {form.extra === 'noball' && (
-          <Select label="Runs were" value={form.off} placeholder="off the bat" onChange={(v) => set({ off: v || 'bat' })}
-            options={[['bat', 'off the bat'], ['byes', 'byes'], ['legbyes', 'leg byes']]} />
+          <Select label={t('score.runsWere')} value={form.off} placeholder={t('score.offBat')} onChange={(v) => set({ off: v || 'bat' })}
+            options={offOptions()} />
         )}
-        <Select label="Dismissal" value={form.kind} placeholder="Not out" options={DISMISSAL_KINDS.map((k) => [k, KIND_NAMES[k]])} onChange={(v) => set({ kind: v })} />
-        {form.kind && <Select label="Batter out" value={form.out} options={[ball.striker, ball.nonStriker]} onChange={(v) => set({ out: v || ball.striker })} />}
-        {FIELDED.includes(form.kind) && <Select label="Fielder" value={form.fielder} options={fielding} onChange={(v) => set({ fielder: v })} />}
+        <Select label={t('score.dismissal')} value={form.kind} placeholder={t('score.notOut')} options={kindOptions()} onChange={(v) => set({ kind: v })} />
+        {form.kind && <Select label={t('score.batterOut')} value={form.out} options={[ball.striker, ball.nonStriker]} onChange={(v) => set({ out: v || ball.striker })} />}
+        {FIELDED.includes(form.kind) && <Select label={t('score.fielder')} value={form.fielder} options={fielding} onChange={(v) => set({ fielder: v })} />}
       </div>
       <div className="pickrow">
-        <button type="submit" className="btn btn-primary" disabled={busy}>Save correction</button>
-        <button type="button" className="btn btn-danger" disabled={busy} onClick={onRemove}>Remove ball</button>
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button type="submit" className="btn btn-primary" disabled={busy}>{t('score.save')}</button>
+        <button type="button" className="btn btn-danger" disabled={busy} onClick={onRemove}>{t('score.remove')}</button>
+        <button type="button" className="btn" onClick={onCancel}>{t('common.cancel')}</button>
       </div>
     </form>
   );
@@ -277,10 +281,10 @@ function Console({ id }) {
     }
   }
 
-  if (!card) return error ? <p className="error" role="alert">{error}</p> : <div className="skeleton" role="status" aria-label="Loading"><div className="bone" /></div>;
-  if (!card.squads) return <Empty title="This match is not scored by hand" />;
+  if (!card) return error ? <p className="error" role="alert">{error}</p> : <div className="skeleton" role="status" aria-label={t('common.loading')}><div className="bone" /></div>;
+  if (!card.squads) return <Empty title={t('score.notByHand')} />;
   if (card.match.status === 'scheduled') {
-    return <Empty title="The match has not started" action={<Link className="btn btn-primary" to="/admin">Take the toss</Link>} />;
+    return <Empty title={t('score.notStarted')} action={<Link className="btn btn-primary" to="/admin">{t('score.takeToss')}</Link>} />;
   }
 
   const now = situation(card);
@@ -296,34 +300,34 @@ function Console({ id }) {
   return (
     <>
       <header className="page-head">
-        <h1 className="page-title">{match.name}</h1>
-        <Link className="btn btn-sm" to={`/matches/${id}`}>Match page</Link>
+        <h1 className="page-title" translate="no">{match.name}</h1>
+        <Link className="btn btn-sm" to={`/matches/${id}`}>{t('score.matchPage')}</Link>
       </header>
-      <section className="card scoreline" aria-label="Current score">
+      <section className="card scoreline" aria-label={t('score.current')}>
         {shown ? (
           <>
-            <p><strong>{shown.runs}/{shown.wickets}</strong> <span>{shown.battingTeam} · {shown.overs} ov{shown.target ? ` · target ${shown.target}` : ''}</span></p>
+            <p><strong>{shown.runs}/{shown.wickets}</strong> <span><span translate="no">{shown.battingTeam}</span> · {t('hero.ov', { overs: shown.overs })}{shown.target ? ` · ${t('score.target', { target: shown.target })}` : ''}</span></p>
             {!shown.complete && (
               <p className="hint">
-                {[shown.striker && `${shown.striker}*`, shown.nonStriker].filter(Boolean).join(' · ')}
-                {now.bowler && ` — ${now.bowler} bowling`} · {shown.thisOver.join(' ')}
+                <span translate="no">{[shown.striker && `${shown.striker}*`, shown.nonStriker].filter(Boolean).join(' · ')}</span>
+                {now.bowler && ` — ${t('score.bowling', { name: now.bowler })}`} · <span translate="no">{shown.thisOver.join(' ')}</span>
               </p>
             )}
           </>
-        ) : <p className="hint">No ball has been bowled.</p>}
-        {state?.innings.at(-1)?.freeHit && <p className="tag tag-near">Free hit</p>}
-        {state?.result && <p className="matchcard-result">{state.result}</p>}
+        ) : <p className="hint">{t('score.noBall')}</p>}
+        {state?.innings.at(-1)?.freeHit && <p className="tag tag-near">{t('score.freeHit')}</p>}
+        {state?.result && <p className="matchcard-result">{resultText(state)}</p>}
       </section>
 
       {error && <p className="error" role="alert">{error}</p>}
       {!over && <Entry card={card} now={now} busy={busy} send={send} />}
       <button type="button" className="btn wide" disabled={busy || !log.length} onClick={() => correct(log.at(-1).seq, null)}>
-        <Undo2 size={16} aria-hidden="true" /> Undo last entry
+        <Undo2 size={16} aria-hidden="true" /> {t('score.undo')}
       </button>
       {!over && <Other card={card} now={now} busy={busy} send={send} />}
 
-      <section className="page-section" aria-label="Entries">
-        <h2>Entries</h2>
+      <section className="page-section" aria-label={t('score.entries')}>
+        <h2>{t('score.entries')}</h2>
         <ul className="rows card log">
           {(all ? log.slice() : log.slice(-12)).reverse().map((e) => (
             <li key={e.seq}>
@@ -331,8 +335,8 @@ function Console({ id }) {
                 <span>{e.type === 'ball' && <small>{e.over - 1}.{e.ball} </small>}{describe(e)}</span>
                 {e.type === 'ball' && (
                   <button type="button" className="btn btn-sm" aria-expanded={editing === e.seq}
-                    aria-label={`Correct ${e.bowler} to ${e.striker}: ${ballLabel(e)}`}
-                    onClick={() => setEditing(editing === e.seq ? null : e.seq)}>Correct</button>
+                    aria-label={t('score.correctLabel', { bowler: e.bowler, striker: e.striker, label: ballLabel(e) })}
+                    onClick={() => setEditing(editing === e.seq ? null : e.seq)}>{t('score.correct')}</button>
                 )}
               </div>
               {editing === e.seq && (
@@ -344,7 +348,7 @@ function Console({ id }) {
         </ul>
         {log.length > 12 && (
           <button type="button" className="btn wide" onClick={() => setAll((a) => !a)}>
-            {all ? 'Show recent only' : `Show all ${log.length} entries`}
+            {all ? t('score.recentOnly') : t('score.showAll', { count: log.length })}
           </button>
         )}
       </section>
@@ -354,12 +358,12 @@ function Console({ id }) {
 
 export function ScorePage({ id }) {
   const { session } = useApp();
-  useEffect(() => { document.title = 'Scorer · Krikbuzz Live'; }, []);
+  useEffect(() => { document.title = `${t('score.title')} · Krikbuzz Live`; });
   return (
-    <Frame subtitle="Scorer console" className="page scorer">
+    <Frame subtitle={t('score.title')} className="page scorer">
       {session?.user.role === 'admin'
         ? <Console id={id} />
-        : <Empty Icon={ShieldAlert} title="This page is for admins">Log in with an admin account to score.</Empty>}
+        : <Empty Icon={ShieldAlert} title={t('admin.only')}>{t('score.only')}</Empty>}
     </Frame>
   );
 }

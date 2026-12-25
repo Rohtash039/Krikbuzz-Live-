@@ -3,6 +3,7 @@ import { Download, Trash2 } from 'lucide-react';
 import { api, deleteAccount, updateUser } from '../api.js';
 import { Dialog } from './Dialog.jsx';
 import { PasswordField } from './PasswordField.jsx';
+import { t } from '../i18n/index.js';
 
 async function download() {
   const data = await api('/me/export');
@@ -48,34 +49,34 @@ export function AccountDialog({ open, session, onClose, notify }) {
 
   return (
     <Dialog open={open} onClose={onClose} labelledBy="account-title">
-      <h2 id="account-title">Your account</h2>
-      <p>{user.email}{user.emailVerified ? ' · confirmed' : ''}</p>
+      <h2 id="account-title">{t('account.title')}</h2>
+      <p translate="no">{user.emailVerified ? t('account.confirmed', { email: user.email }) : user.email}</p>
       {!user.emailVerified && (
         <div className="account-part">
           <button type="button" className="link" disabled={busy}
-            onClick={() => run('verify', () => api('/auth/resend', { method: 'POST' }), 'Sent. Check your email.')}>
-            Email not confirmed. Send the link again
+            onClick={() => run('verify', () => api('/auth/resend', { method: 'POST' }), t('account.sent'))}>
+            {t('account.resend')}
           </button>
           {say('verify')}
         </div>
       )}
 
-      <form className="account-part" onSubmit={submit('name', async (body) => updateUser((await api('/me', { method: 'PATCH', body })).user), 'Name saved.')}>
-        <label>Display name<input name="name" required maxLength={40} defaultValue={user.name} autoComplete="nickname" /></label>
+      <form className="account-part" onSubmit={submit('name', async (body) => updateUser((await api('/me', { method: 'PATCH', body })).user), t('account.nameSaved'))}>
+        <label>{t('account.displayName')}<input name="name" required maxLength={40} defaultValue={user.name} autoComplete="nickname" /></label>
         {say('name')}
-        <button type="submit" className="btn" disabled={busy}>Save name</button>
+        <button type="submit" className="btn" disabled={busy}>{t('account.saveName')}</button>
       </form>
 
-      <form className="account-part" onSubmit={submit('password', (body) => api('/auth/change-password', { body }), 'Password changed. Other devices were logged out.')}>
-        <PasswordField name="currentPassword" label="Current password" />
-        <PasswordField name="newPassword" label="New password" fresh />
+      <form className="account-part" onSubmit={submit('password', (body) => api('/auth/change-password', { body }), t('account.passwordDone'))}>
+        <PasswordField name="currentPassword" label={t('auth.currentPassword')} />
+        <PasswordField name="newPassword" label={t('auth.newPassword')} fresh />
         {say('password')}
-        <button type="submit" className="btn" disabled={busy}>Change password</button>
+        <button type="submit" className="btn" disabled={busy}>{t('account.changePassword')}</button>
       </form>
 
       <div className="account-part">
         <button type="button" className="btn" disabled={busy} onClick={() => run('export', download)}>
-          <Download size={16} aria-hidden="true" /> Download my data
+          <Download size={16} aria-hidden="true" /> {t('account.download')}
         </button>
         {say('export')}
       </div>
@@ -84,18 +85,18 @@ export function AccountDialog({ open, session, onClose, notify }) {
         <form className="account-part" onSubmit={submit('delete', async ({ password }) => {
           await deleteAccount(password);
           onClose();
-          notify('Your account and data have been deleted.', 'good');
+          notify(t('account.deleted'), 'good');
         })}>
-          <p>This removes your account, predictions and chat messages. It cannot be undone.</p>
-          <PasswordField label="Password" />
+          <p>{t('account.deleteWarning')}</p>
+          <PasswordField label={t('auth.password')} />
           {say('delete')}
-          <button type="submit" className="btn btn-danger" disabled={busy}>Delete my account for good</button>
-          <button type="button" className="link" onClick={() => setDeleting(false)}>Keep my account</button>
+          <button type="submit" className="btn btn-danger" disabled={busy}>{t('account.deleteConfirm')}</button>
+          <button type="button" className="link" onClick={() => setDeleting(false)}>{t('account.keep')}</button>
         </form>
       ) : (
         <div className="account-part">
           <button type="button" className="btn btn-danger" onClick={() => setDeleting(true)}>
-            <Trash2 size={16} aria-hidden="true" /> Delete account
+            <Trash2 size={16} aria-hidden="true" /> {t('account.delete')}
           </button>
         </div>
       )}

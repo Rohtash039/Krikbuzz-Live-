@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Bell, BellRing } from 'lucide-react';
 import { useMatchApi } from '../lib/match.js';
+import { t } from '../i18n/index.js';
 
 const supported = 'serviceWorker' in navigator && 'PushManager' in globalThis;
 
@@ -26,10 +27,10 @@ export function Alerts({ notify, open = true }) {
         await matchApi('/push', { method: 'DELETE', body: sub.toJSON() });
         await sub.unsubscribe();
         setSub(null);
-        return notify('Wicket alerts are off.');
+        return notify(t('alerts.turnedOff'));
       }
       if ((await Notification.requestPermission()) !== 'granted') {
-        return notify('Notifications are blocked in your browser.', 'bad');
+        return notify(t('alerts.blocked'), 'bad');
       }
       const { publicKey } = await matchApi('/push-key');
       const created = await registration.pushManager.subscribe({
@@ -37,15 +38,15 @@ export function Alerts({ notify, open = true }) {
       });
       await matchApi('/push', { body: created.toJSON() });
       setSub(created);
-      notify('Wicket alerts are on.', 'good');
+      notify(t('alerts.turnedOn'), 'good');
     } catch (e) {
       notify(e.message, 'bad');
     }
   }
 
   return (
-    <button type="button" className="icon-btn" onClick={toggle} aria-pressed={Boolean(sub)} aria-label="Wicket alerts"
-      title={sub ? 'Wicket alerts on' : 'Get wicket alerts'}>
+    <button type="button" className="icon-btn" onClick={toggle} aria-pressed={Boolean(sub)} aria-label={t('alerts.label')}
+      title={t(sub ? 'alerts.on' : 'alerts.get')}>
       {sub ? <BellRing size={19} aria-hidden="true" /> : <Bell size={19} aria-hidden="true" />}
     </button>
   );

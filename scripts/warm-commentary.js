@@ -2,7 +2,7 @@
 // RAW_REPLIES=<file> keeps every reply, so rule changes can be re-scored without new calls.
 import fs from 'node:fs';
 import { config } from '../server/src/config.js';
-import { closePools, pool, query } from '../server/src/db/pool.js';
+import { closePools, query } from '../server/src/db/pool.js';
 import { migrate } from '../server/src/db/migrate.js';
 import { loadTemplates, generateTemplates } from '../server/src/ai/commentary.js';
 import { llmEnabled } from '../server/src/ai/llm.js';

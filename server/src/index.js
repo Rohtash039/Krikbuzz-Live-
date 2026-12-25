@@ -15,7 +15,7 @@ import { seedCatalogue } from './core/catalogue.js';
 import { backfill } from './core/archive.js';
 import { seedAdmin } from './auth.js';
 import { sync, onBall, ingest, getMatch, changed, reload } from './core/store.js';
-import { startBus, onMessage, stopBus, publish } from './realtime/bus.js';
+import { startBus, onMessage, stopBus } from './realtime/bus.js';
 import { attachHub, broadcast, broadcastBall } from './realtime/hub.js';
 import { startSync, startSimulator, stopSimulator, isLeader } from './sim/leader.js';
 import { loadTemplates, generateTemplates } from './ai/commentary.js';

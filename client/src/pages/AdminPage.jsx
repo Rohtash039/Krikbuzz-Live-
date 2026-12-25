@@ -12,7 +12,7 @@ import { t } from '../i18n/index.js';
 const values = (form) => Object.fromEntries(new FormData(form));
 
 /** A form that sends itself, says what happened, and clears on success. */
-function AdminForm({ name, action, done, onDone, send, children }) {
+function AdminForm({ name, action, done, onDone = undefined, send, children }) {
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
   async function submit(event) {

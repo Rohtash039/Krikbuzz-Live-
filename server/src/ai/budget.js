@@ -8,6 +8,10 @@ const bump = (task, column) => query(
    ON CONFLICT (day, task) DO UPDATE SET ${column} = llm_usage.${column} + 1`, [task]);
 
 /** A meter for one task. `cap` of null counts without limiting. */
+/**
+ * @param {string} task
+ * @param {number | null} [cap]
+ */
 export function meter(task, cap = null) {
   return {
     /** Takes one call from today's budget; false when it is spent. */

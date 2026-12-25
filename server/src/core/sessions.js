@@ -19,7 +19,7 @@ const expiry = () => new Date(Date.now() + config.refreshDays * 86_400_000);
 
 export const accessToken = (userId, sessionId) =>
   jwt.sign({ sub: String(userId), sid: sessionId }, config.jwtSecret,
-    { algorithm: 'HS256', expiresIn: config.accessTokenTtl });
+    { algorithm: 'HS256', expiresIn: /** @type {any} */ (config.accessTokenTtl) });
 
 async function issue(db, sessionId) {
   const token = crypto.randomBytes(32).toString('base64url');
@@ -100,6 +100,11 @@ export async function endSession(sessionId, reason) {
   await changed({ sessionId });
 }
 
+/**
+ * @param {number} userId
+ * @param {string} reason
+ * @param {{ except?: string | null }} [options] a session to leave signed in
+ */
 export async function endUserSessions(userId, reason, { except = null } = {}) {
   await query(
     `UPDATE sessions SET revoked_at = now(), revoked_reason = $2

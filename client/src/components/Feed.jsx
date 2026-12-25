@@ -14,7 +14,7 @@ const FILTERS = [
   { id: 'boundaries', match: (b) => b.runs >= 4 },
 ];
 
-const Ball = memo(function Ball({ ball, fresh }) {
+const Ball = memo(function Ball(/** @type {{ ball: any, fresh: boolean }} */ { ball, fresh }) {
   useLanguage(); // memoised, so it must ask to be redrawn
   const label = ballLabel(ball);
   const tone = chipTone(label);

@@ -28,7 +28,7 @@ function upcoming(state, repeats) {
 const same = (a, b) => a.run === b.run && a.innings === b.innings && a.over === b.over;
 const BUCKET_NAMES = { '0-5': 'predict.tight', '6-10': 'predict.steady', '11+': 'predict.big' };
 
-function Picker({ target, picked, onPick, small }) {
+function Picker({ target, picked, onPick, small = false }) {
   return (
     <div className={`buckets${small ? ' buckets-sm' : ''}`}>
       {BUCKETS.map((bucket) => (

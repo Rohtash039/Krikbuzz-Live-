@@ -1,13 +1,16 @@
 // Fan-out between instances. Without REDIS_URL it is a local event emitter.
 import { EventEmitter } from 'node:events';
-import Redis from 'ioredis';
+import { Redis } from 'ioredis';
 import { config } from '../config.js';
 
 const CHANNEL = 'krikbuzz';
 const local = new EventEmitter();
+/** @type {Redis | null} */
 let publisher = null;
+/** @type {Redis | null} */
 let subscriber = null;
 
+/** @type {Redis | null} */
 export let redis = null;
 
 export function startBus() {

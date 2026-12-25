@@ -11,7 +11,6 @@ const ball = (over = {}) => ({
   striker: 's1', nonStriker: 's2', bowler: 'b1', runs: 0, extras: 0, extraType: null, wicket: null, ...over,
 });
 const fix = (target, replacement) => ({ type: 'correction', seq: ++seq, run: 1, target: target.seq, replacement });
-const log = (...balls) => { seq = 100; return balls; };
 const fresh = () => { seq = 0; };
 
 test('changing the runs works out again who faced what came after', () => {

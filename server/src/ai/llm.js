@@ -41,6 +41,11 @@ function extraParams(model) {
 }
 
 /** `meter` (see budget.js) is charged for every HTTP attempt, retries and fallbacks included. */
+/**
+ * @param {'commentary' | 'ask' | 'moderation'} task
+ * @param {{ system: string, user: string, maxTokens?: number, timeoutMs?: number,
+ *   meter?: { reserve: () => Promise<boolean>, fail: () => Promise<any> }, trace?: (t: any) => void }} options
+ */
 export async function complete(task, { system, user, maxTokens = 400, timeoutMs = 8000, meter, trace = () => {} }) {
   const deadline = Date.now() + timeoutMs;
   for (const provider of config.llmProviders) {

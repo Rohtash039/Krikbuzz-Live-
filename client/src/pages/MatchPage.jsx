@@ -74,7 +74,7 @@ export function MatchPage({ id }) {
     document.title = inn
       ? `${team(inn.battingTeam).code} ${inn.runs}/${inn.wickets} (${inn.overs}) · Krikbuzz Live`
       : `${info?.name ?? t('tab.match')} · Krikbuzz Live`;
-  }, [inn?.battingTeam, inn?.runs, inn?.wickets, inn?.overs, info?.name]);
+  }, [inn, info?.name]);
 
   // Phones: show the slim score once the hero has scrolled away.
   useEffect(() => {

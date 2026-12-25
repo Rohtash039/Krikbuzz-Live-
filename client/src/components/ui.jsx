@@ -27,7 +27,7 @@ export const chipTone = (label) =>
   (label === 'W' ? 'w' : label === '6' ? 'six' : label === '4' ? 'four'
     : /wd|nb|b$/.test(label) ? 'extra' : label === '0' ? 'dot' : 'run');
 
-export const Chip = ({ label, small }) => (
+export const Chip = ({ label, small = false }) => (
   <span translate="no" className={`chip chip-${chipTone(label)}${small ? ' chip-sm' : ''}`}>
     {label === '0' ? <><span aria-hidden="true">•</span><span className="sr-only" translate="yes">{t('common.dotBall')}</span></> : label}
   </span>
@@ -58,7 +58,7 @@ export function Tabs({ items, value, onChange, label, panel, className = 'tabs' 
   );
 }
 
-export function Empty({ Icon, title, children, action }) {
+export function Empty({ Icon = undefined, title, children = undefined, action = undefined }) {
   return (
     <div className="empty">
       {Icon && <span className="empty-icon"><Icon size={26} aria-hidden="true" /></span>}

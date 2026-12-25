@@ -1,11 +1,9 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
 
-let token;
 const fan = { email: `cat-${Date.now()}@krik.dev`, password: 'secret123', name: 'Ila' };
 
 test.beforeAll(async ({ request }) => {
-  token = (await (await request.post('/api/auth/login', { data: ADMIN })).json()).token;
   await request.post('/api/auth/signup', { data: fan });
 });
 

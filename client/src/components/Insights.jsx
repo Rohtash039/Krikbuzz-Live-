@@ -8,6 +8,7 @@ import { Avatar, Crest, Empty } from './ui.jsx';
 import { Moments, Stands } from './Stands.jsx';
 import { t } from '../i18n/index.js';
 
+/** @returns {[import('react').RefObject<HTMLDivElement>, number]} */
 function useWidth() {
   const ref = useRef(null);
   const [width, setWidth] = useState(0);
@@ -66,7 +67,7 @@ function Axes({ width, max, y, overs }) {
 }
 
 /** Hover or arrow keys pick an over; the tooltip lists every team at that over. */
-function Plot({ width, label, series, slots, children, value }) {
+function Plot({ width, label, series, slots = undefined, children, value }) {
   const [over, setOver] = useState(null);
   const inner = width - PAD.left - PAD.right;
   const last = Math.max(1, ...series.map((s) => s.overs.length));

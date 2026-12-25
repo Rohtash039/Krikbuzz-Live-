@@ -7,6 +7,7 @@ import { THIS_WEEK } from './totals.js';
 
 export const PERIODS = ['match', 'week', 'all'];
 
+/** @param {any} [value] as it came in the address */
 export function periodOf(value = 'all') {
   if (!PERIODS.includes(value)) throw new HttpError(400, 'period must be match, week or all');
   return value;
@@ -16,6 +17,7 @@ export function periodOf(value = 'all') {
  * Ranked rows. `matchId` and `run` narrow to a channel or one of its matches; `leagueId` to
  * that league's members, who are listed even before they have scored.
  */
+/** @param {{ period?: string, matchId?: string | null, run?: number | null, leagueId?: number | null, limit?: number }} options */
 export async function board({ period = 'all', matchId = null, run = null, leagueId = null, limit = 50 }) {
   const key = period === 'match' ? `r:${run}` : period;
   const PERIOD = `CASE $2 WHEN 'week' THEN ${THIS_WEEK} ELSE $2 END`;

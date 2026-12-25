@@ -13,6 +13,7 @@ const QUOTE = 80;
  * A page of messages, oldest first. A removed message is left out, quotes of it too, and for
  * a signed-in viewer so is everything from people they have blocked.
  */
+/** @param {any} matchId @param {{ before?: number | null, viewerId?: number | null }} [options] */
 export async function chatPage(matchId, { before = null, viewerId = null } = {}) {
   const { rows } = await query(
     `SELECT c.id, c.user_id AS "userId", c.name, c.text, c.created_at AS "createdAt",
@@ -58,6 +59,7 @@ export function addMessage({ matchId, user, text, replyTo, needsCheck }) {
   // One transaction: a posted message that still needs a check can't lose its job.
   return transaction(async (client) => {
     await assertCanPost(client, user, matchId, { lock: true });
+    /** @type {any} */
     let quote = null;
     if (replyTo !== null) {
       const { rows: [parent] } = await client.query(

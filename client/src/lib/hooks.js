@@ -26,6 +26,7 @@ export function useSession() {
   return current;
 }
 
+/** @returns {[any[], (message: string, tone?: string) => void]} */
 export function useToasts() {
   const [toasts, setToasts] = useState([]);
   const notify = useCallback((message, tone = 'info') => {

@@ -21,7 +21,7 @@ export function navigate(to) {
 export const usePath = () => useSyncExternalStore(subscribe, () => location.pathname);
 
 /** A real link, so it can be opened in a new tab or copied; plain clicks stay in the app. */
-export function Link({ to, onClick, ...props }) {
+export function Link({ to, onClick = undefined, ...props }) {
   return (
     <a href={to} {...props} onClick={(event) => {
       onClick?.(event);

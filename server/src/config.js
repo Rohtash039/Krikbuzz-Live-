@@ -46,7 +46,7 @@ export const config = {
   // Only for tests, which build the client elsewhere so a running app keeps its own copy.
   clientDist: env.CLIENT_DIST || null,
   commentaryWarmup: env.COMMENTARY_WARMUP !== 'false',
-  llmProviders: [
+  llmProviders: /** @type {NonNullable<ReturnType<typeof provider>>[]} */ ([
     provider('primary', env.LLM_BASE_URL || 'https://api.groq.com/openai/v1', env.GROQ_API_KEY || env.LLM_API_KEY, {
       commentary: env.LLM_MODEL_COMMENTARY || 'openai/gpt-oss-120b',
       ask: env.LLM_MODEL_ASK || 'qwen/qwen3.8-27b',
@@ -57,7 +57,7 @@ export const config = {
       ask: env.LLM_FALLBACK_MODEL,
       moderation: env.LLM_FALLBACK_MODEL,
     }),
-  ].filter(Boolean),
+  ].filter(Boolean)),
   // Account email. Without a provider, development logs the links and production sends none.
   appUrl: env.APP_URL || env.RENDER_EXTERNAL_URL || null,
   brevoApiKey: env.BREVO_API_KEY || null,

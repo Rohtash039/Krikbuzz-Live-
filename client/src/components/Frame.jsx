@@ -3,7 +3,7 @@ import { AppBanners } from './AppBanners.jsx';
 import { t } from '../i18n/index.js';
 
 /** The top bar and the main landmark, around every page. */
-export function Frame({ status, subtitle, banner, className = 'layout', children }) {
+export function Frame({ status = undefined, subtitle = undefined, banner = undefined, className = 'layout', children }) {
   return (
     <>
       <a className="skip" href="#main">{t('match.skip')}</a>

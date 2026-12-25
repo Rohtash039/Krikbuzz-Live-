@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, MessagesSquare, MoreHorizontal, Reply, Send, Trash2, X } from 'lucide-react';
 import { api } from '../api.js';
 import { useMatchApi } from '../lib/match.js';
@@ -11,15 +11,17 @@ const REASONS = ['spam', 'abuse', 'other'];
 const clock = (date) => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(date));
 
 /** The people this fan has blocked. The socket is shared by all, so their messages are dropped here too. */
+/** @returns {[Set<number>, (id: number) => void]} */
 function useBlocked(session) {
   const [blocked, setBlocked] = useState(() => new Set());
+  const userId = session?.user.id;
   useEffect(() => {
-    if (!session) {
+    if (!userId) {
       setBlocked(new Set());
       return;
     }
     api('/me/blocks').then(({ blocked }) => setBlocked(new Set(blocked.map((b) => b.userId))), () => {});
-  }, [session?.user.id]);
+  }, [userId]);
   return [blocked, (id) => setBlocked((set) => new Set([...set, id]))];
 }
 
@@ -65,7 +67,7 @@ export function Chat({ messages: all, more, slowSeconds, session, onLogin, onSen
   const [replying, setReplying] = useState(null);
   const [blocked, block] = useBlocked(session);
   const staff = ['moderator', 'admin'].includes(session?.user.role);
-  const messages = all.filter((m) => !blocked.has(m.userId));
+  const messages = useMemo(() => all.filter((m) => !blocked.has(m.userId)), [all, blocked]);
   const list = useRef(null);
   const pinned = useRef(true); // the reader is at the bottom, so follow new messages
   const fromEnd = useRef(null); // where to stay while older messages are added above
@@ -85,7 +87,7 @@ export function Chat({ messages: all, more, slowSeconds, session, onLogin, onSen
     } else if (pinned.current) toBottom();
     else if (last !== newest.current) setUnread(true);
     newest.current = last;
-  }, [all, blocked]);
+  }, [messages]);
 
   // The list shrinks when an error or the keyboard appears; keep the newest message in view.
   useEffect(() => {

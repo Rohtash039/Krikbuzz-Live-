@@ -6,22 +6,24 @@
 export const MODEL = { 0: 0.33, 1: 0.35, 2: 0.08, 3: 0.005, 4: 0.11, 6: 0.055, wicket: 0.047, extra: 0.033 };
 
 const TOTAL = Object.values(MODEL).reduce((a, b) => a + b, 0);
-const RUNS = [0, 1, 2, 3, 4, 6].map((r) => [r, MODEL[r] / TOTAL]);
+const RUNS = [0, 1, 2, 3, 4, 6].map((r) => [r, /** @type {Record<number, number>} */ (MODEL)[r] / TOTAL]);
 const WICKET = MODEL.wicket / TOTAL;
 const EXTRA = MODEL.extra / TOTAL; // a wide or no-ball: one run, and the ball is bowled again
 const CAP = 400; // runs beyond this are not worth telling apart
 const WICKETS = 10;
 
+/** @type {Map<number, { chase: Float64Array, total: Float64Array, at: (b: number, w: number) => number }>} */
 const tables = new Map(); // balls -> { chase, total }
 
 /**
  * chase[b][w][n]: chance of scoring n more with b balls and w wickets in hand (level counts a half).
  * total[b][w][k]: chance that exactly k more runs are scored in what is left of an innings.
  */
+/** @param {number} balls */
 function tableFor(balls) {
   let table = tables.get(balls);
   if (table) return table;
-  const at = (b, w) => (b * (WICKETS + 1) + w) * CAP;
+  const at = (/** @type {number} */ b, /** @type {number} */ w) => (b * (WICKETS + 1) + w) * CAP;
   const chase = new Float64Array((balls + 1) * (WICKETS + 1) * CAP);
   const total = new Float64Array(chase.length);
   for (let b = 0; b <= balls; b++) {
@@ -52,9 +54,16 @@ function tableFor(balls) {
   return table;
 }
 
+/** @param {number} balls */
 const sized = (balls) => tableFor(balls <= 120 ? 120 : 300);
 
-/** Chance of getting `needed` runs from `balls` with `wickets` in hand. */
+/**
+ * Chance of getting `needed` runs from `balls` with `wickets` in hand.
+ * @param {number} balls
+ * @param {number} wickets
+ * @param {number} needed
+ * @param {number} [length] balls in a full innings
+ */
 export function chaseChance(balls, wickets, needed, length = balls) {
   if (needed <= 0) return 1;
   if (needed >= CAP) return 0;
@@ -62,7 +71,12 @@ export function chaseChance(balls, wickets, needed, length = balls) {
   return chase[at(balls, wickets) + needed];
 }
 
-/** Chance that the side batting first wins: every total they might reach, against a full chase. */
+/**
+ * Chance that the side batting first wins: every total they might reach, against a full chase.
+ * @param {any} inn
+ * @param {number} balls
+ * @param {number} wickets
+ */
 function defendChance(inn, balls, wickets) {
   const length = inn.maxOvers * 6;
   const { total, at } = sized(length);
@@ -74,9 +88,17 @@ function defendChance(inn, balls, wickets) {
   return chance;
 }
 
+/**
+ * @param {string} first
+ * @param {string} second
+ * @param {number} chance of the first
+ */
 const pair = (first, second, chance) => [{ team: first, chance }, { team: second, chance: 1 - chance }];
 
-/** Each side's chance, the side that batted first (in this pair of innings) listed first; or null. */
+/**
+ * Each side's chance, the side that batted first (in this pair of innings) listed first; or null.
+ * @param {any} state
+ */
 export function winEstimate(state) {
   if (!state?.innings.length || state.complete) return null;
   const inn = state.innings.at(-1);

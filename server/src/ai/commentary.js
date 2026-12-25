@@ -117,8 +117,9 @@ export function parseList(reply) {
  * Fills each outcome up to its target. Safe to stop and rerun: it asks only for what is
  * missing, within the daily cap. A rate limit means wait and try again, not give up.
  */
+/** @param {{ pauseMs?: number, backoffMs?: number, log?: (line: string) => void, onReply?: Function, outcomes?: string[] }} [options] */
 export async function generateTemplates({ pauseMs = 20_000, backoffMs = 65_000, log = console.log, onReply, outcomes = OUTCOMES } = {}) {
-  const stats = { added: 0, duplicates: 0, calls: 0, rejected: [], stopped: 'every outcome is filled' };
+  const stats = { added: 0, duplicates: 0, calls: 0, rejected: /** @type {any[]} */ ([]), stopped: 'every outcome is filled' };
   if (!llmEnabled()) return { ...stats, stopped: 'no LLM key' };
   const budget = meter('template', config.caps.template);
   const finish = (stopped) => {

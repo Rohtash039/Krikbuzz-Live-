@@ -14,6 +14,7 @@ const derive = promisify(crypto.scrypt);
 let running = 0;
 const waiting = [];
 
+/** @param {[string, Buffer, number]} args password, salt, key length */
 async function scrypt(...args) {
   if (running >= config.hashConcurrency) {
     if (waiting.length >= config.hashQueue) throw new HttpError(503, 'The server is busy, try again in a moment');
@@ -78,6 +79,7 @@ export async function checkPassword(password, stored) {
   return verifyPassword(password, stored ?? (await decoy));
 }
 
+/** @returns {any} */
 function claimsOf(req) {
   const [scheme, token] = (req.headers.authorization ?? '').split(' ');
   if (scheme !== 'Bearer' || !token) return null;

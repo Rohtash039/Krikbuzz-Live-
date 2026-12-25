@@ -18,7 +18,8 @@ function drawScorecard(canvas, state) {
   canvas.height = height;
   ctx.fillStyle = '#080a11';
   ctx.fillRect(0, 0, WIDTH, height);
-  const text = (value, x, y, { size = 34, weight = 500, colour = '#f3f5fa', align = 'left', max } = {}) => {
+  /** @type {(value: any, x: number, y: number, options?: any) => void} */
+  const text = (value, x, y, { size = 34, weight = 500, colour = '#f3f5fa', align = 'left', max = undefined } = {}) => {
     ctx.font = `${weight} ${size}px ${FONT}`;
     ctx.fillStyle = colour;
     ctx.textAlign = align;

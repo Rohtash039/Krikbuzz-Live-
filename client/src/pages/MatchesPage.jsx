@@ -14,7 +14,7 @@ const STATUS = {
   completed: 'matches.completed', abandoned: 'matches.abandoned',
 };
 
-export function MatchCard({ match, note }) {
+export function MatchCard({ match, note = undefined }) {
   const scoreOf = (name) => match.score.slice(0, 2).find((s) => s.team === name);
   const time = match.completedAt ?? match.startsAt;
   return (

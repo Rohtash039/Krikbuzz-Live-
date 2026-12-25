@@ -221,12 +221,13 @@ export function useMatch(id) {
     (d.chat.some((m) => m.id === message.id) ? d : { ...d, chat: [...d.chat, message].slice(-(CHAT + d.older)) })), []);
   const changeChat = useCallback((messageId, change) => setData((d) =>
     ({ ...d, chat: d.chat.map((m) => (m.id === messageId ? { ...m, ...change } : m)) })), []);
+  const oldest = data.chat[0]?.id;
   const olderChat = useCallback(async () => {
-    const before = data.chat[0]?.id;
+    const before = oldest;
     if (!before) return;
     const page = await matchApi(`/chat?before=${before}`);
     setData((d) => ({ ...d, chat: [...page.messages, ...d.chat], moreChat: page.more, older: d.older + page.messages.length }));
-  }, [data.chat[0]?.id, matchApi]);
+  }, [oldest, matchApi]);
 
   return {
     ...data, status, retry: () => { setStatus('loading'); setAttempt((n) => n + 1); }, addChat, changeChat, olderChat,

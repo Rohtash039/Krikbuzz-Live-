@@ -31,6 +31,7 @@ function adopt(next) {
   timer = setTimeout(renew, Math.min(Math.max(exp * 1000 - Date.now() - 60_000, 5_000), 2 ** 31 - 1));
 }
 
+/** @param {string} path @param {{ body?: any, method?: string }} [options] */
 async function request(path, { body, method } = {}) {
   let res;
   try {
@@ -70,6 +71,7 @@ export function renew() {
 
 const OWN_TOKEN = new Set(['/auth/refresh', '/auth/login', '/auth/signup']);
 
+/** @param {string} path @param {{ body?: any, method?: string }} [options] @returns {Promise<any>} */
 export async function api(path, options) {
   try {
     return await request(path, options);

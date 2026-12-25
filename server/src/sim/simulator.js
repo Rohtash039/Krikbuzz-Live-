@@ -17,6 +17,7 @@ function randomFor(secret, label) {
 /** The run the next ball belongs to. */
 export const runFor = (state, fallback = 1) => (!state ? fallback : state.complete ? state.run + 1 : state.run);
 
+/** @type {[number, any][]} */
 const OUTCOMES = [
   [0.33, { runs: 0 }],
   [0.33, { runs: 1 }],
@@ -58,11 +59,11 @@ export function nextBall(state, override = {}, secret, { teams = null, squads = 
 
   let inn = currentInnings(state);
   const newInnings = !inn || inn.complete;
-  const number = newInnings ? (inn ? inn.innings + 1 : 1) : inn.innings;
+  const number = newInnings ? (inn ? inn.innings + 1 : 1) : /** @type {any} */ (inn).innings;
   // Once a match has begun its own teams count, whatever the schedule says.
   const opening = state.innings[0];
   const pair = opening ? [opening.battingTeam, opening.bowlingTeam] : teams ?? fixtureFor(run);
-  const [battingTeam, bowlingTeam] = sidesFor(state, number, pair);
+  const [battingTeam, bowlingTeam] = sidesFor(state, number, /** @type {[string, string]} */ (pair));
   const target = number % 2 === 0 ? state.innings[number - 2].runs + 1 : null;
   if (newInnings) inn = null;
 
@@ -103,7 +104,7 @@ export function nextBall(state, override = {}, secret, { teams = null, squads = 
     const fielder = kind === 'stumped' ? keeper
       : kind === 'caught' || kind === 'runout' ? others[Math.floor(rng() * others.length)]
       : null;
-    wicket = { kind, playerOut: striker, fielder };
+    wicket = /** @type {any} */ ({ kind, playerOut: striker, fielder });
   }
 
   // Matches that began with the super over rule keep it; older ones end level.

@@ -1,6 +1,7 @@
 // A fan's record, worked out from their scored predictions every time it is asked for, so a
 // corrected match can never leave a streak or a badge wrong.
 
+/** @type {[string, (stats: any) => boolean][]} */
 const BADGES = [
   ['first', (s) => s.scored >= 1],
   ['exact10', (s) => s.exact >= 10],

@@ -4,6 +4,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { useMatchApi } from '../lib/match.js';
 import { t } from '../i18n/index.js';
 
+/** @type {[string, Record<string, unknown>][]} */
 const ACTIONS = [
   ['control.next', {}],
   ['control.four', { runs: 4 }],

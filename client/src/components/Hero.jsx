@@ -28,7 +28,7 @@ const momentOf = (ball) => {
 };
 
 /** A brief, non-blocking burst for boundaries and wickets, only for balls seen live. */
-function Moment({ ball, liveFrom, badge }) {
+function Moment({ ball, liveFrom, badge = false }) {
   const [shown, setShown] = useState(null);
   useEffect(() => {
     const moment = ball && ball.seq > liveFrom ? momentOf(ball) : null;
@@ -36,6 +36,8 @@ function Moment({ ball, liveFrom, badge }) {
     setShown({ ...moment, seq: ball.seq });
     const timer = setTimeout(() => setShown(null), 1300);
     return () => { clearTimeout(timer); setShown(null); };
+    // Once per ball: a moved `liveFrom` must not play an old boundary again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ball?.seq]);
   if (!shown) return null;
   return (
@@ -46,7 +48,7 @@ function Moment({ ball, liveFrom, badge }) {
   );
 }
 
-function TeamRow({ name, innings, batting }) {
+function TeamRow({ name, innings, batting = false }) {
   return (
     <div className={`teamrow${batting ? ' batting' : ''}`}>
       <Crest name={name} size={batting ? 52 : 36} />

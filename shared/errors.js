@@ -130,12 +130,17 @@ export const ERRORS = {
   required: '{what} is required (up to {max} characters)',
 };
 
+/** @param {string} text */
 const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** @type {[string, RegExp][]} */
 const PATTERNS = Object.entries(ERRORS).map(([code, template]) => [
   code, new RegExp(`^${escape(template).replace(/\\\{(\w+)\\\}/g, '(?<$1>.+?)')}$`),
 ]);
 
-/** The code of a message and the words that were put into it, or null. */
+/**
+ * The code of a message and the words that were put into it, or null.
+ * @param {string} message
+ */
 export function codeFor(message) {
   for (const [code, pattern] of PATTERNS) {
     const found = pattern.exec(message);

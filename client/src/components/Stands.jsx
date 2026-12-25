@@ -38,6 +38,7 @@ const bowlingOf = (inn) => Object.values(inn.bowlers).map((b) => ({
     t('hero.bowlerFigs', { overs: b.overs, economy: b.economy.toFixed(1) })].join(' · '),
 }));
 
+/** @type {[string, (inn: any) => any[], (inn: any) => string][]} */
 const CARDS = [
   ['charts.partnerships', standsOf, (inn) => inn.battingTeam],
   ['charts.bowlers', bowlingOf, (inn) => inn.bowlingTeam],

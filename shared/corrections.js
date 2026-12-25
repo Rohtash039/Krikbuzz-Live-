@@ -13,6 +13,8 @@ const refuse = () => { throw new Impossible(); };
 /**
  * A ball replayed after a change: its over, ball number, target and who faced it follow from
  * what now comes before it. Runs, extras, wicket and bowler are what the scorer saw.
+ * @param {any} state
+ * @param {any} ball
  */
 function placeBall(state, ball) {
   const number = ball.innings;
@@ -44,6 +46,10 @@ function placeBall(state, ball) {
   return placed;
 }
 
+/**
+ * @param {any} state
+ * @param {any} event
+ */
 function place(state, event) {
   if (event.type === 'ball') return placeBall(state, event);
   if (event.type === 'over_start') {
@@ -57,13 +63,17 @@ function place(state, event) {
   return event;
 }
 
-/** The log with its corrections applied: the events that count, and the state they add up to. */
+/**
+ * The log with its corrections applied: the events that count, and the state they add up to.
+ * @param {any[]} log
+ */
 export function replay(log) {
   const fixes = new Map(); // seq -> replacement, or null to take it back; the latest wins
   for (const event of log) if (event.type === 'correction') fixes.set(event.target, event.replacement);
 
   let state = null;
   let changed = false;
+  /** @type {any[]} */
   const events = [];
   for (const original of log) {
     if (original.type === 'correction') continue;

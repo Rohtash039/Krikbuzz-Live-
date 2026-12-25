@@ -57,7 +57,7 @@ async function recordedEvents(record, since = 0) {
 
 /** What is live, then what is scheduled, then results. `before` pages back through results. */
 matchRoutes.get('/', async (req, res) => {
-  const before = req.query.before ? new Date(req.query.before) : null;
+  const before = req.query.before ? new Date(/** @type {any} */ (req.query.before)) : null;
   if (before && Number.isNaN(before.getTime())) throw new HttpError(400, 'before is not a date');
   const playing = listMatches().filter((m) => m.repeats || ['live', 'innings_break'].includes(m.status));
   const [results, scheduled] = await Promise.all([
@@ -130,6 +130,7 @@ function boardOf(req, period) {
 }
 
 /** What a signed-in fan sees is their own (their reactions, their blocks), so it is never shared. */
+/** @param {any} req @param {number | null} viewerId @param {number | null} [before] */
 function chatOf(req, viewerId, before = null) {
   const load = async () => ({
     ...(await chatPage(req.match.id, { before, viewerId })),

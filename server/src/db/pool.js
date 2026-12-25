@@ -24,6 +24,10 @@ export const pool = open(config.db.poolMax, config.db.statementTimeoutMs);
 // Kept for the ball writer alone, so slow reads can never make a ball wait for a connection.
 export const writePool = open(2, config.db.writeTimeoutMs);
 
+/**
+ * @param {string} text
+ * @param {any[]} [params]
+ */
 export const query = (text, params) => pool.query(text, params);
 
 /** For work that is allowed to take long, inside its transaction: migrations and rebuilds. */

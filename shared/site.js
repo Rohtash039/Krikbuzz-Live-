@@ -4,6 +4,7 @@
 export const HOME_PAGE = 'live';
 
 const ID = '([\\w-]{1,80})';
+/** @type {[string, RegExp][]} */
 const ROUTES = [
   ['matches', /^\/matches$/],
   ['match', new RegExp(`^/matches/${ID}$`)],
@@ -19,6 +20,11 @@ const ROUTES = [
   ['score', new RegExp(`^/admin/score/${ID}$`)],
 ];
 
+/**
+ * @param {string} path
+ * @param {string} [home]
+ * @returns {{ page: string, id?: string }}
+ */
 export function routeFor(path, home = HOME_PAGE) {
   const clean = path.length > 1 ? path.replace(/\/$/, '') : path;
   if (clean === '/') return home === 'matches' ? { page: 'matches' } : { page: 'match', id: 'demo' };
@@ -30,6 +36,10 @@ export function routeFor(path, home = HOME_PAGE) {
 }
 
 /** The one address a page is known by, or null if there is no page. */
+/**
+ * @param {string} path
+ * @param {string} [home]
+ */
 export function canonicalPath(path, home = HOME_PAGE) {
   const route = routeFor(path, home);
   if (route.page === 'missing') return null;

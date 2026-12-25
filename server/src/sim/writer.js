@@ -20,6 +20,7 @@ const OVER = ['completed', 'abandoned'];
  * Serialises writes per match; resolves with the committed event. \`prepare\` gets the match as
  * it stands and returns the event. \`expectedSeq\` refuses an entry made against an older state.
  */
+/** @param {{ expectedSeq?: number }} [options] */
 export function record(matchId, prepare, options = {}) {
   const result = (chains.get(matchId) ?? Promise.resolve()).then(() => write(matchId, prepare, options).catch(async (err) => {
     // Another instance wrote since we last looked: catch up and try once more.
@@ -33,6 +34,7 @@ export function record(matchId, prepare, options = {}) {
 
 export const bowl = (matchId, override) => record(matchId, simulated(override));
 
+/** @param {string} matchId @param {any} prepare @param {{ expectedSeq?: number }} options */
 async function write(matchId, prepare, { expectedSeq }) {
   const match = await ensureMatch(matchId);
   await match.queue;

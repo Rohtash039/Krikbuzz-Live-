@@ -48,6 +48,7 @@ const SYNONYMS = table([
   ['CREASE', 'crease'],
 ]);
 
+/** @type {any[]} */
 const PHRASES = [
   ['strike rate', 'STRIKE_RATE'], ['run rate', 'RATE'], ['scoring rate', 'RATE'], ['रन रेट', 'RATE'], ['स्ट्राइक रेट', 'STRIKE_RATE'], ['dot ball', 'DOT'],
   ['dot balls', 'DOT'], ['no ball', 'NOBALL'], ['no balls', 'NOBALL'], ['leg byes', 'EXTRAS'], ['on strike', 'ONSTRIKE'],
@@ -57,7 +58,7 @@ const PHRASES = [
   ['gone for', 'CONCEDED'], ['went for', 'CONCEDED'], ['go for', 'CONCEDED'],
   ['give away', 'CONCEDED'], ['gave away', 'CONCEDED'], ['given away', 'CONCEDED'],
   ['this match', null], ['this game', null], ['two teams', null], ['both teams', null],
-].map(([text, concept]) => [text.split(' '), concept]);
+].map(([text, concept]) => [/** @type {string} */ (text).split(' '), concept]);
 
 /** Words that change nothing about which query is meant. */
 const STOP = new Set(fold(`a an the is are was were be been of in on at for to and or so far how many much me tell
@@ -111,6 +112,7 @@ function take(words, phrase) {
 /** Takes the first match of a pattern over the words; each pattern item is a test or 'NUMBER'. */
 function takePattern(words, pattern) {
   for (let i = 0; i + pattern.length <= words.length; i++) {
+    /** @type {number | null} */
     let number = null;
     const hit = pattern.every((test, j) => {
       const word = words[i + j];
@@ -143,6 +145,7 @@ const SHORTHAND = {
 };
 
 /** `names` are the players and teams of the match asked about. */
+/** @returns {any} `{ refuse: true }`, or what was recognised and what was not. */
 export function parse(question, names = BUILT_IN) {
   const PLAYERS = names.players.map((name) => ({ name, parts: fold(name).split(/\s+/) }));
   const TEAM_ALIASES = names.teams.map(aliases);
@@ -152,6 +155,7 @@ export function parse(question, names = BUILT_IN) {
   if (UNSUPPORTED.test(text)) return { refuse: true };
   const words = text.match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
   const concepts = new Set();
+  /** @type {any} */
   const found = { players: [], teams: [], innings: null, overNo: null, afterOvers: null, lastOvers: null };
 
   for (const player of PLAYERS) if (take(words, player.parts)) found.players.push(player.name);

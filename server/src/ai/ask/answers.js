@@ -14,6 +14,11 @@ const bowlers = (innings) => innings.flatMap((i) => Object.values(i.bowlers).map
 const who = (p) => `${p.name} (${p.team}, ${inningsName(p.inn.innings)})`;
 
 /** Everyone level for first place. */
+/**
+ * @param {any[]} rows
+ * @param {(row: any) => number} value
+ * @param {(a: any, b: any) => number} [tiebreak]
+ */
 function leaders(rows, value, tiebreak = () => 0) {
   const sorted = [...rows].sort((a, b) => value(b) - value(a) || tiebreak(a, b));
   return sorted.filter((r) => value(r) === value(sorted[0]) && tiebreak(r, sorted[0]) === 0);
@@ -23,8 +28,10 @@ const ballsOf = (ctx, inn) => ctx.balls.filter((b) => b.innings === inn.innings)
 const tally = (balls) => ({ runs: balls.reduce((n, b) => n + b.total, 0), wickets: balls.filter((b) => b.wicket).length });
 const isDot = (b) => b.legal && b.total === 0;
 
+/** @returns {any[]} */
 function partnerships(balls, inn) {
   const found = [];
+  /** @type {any} */
   let stand = null;
   for (const b of balls) {
     stand ??= { runs: 0, balls: 0, pair: [b.striker, b.nonStriker], inn };

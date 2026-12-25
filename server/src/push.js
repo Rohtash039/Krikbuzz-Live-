@@ -7,9 +7,11 @@ import { HttpError } from './http.js';
 const HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|web\.push\.apple\.com)$/;
 let publicKey = null;
 
+
 export const vapidPublicKey = () => publicKey;
 
 export async function initPush() {
+  /** @type {any} */
   let keys = config.vapid;
   if (!keys) {
     await query('INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT DO NOTHING',
@@ -36,6 +38,7 @@ const NOT_YOURS = 'That subscription belongs to another browser';
 
 export const EVENTS = ['wicket', 'break', 'result', 'start'];
 
+/** @type {(message: string) => never} */
 const fail = (message) => { throw new HttpError(400, message); };
 
 /** Checks what was asked for. A bare subscription means what it always did: this match's wickets. */
@@ -53,7 +56,7 @@ async function preferencesFrom(body, matchId) {
     const minute = (v) => Number.isInteger(v) && v >= 0 && v < 1440;
     // Postgres does the arithmetic when sending, so it must be a zone Postgres knows.
     const zone = typeof quiet.tz === 'string'
-      && (await query('SELECT 1 FROM pg_timezone_names WHERE name = $1', [quiet.tz])).rowCount > 0;
+      && (await query('SELECT 1 FROM pg_timezone_names WHERE name = $1', [quiet.tz])).rows.length > 0;
     if (!minute(quiet.from) || !minute(quiet.to) || !zone) fail('Quiet hours need a start, an end and a time zone');
   }
   return {

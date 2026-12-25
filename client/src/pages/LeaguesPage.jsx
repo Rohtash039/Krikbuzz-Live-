@@ -37,7 +37,7 @@ function NeedsLogin() {
 function MyLeagues({ code, setCode }) {
   const resource = useResource('/leagues');
   const [name, setName] = useState('');
-  const [error, setError] = useState({});
+  const [error, setError] = useState(/** @type {Record<string, string>} */ ({}));
 
   const enter = (where, path, body) => async (event) => {
     event.preventDefault();

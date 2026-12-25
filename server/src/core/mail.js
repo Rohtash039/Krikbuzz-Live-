@@ -31,10 +31,11 @@ export async function queueEmail(userId, purpose) {
   if (mailAvailable()) await enqueue('email', { userId, purpose });
 }
 
+// Reached only when the key is set.
 async function sendWithBrevo(email, subject, text) {
   const res = await fetch(`${config.brevoApiUrl}/v3/smtp/email`, {
     method: 'POST',
-    headers: { 'api-key': config.brevoApiKey, 'content-type': 'application/json' },
+    headers: { 'api-key': /** @type {string} */ (config.brevoApiKey), 'content-type': 'application/json' },
     body: JSON.stringify({
       sender: { name: 'Krikbuzz', email: config.emailFrom },
       to: [{ email }],

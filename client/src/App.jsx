@@ -56,12 +56,12 @@ export function App() {
     if (link?.kind === 'verify') {
       confirmEmail(link.token).then(() => notify(t('toast.confirmed'), 'good'), (e) => notify(e.message, 'bad'));
     }
-  }, [link]);
+  }, [link, notify]);
 
   // The server wrote this for the first page; keep it right as the address changes.
   useEffect(() => {
     const target = canonicalPath(path);
-    let tag = document.querySelector('link[rel=canonical]');
+    let tag = /** @type {HTMLLinkElement | null} */ (document.querySelector('link[rel=canonical]'));
     if (!target) return tag?.remove();
     if (!tag) {
       tag = Object.assign(document.createElement('link'), { rel: 'canonical' });

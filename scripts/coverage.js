@@ -1,6 +1,6 @@
 // Where the commentary on stored balls came from, how full the template pools are, and
 // today's LLM usage. Read-only.
-import { closePools, pool, query } from '../server/src/db/pool.js';
+import { closePools, query } from '../server/src/db/pool.js';
 import { OUTCOMES, targetFor } from '../server/src/ai/outcomes.js';
 import { usageToday } from '../server/src/ai/budget.js';
 

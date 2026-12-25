@@ -11,12 +11,13 @@ import { config } from './config.js';
 const TABLES = { team: 'teams', player: 'players', tournament: 'tournaments' };
 
 /** Whether the thing a page is about is there. */
+/** @param {{ page: string, id?: any }} route */
 async function exists({ page, id }) {
   if (page === 'missing') return false;
   if (page === 'match') return Boolean(await ensureMatch(id) ?? await findRecord(id));
   if (!TABLES[page]) return true; // leagues are private: their page does not say
   const number = /^\d{1,9}$/.test(id);
-  return number && (await query(`SELECT 1 FROM ${TABLES[page]} WHERE id = $1`, [id])).rowCount > 0;
+  return number && (await query(`SELECT 1 FROM ${TABLES[page]} WHERE id = $1`, [id])).rows.length > 0;
 }
 
 export function pages(dist) {

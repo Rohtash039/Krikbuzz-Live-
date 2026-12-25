@@ -8,6 +8,7 @@ import { HttpError } from '../http.js';
 const EXTRAS = [null, 'wide', 'noball', 'bye', 'legbye'];
 const FIELDED = ['caught', 'stumped', 'runout'];
 
+/** @type {(message: string) => never} */
 const fail = (message) => { throw new HttpError(400, message); };
 const whole = (value, min, max, what) =>
   (Number.isInteger(value) && value >= min && value <= max ? value : fail(`${what} must be from ${min} to ${max}`));

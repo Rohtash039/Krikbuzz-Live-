@@ -6,6 +6,11 @@ import { claim, complete, postpone, retry } from './jobs.js';
  * One round. The handler gets the claimed batch, or with `each`, one job at a time so that a
  * failure is that job's alone. Returns how many jobs were claimed.
  */
+/**
+ * @param {string} kind
+ * @param {Function} handle
+ * @param {{ batch?: number, each?: boolean, maxAttempts?: number, baseMs?: number }} [options]
+ */
 export async function workOnce(kind, handle, { batch = 10, each = false, maxAttempts, baseMs } = {}) {
   const jobs = await claim(kind, batch, { maxAttempts });
   for (const group of each ? jobs.map((job) => [job]) : jobs.length ? [jobs] : []) {
@@ -23,6 +28,7 @@ export async function workOnce(kind, handle, { batch = 10, each = false, maxAtte
 
 /** Calls `round` every so often, never twice at once. Returns stop(), which waits for it. */
 export function repeat(label, round, every) {
+  /** @type {Promise<any> | null} */
   let running = null;
   const timer = setInterval(() => {
     running ??= Promise.resolve()

@@ -10,10 +10,12 @@ import { bowl, StaleStateError } from './writer.js';
 const LOCK_ID = 727002;
 const timers = new Map(); // matchId -> timeout
 let term = 0; // bumped on losing the lock, so a ball in flight cannot restart an old timer
+/** @type {pg.Client | null} */
 let client = null;
 let leading = false;
 let stopped = false;
-let election = null;
+/** @type {NodeJS.Timeout | undefined} */
+let election;
 let campaigning = false;
 
 export const isLeader = () => leading;

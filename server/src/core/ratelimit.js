@@ -27,12 +27,13 @@ redis.call('ZADD', KEYS[1], ARGV[1], ARGV[4])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
 return 0`;
 
+/** @returns {(key: string) => Promise<number>} */
 export function limiter(name, max, windowMs) {
   const local = memoryLimiter(max, windowMs);
   return async (key) => {
     if (redis) {
       try {
-        return await redis.eval(SCRIPT, 1, `rl:${name}:${key}`, Date.now(), windowMs, max, crypto.randomUUID());
+        return Number(await redis.eval(SCRIPT, 1, `rl:${name}:${key}`, Date.now(), windowMs, max, crypto.randomUUID()));
       } catch (err) {
         console.error('redis rate limit:', err.message);
       }

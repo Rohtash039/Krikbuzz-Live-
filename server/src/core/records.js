@@ -45,6 +45,7 @@ export const scheduledMatches = async () => (await query(
   `${SELECT} WHERE m.status = 'scheduled' ORDER BY m.starts_at NULLS LAST, m.id LIMIT 20`)).rows;
 
 /** Newest first; `before` pages back. */
+/** @param {{ before?: Date | null, limit?: number, tournamentId?: number | null, teamId?: number | null }} [options] */
 export const finishedMatches = async ({ before = null, limit = 20, tournamentId = null, teamId = null } = {}) => (await query(
   `${SELECT}
     WHERE ${FINISHED} AND m.completed_at IS NOT NULL -- lets the partial index serve this

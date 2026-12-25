@@ -71,7 +71,8 @@ meRoutes.get('/export', async (req, res) => {
   const rows = async (sql) => (await query(sql, [req.user.id])).rows;
   const [account] = await rows(
     `SELECT id, email, name, role, created_at AS "createdAt", email_verified_at AS "emailVerifiedAt",
-            banned_until AS "bannedUntil" FROM users WHERE id = $1`);
+            banned_until AS "bannedUntil",
+            muted_until AS "mutedUntil" FROM users WHERE id = $1`);
   res.set('Content-Disposition', 'attachment; filename="krikbuzz-my-data.json"').json({
     exportedAt: new Date().toISOString(),
     account,

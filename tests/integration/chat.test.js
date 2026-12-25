@@ -170,3 +170,9 @@ test('reports, blocks and reactions are exported and go with the account', async
     assert.equal((await sql(url, `SELECT count(*)::int AS n FROM ${table} WHERE ${column} = $1`, [me.id]))[0].n, 0, table);
   }
 });
+
+test('a mute is in the fan\'s own export', async () => {
+  const [me, mod] = [await fan('Muted'), await fan('Mod', 'moderator')];
+  await as(mod)('POST', `/api/moderation/users/${me.id}/mute`, { minutes: 5 });
+  assert.ok((await as(me)('GET', '/api/me/export')).body.account.mutedUntil);
+});

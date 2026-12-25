@@ -45,3 +45,20 @@ test('the scorecard can be saved as a picture', async ({ page }) => {
   if (process.env.SHOTS) await file.saveAs(`${process.env.SHOTS}/scorecard-image.png`);
   expect(blocked).toEqual([]);
 });
+
+test('a finished demo match shows who predicted it best', async ({ page }) => {
+  await page.request.post('/api/auth/signup', { data: { email: `board-${Date.now()}@krik.dev`, password: 'secret123', name: 'Gauri' } });
+  const { token } = await (await page.request.post('/api/auth/login', { data: ADMIN })).json();
+  const headers = { authorization: `Bearer ${token}` };
+  const fan = await (await page.request.post('/api/auth/signup', { data: { email: `b2-${Date.now()}@krik.dev`, password: 'secret123', name: 'Harini' } })).json();
+  const { match } = await (await page.request.get('/api/matches/demo')).json();
+  const { run, innings, over } = match.openPrediction;
+  await page.request.post('/api/matches/demo/predictions', { headers: { authorization: `Bearer ${fan.token}` }, data: { run, innings, over, bucket: '6-10' } });
+  for (let i = 0; i < 20 && (await page.request.get(`/api/matches/demo-${run}`)).status() !== 200; i++) {
+    await page.request.post('/api/matches/demo/simulate', { headers, data: { count: 36 } });
+  }
+  await page.goto(`/matches/demo-${run}`);
+  await page.getByRole('tab', { name: 'Stats' }).click();
+  const board = page.getByRole('region', { name: 'Leaderboard' });
+  await expect(board).toContainText('Harini');
+});

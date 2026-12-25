@@ -14,6 +14,7 @@ import { Feed } from '../components/Feed.jsx';
 import { Scorecard } from '../components/Scorecard.jsx';
 import { Insights } from '../components/Insights.jsx';
 import { Predict } from '../components/Predict.jsx';
+import { FinishedBoard } from '../components/FinishedBoard.jsx';
 import { Chat } from '../components/Chat.jsx';
 import { Ask } from '../components/Ask.jsx';
 import { MatchControl } from '../components/MatchControl.jsx';
@@ -107,7 +108,14 @@ export function MatchPage({ id }) {
       return <Feed state={match.state} balls={match.balls} summaries={match.summaries} liveFrom={match.liveFrom} />;
     }
     if (tab === 'scorecard') return <Scorecard state={match.state} notify={notify} />;
-    if (tab === 'stats') return <Insights state={match.state} balls={match.balls} />;
+    if (tab === 'stats') {
+      return (
+        <>
+          <Insights state={match.state} balls={match.balls} />
+          {info && !playing && <FinishedBoard />}
+        </>
+      );
+    }
     if (tab === 'predict') {
       return (
         <Predict state={match.state} repeats={info?.repeats} leaderboard={match.leaderboard} session={session}

@@ -38,3 +38,14 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **Rules:** super overs, free hits, all dismissals, retirements, reduced overs (no DLS).
 - **Pages:** real URLs (`/matches`, `/matches/:id`, teams, players, tournaments, profile, admin,
   scorer console). `shared/site.js` sets what `/` shows. New: `npm run test:regression`.
+
+## Phase 4
+- **Language:** English and Hindi interface (`client/src/i18n`). The Hindi needs review by a fluent reader.
+- **Predictions:** leaderboards by match, week and all time (first 50 picks a day on the last two),
+  accuracy, streaks, badges, private leagues (`/leagues`).
+- **Chat:** replies, reactions, reports, blocking, deleting your own, older messages; `/moderate`
+  page with mute, short bans and slow mode (moderators can now ban fans for up to 7 days).
+- **Alerts:** events, teams, quiet hours; sent from the job queue (`PUSH_WORKER`).
+- **Match:** win estimate, partnerships, bowling bars, key moments, scorecard image.
+- **App:** install prompt, update notice, last-updated time when offline.
+- New settings: `LIMIT_LEAGUE_JOIN_PER_USER`, `PUSH_WORKER`.

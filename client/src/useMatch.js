@@ -170,7 +170,13 @@ export function useMatch(id) {
         connect();
       }
     };
-    const offline = () => socket?.close();
+    // Said at once: closing a socket with no network can hang for a long time.
+    const offline = () => {
+      if (!socket) return;
+      setStatus('reconnecting');
+      patch(() => ({ liveFrom: Infinity, receivedAt }));
+      socket.close();
+    };
     addEventListener('online', online);
     addEventListener('offline', offline);
     start();

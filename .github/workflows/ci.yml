@@ -1,0 +1,98 @@
+# Everything that is checked by hand, on every push and pull request.
+name: CI
+
+on:
+  push:
+    branches: [main, production]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  checks:
+    name: Lint, types, unit tests, build, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  server:
+    name: Integration, contract and two instances
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: krik
+          POSTGRES_PASSWORD: krik
+          POSTGRES_DB: krik
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U krik" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ['6380:6379']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npm run test:integration
+      # The contract tests, 50 clients (live and replaying) and two instances through Redis.
+      - run: npm run test:regression
+
+  browser:
+    name: End to end, in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: krik
+          POSTGRES_PASSWORD: krik
+          POSTGRES_DB: krik
+        ports: ['5433:5432']
+        options: >-
+          --health-cmd "pg_isready -U krik" --health-interval 2s --health-retries 30
+      redis:
+        image: redis:7-alpine
+        ports: ['6380:6379']
+    env:
+      PW_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:ui
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: browser-failures
+          path: test-results/
+          retention-days: 7

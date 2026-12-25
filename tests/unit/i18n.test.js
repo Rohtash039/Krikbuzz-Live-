@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import en from '../../client/src/i18n/en.js';
 import hi from '../../client/src/i18n/hi.js';
 import { codeFor, ERRORS } from '../../shared/errors.js';
+import * as schemas from '../../server/src/schemas.js';
 
 const placeholders = (value) => [...new Set([...JSON.stringify(value).matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort();
 const files = (dir) => readdirSync(dir).flatMap((name) => {
@@ -36,6 +37,25 @@ test('every error the server can send has a code to translate', () => {
   assert.ok(literals.length > 60);
   const unknown = literals.map((text) => text.replace(/\$\{[^}]+\}/g, 'X')).filter((text) => !codeFor(text));
   assert.deepEqual(unknown, []);
+});
+
+test('so does every message a schema can give', () => {
+  // The schemas the routes check against; the others only describe the API.
+  const used = new Set(files('server/src').filter((f) => f.endsWith('.js') && !f.endsWith('schemas.js'))
+    .flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/\bcheck\((\w+),/g)].map((m) => m[1])));
+  assert.ok(used.size > 25, `${used.size}`);
+  const bad = [undefined, null, '', 'x'.repeat(2000), -1, 1.5, 1e12, [], {}, ['nope'], true];
+  const messages = new Set();
+  for (const name of used) {
+    const schema = schemas[name];
+    for (const key of Object.keys(schema.shape)) {
+      for (const value of bad) {
+        const result = schema.safeParse({ [key]: value });
+        for (const issue of result.error?.issues ?? []) messages.add(issue.message);
+      }
+    }
+  }
+  assert.deepEqual([...messages].filter((message) => !codeFor(message)), []);
 });
 
 test('a message with a name in it gives the code and the name', () => {

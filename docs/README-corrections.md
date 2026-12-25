@@ -49,3 +49,17 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **Match:** win estimate, partnerships, bowling bars, key moments, scorecard image.
 - **App:** install prompt, update notice, last-updated time when offline.
 - New settings: `LIMIT_LEAGUE_JOIN_PER_USER`, `PUSH_WORKER`.
+
+## Phase 5
+- **Scale:** connection cap, slow clients dropped, snapshots and batched chat for `v=2` clients,
+  spread-out reconnects, shared one-second reads, compression, ETags. Numbers: `docs/load-test.md`.
+- **Processes:** `ROLE=web|worker|all` (split roles need Redis); clean shutdown.
+- **Jobs:** one Postgres queue for email, alerts, moderation, summaries and wicket lines, with
+  retries and dead-lettering; `GET/POST/DELETE /api/admin/jobs`.
+- **Leaderboards** are kept as scoring happens: `npm run leaderboard:verify` / `:rebuild`.
+- **HTTP:** every error has a `code`; real 404s; `robots.txt`; `?limit=` on balls, `?before=` on
+  my predictions.
+- **AI:** daily caps for Ask and moderation, a circuit breaker, `GET /api/admin/ai`.
+- **Database:** time limits, a connection set aside for writing balls, `docs/backup.md`,
+  `node scripts/explain.js`. A hosted database needs a session-mode connection.
+- New settings are listed in `.env.example`.

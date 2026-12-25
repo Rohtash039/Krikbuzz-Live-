@@ -15,6 +15,10 @@ services:
         value: "24"
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip
+      # The free plan is a tenth of a CPU: beyond about this many sockets, balls take over a
+      # second to arrive (docs/load-test.md). Raise it with a larger plan.
+      - key: WS_MAX_CONNECTIONS
+        value: "1000"
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL

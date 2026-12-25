@@ -15,6 +15,8 @@ const { values: options } = parseArgs({
     memory: { type: 'string', default: '512m' },
     clients: { type: 'string', default: '50,1000,5000' },
     out: { type: 'string' }, // append each result as a line of JSON
+    profile: { type: 'string' }, // folder to receive a CPU profile of the server
+    'server-env': { type: 'string', multiple: true, default: [] }, // e.g. WS_MAX_CONNECTIONS=500
     env: { type: 'string', multiple: true, default: [] }, // passed to the generator, e.g. PROTOCOL=2
   },
 });
@@ -50,7 +52,9 @@ async function server() {
     LIMIT_WS_OPEN_PER_IP: '100000',
     LIMIT_WS_NEW_PER_IP: '100000',
     WS_MAX_CONNECTIONS: '100000',
+    ...(options.profile && { NODE_OPTIONS: '--cpu-prof --cpu-prof-dir=/tmp/profile' }),
   };
+  Object.assign(settings, Object.fromEntries(options['server-env'].map((e) => e.split('='))));
   docker('run', '-d', '--name', 'krik-load-server', '--network', NETWORK, '--memory', options.memory,
     '--ulimit', 'nofile=100000:100000', '-p', `127.0.0.1:${PORT}:3000`,
     ...Object.entries(settings).flatMap(([k, v]) => ['-e', `${k}=${v}`]), options.image);
@@ -116,6 +120,10 @@ for (const clients of options.clients.split(',').map(Number)) {
   line.serverErrors = docker('logs', 'krik-load-server').split('\n').filter((l) => /error/i.test(l)).length;
   console.log(JSON.stringify(line, null, 1));
   if (options.out) appendFileSync(options.out, `${JSON.stringify(line)}\n`);
+  if (options.profile) { // written as the server shuts down
+    docker('stop', '-t', '30', 'krik-load-server');
+    docker('cp', 'krik-load-server:/tmp/profile/.', options.profile);
+  }
   remove('krik-load-server');
 }
 psql(`DROP DATABASE IF EXISTS ${DB} WITH (FORCE)`);

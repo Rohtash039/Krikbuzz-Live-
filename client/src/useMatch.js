@@ -43,7 +43,7 @@ export function useMatch(id) {
     let delay = 1000;
     let steady; // set while a connection has yet to prove it will last
     let connected = false;
-    let catchingUp;
+    let catchingUp; // the timer for that request
     let receivedAt = null;
 
     const patch = (change) => !closed && setData((d) => ({ ...d, ...change(d) }));
@@ -72,6 +72,14 @@ export function useMatch(id) {
       if (!playing()) return;
       matchApi('/chat').then(({ messages, more, slowSeconds }) => patch(() => ({ chat: messages, moreChat: more, slowSeconds, older: 0 }))).catch(() => {});
       matchApi('/leaderboard').then(({ leaderboard }) => patch(() => ({ leaderboard }))).catch(() => {});
+    }
+
+    // After a drop, one request brings back what the socket would have pushed meanwhile.
+    function catchUp() {
+      matchApi('/catch-up')
+        .then(({ summaries, leaderboard, messages, more, slowSeconds }) => patch(() => (
+          { summaries, leaderboard, chat: messages, moreChat: more, slowSeconds, older: 0 })))
+        .catch(() => {});
     }
 
     function onEvent(msg) {
@@ -135,7 +143,7 @@ export function useMatch(id) {
         steady = setTimeout(() => { delay = 1000; }, 10_000);
         setStatus('live');
         // After an outage everyone is back at once, so they do not all ask in the same second.
-        if (connected) catchingUp = setTimeout(extras, Math.random() * 3000);
+        if (connected) catchingUp = setTimeout(catchUp, Math.random() * 3000);
         else extras();
         connected = true;
       };

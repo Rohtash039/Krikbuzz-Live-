@@ -16,9 +16,13 @@ const RAMP = Number(env.RAMP || 100); // new fans per second
 const STEADY = Number(env.STEADY || 40); // seconds in each measured stretch
 const CHAT_RATE = Number(env.CHAT_RATE ?? 2); // messages per second, over all senders
 const SIGNUP_RATE = Number(env.SIGNUP_RATE ?? 1); // signups per second from this one address
-const PROTOCOL = env.PROTOCOL || ''; // '2' asks for snapshots and batched chat
+// 'new' behaves as the page does now; 'old' as it did before Phase 5 (and as any other client may).
+const OLD = env.CLIENT === 'old';
 const BEHIND = Number(env.BEHIND_SHARE ?? 0.1); // share that returns having missed everything
-const [BACKOFF, SPREAD] = (env.RECONNECT_MS || '500,500').split(',').map(Number);
+// How long the page waits to reconnect: `attempt` counts the failures in a row.
+const retryIn = OLD
+  ? (attempt) => Math.min(500 * 2 ** attempt, 8000) + Math.random() * 500
+  : (attempt) => 250 + Math.random() * Math.min(1000 * 2 ** attempt, 15_000);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const LIMIT = 60_000;
 
@@ -62,8 +66,8 @@ async function fans({ count, rate }) {
   }
 
   function connect(fan) {
-    const since = fan.last === null ? '' : `&since=${fan.resume}`;
-    const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws?matchId=demo${since}${PROTOCOL && `&v=${PROTOCOL}`}`);
+    const since = fan.resume === null ? '' : `&since=${fan.resume}`;
+    const ws = new WebSocket(`${BASE.replace(/^http/, 'ws')}/ws?matchId=demo${since}${OLD ? '' : '&v=2'}`);
     fan.ws = ws;
     let live = false;
     const began = Date.now();
@@ -81,7 +85,12 @@ async function fans({ count, rate }) {
         if (!fan.ready) stats.ready++;
         fan.ready = true;
         fan.droppedAt = null;
-        Promise.all([get('/summaries'), get('/chat'), get('/leaderboard')]);
+        const extras = () => Promise.all([get('/summaries'), get('/chat'), get('/leaderboard')]);
+        // Coming back, the page now waits up to 3s, so that not everyone asks at once, and asks once.
+        if (OLD || !fan.returning) extras();
+        else setTimeout(() => get('/catch-up'), Math.random() * 3000);
+        fan.returning = true;
+        fan.attempt = 0;
       } else if (msg.type === 'snapshot') {
         stats.snapshots++;
         fan.last = msg.lastSeq;
@@ -95,7 +104,8 @@ async function fans({ count, rate }) {
     ws.on('close', () => {
       if (fan.ws !== ws || over) return;
       stats.lost++; // dropped by the server or the network, not by this test
-      setTimeout(() => connect(fan), 1000 + Math.random() * 2000);
+      fan.resume = fan.last;
+      setTimeout(() => connect(fan), retryIn(fan.attempt++));
     });
   }
 
@@ -106,7 +116,7 @@ async function fans({ count, rate }) {
     connect(fan);
   }
 
-  const all = Array.from({ length: count }, () => ({ last: null, resume: null, ready: false }));
+  const all = Array.from({ length: count }, () => ({ last: null, resume: null, ready: false, attempt: 0 }));
   process.on('message', (command) => {
     if (command === 'steady') {
       phase = 'steady';
@@ -118,11 +128,12 @@ async function fans({ count, rate }) {
         fan.ws = null;
         fan.droppedAt = Date.now();
         old?.terminate();
+        fan.attempt = 0;
         setTimeout(() => {
           fan.resume = Math.random() < BEHIND ? 0 : fan.last;
           if (fan.resume === 0) fan.last = null;
           connect(fan);
-        }, BACKOFF + Math.random() * SPREAD);
+        }, retryIn(0));
       }
     } else if (command === 'stop') {
       over = true;
@@ -211,6 +222,7 @@ async function main() {
     return summary(h);
   };
   console.log(JSON.stringify({
+    client: OLD ? 'old' : 'new',
     clients: CLIENTS,
     connected,
     connectMs: combined('connect'),

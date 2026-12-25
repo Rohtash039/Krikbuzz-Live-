@@ -1,5 +1,7 @@
-// What clients are shown of a live match. The scorecard is serialised once per change, however
-// many fans ask for it over HTTP or need it as a snapshot on their socket.
+// What clients are shown of a live match. The scorecard is serialised once per change, and
+// compressed once, however many fans ask for it over HTTP or need it as a snapshot on their socket.
+// Compressing its 100 KB for each of them was most of a small server's time.
+import zlib from 'node:zlib';
 import { buildState, openOver, outcomeOf } from '../../../shared/scorecard.js';
 import { replay } from '../../../shared/corrections.js';
 import { runBalls } from './store.js';
@@ -24,13 +26,18 @@ export function describe(match) {
 
 const built = new WeakMap();
 
-/** The body of GET /scorecard, as JSON text. */
-export function scorecardJson(match) {
+const PACK = {
+  br: (text) => zlib.brotliCompressSync(text, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 } }),
+  gzip: (text) => zlib.gzipSync(text),
+};
+
+function current(match) {
   const version = `${match.lastSeq}.${match.version}`;
   let hit = built.get(match);
-  if (hit?.version === version) return hit.json;
+  if (hit?.version === version) return hit;
   hit = {
     version,
+    packed: {},
     json: JSON.stringify({
       match: describe(match),
       lastSeq: match.lastSeq,
@@ -45,5 +52,15 @@ export function scorecardJson(match) {
     }),
   };
   built.set(match, hit);
-  return hit.json;
+  return hit;
+}
+
+/** The body of GET /scorecard, as JSON text. */
+export const scorecardJson = (match) => current(match).json;
+
+/** The same, compressed with 'br' or 'gzip'. */
+export function scorecardPacked(match, encoding) {
+  const hit = current(match);
+  hit.packed[encoding] ??= PACK[encoding](hit.json);
+  return hit.packed[encoding];
 }

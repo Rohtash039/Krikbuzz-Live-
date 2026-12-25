@@ -25,8 +25,8 @@ export function startWorkers() {
     const onRemove = (matchId, id) => publish({ type: 'chat_removed', matchId, id });
     loops.push(repeat('moderation', () => recheck({ onRemove }), 3000));
     loops.push(repeat('summary', () => workOnce('summary', (job) => reword(job.payload),
-      { batch: 2, each: true, maxAttempts: 4, baseMs: 60_000 }), 500));
-    loops.push(repeat('wicket', () => workOnce('wicket', wicketLine, { batch: 1, each: true, maxAttempts: 2, baseMs: 5000 }), 500));
+      { batch: 2, each: true, maxAttempts: 4, baseMs: 60_000 }), 2000));
+    loops.push(repeat('wicket', () => workOnce('wicket', wicketLine, { batch: 1, each: true, maxAttempts: 2, baseMs: 5000 }), 1000));
   } else {
     console.warn('moderation: no LLM key, so only the local rules apply and nothing is rechecked');
   }

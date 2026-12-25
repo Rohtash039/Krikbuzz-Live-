@@ -89,7 +89,7 @@ onMessage(async (message) => {
     else if (type === 'chat_reaction') broadcast(matchId, { type, id: message.id, reactions: message.reactions });
     else if (type === 'chat_settings') broadcast(matchId, { type, slowSeconds: message.slowSeconds });
     else if (type === 'summary') broadcast(matchId, { type, ...message.summary });
-    else if (type === 'scored') publishBoard(matchId);
+    else if (type === 'scored' && web) publishBoard(matchId);
     else if (type === 'commentary') {
       const { ballSeq, text, source } = message;
       const ball = getMatch(matchId)?.events.find((b) => b.seq === ballSeq);
@@ -145,7 +145,9 @@ function serveWeb() {
 const server = http.createServer(app);
 const drainSockets = web ? attachHub(server) : async () => {};
 let stopSync = () => {};
-server.listen(config.port, () => {
+// A whole crowd reconnects at once after a blip. Node's default queue of 511 would overflow, and
+// the rest would wait for TCP to retry, seconds later. (The system may hold this lower.)
+server.listen({ port: config.port, backlog: 4096 }, () => {
   console.log(`krikbuzz (${config.role}) listening on :${config.port}`);
   stopSync = startSync();
   if (!worker) return;

@@ -1,6 +1,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -42,6 +43,19 @@ test('large replies are compressed, sign-in replies never', async () => {
   });
   assert.equal(login.headers['content-encoding'], undefined);
   login.resume();
+});
+
+test('the live scorecard is compressed once and reads the same however it is asked for', async () => {
+  const unpack = { br: brotliDecompressSync, gzip: gunzipSync };
+  const plain = await get('/api/matches/demo/scorecard');
+  assert.equal(plain.headers['content-encoding'], undefined);
+  for (const encoding of ['br', 'gzip']) {
+    const res = await get('/api/matches/demo/scorecard', { 'accept-encoding': encoding });
+    assert.equal(res.headers['content-encoding'], encoding);
+    assert.match(res.headers.vary, /accept-encoding/i);
+    assert.deepEqual(JSON.parse(unpack[encoding](res.raw)), JSON.parse(plain.raw), encoding);
+    assert.equal((await get('/api/matches/demo/scorecard', { 'accept-encoding': encoding, 'if-none-match': res.headers.etag })).status, 304);
+  }
 });
 
 test('an unchanged reply is a 304, and a commentary line added later changes it', async () => {
@@ -94,6 +108,14 @@ test('a page about nothing is a 404 that still shows the app', async () => {
   for (const path of ['/', '/matches', '/matches/demo', `/teams/${team.id}`, '/leagues/5', '/admin']) {
     assert.equal((await get(path)).status, 200, path);
   }
+});
+
+test('one request brings a returning page up to date', async () => {
+  const together = (await server.call('/api/matches/demo/catch-up')).body;
+  assert.deepEqual(Object.keys(together).sort(), ['leaderboard', 'messages', 'more', 'slowSeconds', 'summaries']);
+  assert.deepEqual(together.messages, (await server.call('/api/matches/demo/chat')).body.messages);
+  assert.deepEqual(together.summaries, (await server.call('/api/matches/demo/summaries')).body.summaries);
+  assert.equal((await get('/api/matches/demo/catch-up', { authorization: `Bearer ${admin}` })).headers['cache-control'], 'private, no-cache');
 });
 
 test('identical reads at the same moment are shared, and a change drops them', async () => {

@@ -143,6 +143,8 @@ export function attachHub(server) {
       if (i) await new Promise((resolve) => setTimeout(resolve, 100));
       for (const ws of leaving.slice(i, i + slice)) ws.close(1012, 'server restarting');
     }
+    // The last close messages need a moment to leave before the process does.
+    for (let i = 0; i < 20 && wss.clients.size; i++) await new Promise((resolve) => setTimeout(resolve, 50));
     wss.close();
   };
 }

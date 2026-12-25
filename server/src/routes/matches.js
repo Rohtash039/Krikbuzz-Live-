@@ -8,7 +8,7 @@ import { fixtureFor } from '../sim/players.js';
 import { ensureMatch, listMatches, ballsSince, runBalls, wire } from '../core/store.js';
 import { reads } from '../reads.js';
 import { predict, myPredictions } from '../core/predictions.js';
-import { describe, scorecardJson } from '../core/views.js';
+import { describe, scorecardJson, scorecardPacked } from '../core/views.js';
 import { board, periodOf } from '../core/boards.js';
 import { limiter } from '../core/ratelimit.js';
 import { perAddress, limits } from '../limits.js';
@@ -102,7 +102,12 @@ matchRoutes.get('/:id/balls', async (req, res) => {
 
 matchRoutes.get('/:id/scorecard', async (req, res) => {
   const { match, record } = req;
-  if (match) return res.set('Cache-Control', LIVE).type('json').send(scorecardJson(match));
+  if (match) {
+    res.set('Cache-Control', LIVE).vary('Accept-Encoding').type('json');
+    const encoding = req.acceptsEncodings('br', 'gzip');
+    if (!encoding) return res.send(scorecardJson(match));
+    return res.set('Content-Encoding', encoding).send(scorecardPacked(match, encoding));
+  }
   const log = await recordedEvents(record);
   return res.set('Cache-Control', RECORD).json({
     match: summaryOf(record), lastSeq: 0, state: record.scorecard,
@@ -111,12 +116,39 @@ matchRoutes.get('/:id/scorecard', async (req, res) => {
   });
 });
 
-matchRoutes.get('/:id/summaries', async (req, res) => {
+// Each of these is shared between everyone who asks within a second.
+function summariesOf(req) {
   const id = req.match?.id ?? req.record.channelId ?? req.record.id;
   const run = req.match ? req.match.state?.run : req.record.run ?? 1;
-  const found = await reads(`summaries:${id}:${run}`,
-    () => summaries(id, run, req.match ? undefined : { only: true }));
-  res.set('Cache-Control', LIVE).json({ summaries: found });
+  return reads(`summaries:${id}:${run}`, () => summaries(id, run, req.match ? undefined : { only: true }));
+}
+
+function boardOf(req, period) {
+  const matchId = req.match?.id ?? req.record.channelId ?? req.record.id;
+  const run = period === 'match' ? (req.match ? req.match.state?.run ?? 1 : req.record.run ?? 1) : null;
+  return reads(`board:${matchId}:${period}:${run}`, () => board({ period, matchId, run }));
+}
+
+/** What a signed-in fan sees is their own (their reactions, their blocks), so it is never shared. */
+function chatOf(req, viewerId, before = null) {
+  const load = async () => ({
+    ...(await chatPage(req.match.id, { before, viewerId })),
+    slowSeconds: await slowSecondsOf(req.match.id),
+  });
+  return viewerId || before ? load() : reads(`chat:${req.match.id}:`, load);
+}
+
+const perViewer = (viewerId) => (viewerId ? 'private, no-cache' : LIVE);
+
+matchRoutes.get('/:id/summaries', async (req, res) => {
+  res.set('Cache-Control', LIVE).json({ summaries: await summariesOf(req) });
+});
+
+/** What a page missed while its socket was down, in one request rather than three. */
+matchRoutes.get('/:id/catch-up', channel, async (req, res) => {
+  const viewerId = await signedInId(req);
+  const [found, leaderboard, chat] = await Promise.all([summariesOf(req), boardOf(req, 'all'), chatOf(req, viewerId)]);
+  res.set('Cache-Control', perViewer(viewerId)).json({ summaries: found, leaderboard, ...chat });
 });
 
 staffRoute(matchRoutes, 'post', '/:id/simulate', { action: 'match.simulate' }, async (req) => {
@@ -150,23 +182,14 @@ matchRoutes.get('/:id/predictions', requireAuth, channel, async (req, res) => {
 
 /** `period`: match (the one being played, or this finished one), week, or all (the default). */
 matchRoutes.get('/:id/leaderboard', async (req, res) => {
-  const period = periodOf(req.query.period);
-  const matchId = req.match?.id ?? req.record.channelId ?? req.record.id;
-  const run = period === 'match' ? (req.match ? req.match.state?.run ?? 1 : req.record.run ?? 1) : null;
-  const leaderboard = await reads(`board:${matchId}:${period}:${run}`, () => board({ period, matchId, run }));
+  const leaderboard = await boardOf(req, periodOf(req.query.period));
   res.set('Cache-Control', LIVE).json({ leaderboard });
 });
 
 matchRoutes.get('/:id/chat', channel, async (req, res) => {
   const before = req.query.before ? idFrom(req.query.before) : null;
   const viewerId = await signedInId(req);
-  const load = async () => ({
-    ...(await chatPage(req.match.id, { before, viewerId })),
-    slowSeconds: await slowSecondsOf(req.match.id),
-  });
-  // What a signed-in fan sees is their own (their reactions, their blocks): never shared.
-  const page = await (viewerId || before ? load() : reads(`chat:${req.match.id}:`, load));
-  res.set('Cache-Control', viewerId ? 'private, no-cache' : LIVE).json(page);
+  res.set('Cache-Control', perViewer(viewerId)).json(await chatOf(req, viewerId, before));
 });
 
 matchRoutes.post('/:id/chat', requireAuth, channel, async (req, res) => {

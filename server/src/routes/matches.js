@@ -23,6 +23,7 @@ import { prepare, stateAfter } from '../sources/manual.js';
 import { replay, Impossible } from '../../../shared/corrections.js';
 import { subscribe, unsubscribe, preferences, vapidPublicKey } from '../push.js';
 import { moderationResults } from '../metrics.js';
+import { check, MatchesQuery, BallsQuery, ChatMessage, Reaction, Report, Prediction, Simulate, Expected, Question } from '../schemas.js';
 
 export const matchRoutes = Router();
 
@@ -58,8 +59,8 @@ async function recordedEvents(record, since = 0) {
 
 /** What is live, then what is scheduled, then results. `before` pages back through results. */
 matchRoutes.get('/', async (req, res) => {
-  const before = req.query.before ? new Date(/** @type {any} */ (req.query.before)) : null;
-  if (before && Number.isNaN(before.getTime())) throw new HttpError(400, 'before is not a date');
+  const given = /** @type {any} */ (check(MatchesQuery, req.query).before);
+  const before = given ? new Date(given) : null;
   const playing = listMatches().filter((m) => m.repeats || ['live', 'innings_break'].includes(m.status));
   const [results, scheduled] = await Promise.all([
     reads(`lists:results:${before?.getTime() ?? ''}`, () => finishedMatches({ before })),
@@ -83,12 +84,7 @@ matchRoutes.get('/:id', (req, res) => res.json({ match: req.match ? describe(req
 
 /** `limit` is optional: without it, everything since `since` comes back, as it always has. */
 matchRoutes.get('/:id/balls', async (req, res) => {
-  const since = Number(req.query.since ?? 0);
-  if (!Number.isInteger(since) || since < 0) throw new HttpError(400, 'since must be a non-negative integer');
-  const limit = req.query.limit === undefined ? null : Number(req.query.limit);
-  if (limit !== null && !(Number.isInteger(limit) && limit >= 1 && limit <= 1000)) {
-    throw new HttpError(400, 'limit must be from 1 to 1000');
-  }
+  const { since = 0, limit = null } = check(BallsQuery, req.query);
   // `balls` holds balls only, as before; anything else a scorer recorded is listed beside it.
   let log = req.match ? ballsSince(req.match, since) : await recordedEvents(req.record, since);
   let next = '';
@@ -156,26 +152,16 @@ matchRoutes.get('/:id/catch-up', channel, async (req, res) => {
 staffRoute(matchRoutes, 'post', '/:id/simulate', { action: 'match.simulate' }, async (req) => {
   if (!req.match) throw new HttpError(409, 'This match is over');
   if (req.match.source !== 'simulator') throw new HttpError(409, 'This match is scored by hand');
-  const body = req.body ?? {};
-  const count = Number(body.count ?? 1);
-  if (!Number.isInteger(count) || count < 1 || count > 36) throw new HttpError(400, 'count must be 1-36');
-  const override = {};
-  if (body.runs != null) {
-    if (![0, 1, 2, 3, 4, 6].includes(body.runs)) throw new HttpError(400, 'runs must be 0, 1, 2, 3, 4 or 6');
-    override.runs = body.runs;
-  }
-  if (body.extraType != null) {
-    if (!['wide', 'noball', 'bye', 'legbye'].includes(body.extraType)) throw new HttpError(400, 'Unknown extraType');
-    override.extraType = body.extraType;
-  }
-  if (body.wicket) override.wicket = true;
+  const { count: asked, runs, extraType, wicket } = check(Simulate, req.body);
+  const count = asked ?? 1;
+  const override = { ...(runs != null && { runs }), ...(extraType != null && { extraType }), ...(wicket ? { wicket: true } : {}) };
   const balls = [];
   for (let i = 0; i < count; i++) balls.push(await bowl(req.match.id, override));
   return { body: { balls }, target: `match:${req.match.id}`, detail: { count, ...override } };
 });
 
 matchRoutes.post('/:id/predictions', requireAuth, channel, async (req, res) => {
-  res.status(201).json({ prediction: await predict(req.user.id, req.match.id, req.body) });
+  res.status(201).json({ prediction: await predict(req.user.id, req.match.id, check(Prediction, req.body)) });
 });
 
 matchRoutes.get('/:id/predictions', requireAuth, channel, async (req, res) => {
@@ -195,9 +181,8 @@ matchRoutes.get('/:id/chat', channel, async (req, res) => {
 });
 
 matchRoutes.post('/:id/chat', requireAuth, channel, async (req, res) => {
-  const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-  if (!text || text.length > 300) throw new HttpError(400, 'Message must be 1-300 characters');
-  const replyTo = req.body.replyTo == null ? null : idFrom(req.body.replyTo);
+  const { text, replyTo: answering } = check(ChatMessage, req.body);
+  const replyTo = answering == null ? null : idFrom(answering);
   // Rate limit first, on receipt, so slow moderation can't stretch the window.
   const wait = await chatLimit(String(req.user.id));
   if (wait) {
@@ -218,14 +203,16 @@ matchRoutes.post('/:id/chat', requireAuth, channel, async (req, res) => {
 matchRoutes.put('/:id/chat/:messageId/reactions', requireAuth, channel, async (req, res) => {
   if (await reactLimit(String(req.user.id))) throw new HttpError(429, 'Too many requests, try again shortly');
   const id = idFrom(req.params.messageId);
-  const reactions = await react(req.match.id, id, req.user, req.body?.reaction, req.body?.on !== false);
+  const { reaction, on } = check(Reaction, req.body);
+  const reactions = await react(req.match.id, id, req.user, reaction, on !== false);
   await publish({ type: 'chat_reaction', matchId: req.match.id, id, reactions });
   res.json({ reactions });
 });
 
 matchRoutes.post('/:id/chat/:messageId/report', requireAuth, channel, async (req, res) => {
   if (await reportLimit(String(req.user.id))) throw new HttpError(429, 'Too many requests, try again shortly');
-  await report(req.match.id, idFrom(req.params.messageId), req.user.id, req.body?.reason);
+  const id = idFrom(req.params.messageId);
+  await report(req.match.id, id, req.user.id, check(Report, req.body).reason);
   res.status(201).json({ ok: true });
 });
 
@@ -240,10 +227,7 @@ function byHand(match) {
   if (match.status === 'scheduled') throw new HttpError(409, 'Start the match first');
 }
 
-const expected = (req) => {
-  if (!Number.isInteger(req.body?.expectedSeq)) throw new HttpError(400, 'expectedSeq is required');
-  return req.body.expectedSeq;
-};
+const expected = (req) => check(Expected, req.body).expectedSeq;
 
 staffRoute(matchRoutes, 'post', '/:id/events', { action: 'match.event' }, async (req) => {
   byHand(req.match);
@@ -295,8 +279,7 @@ staffRoute(matchRoutes, 'delete', '/:id/chat/:messageId', { action: 'chat.remove
   });
 
 matchRoutes.post('/:id/ask', askByAddress, channel, async (req, res) => {
-  const question = typeof req.body?.question === 'string' ? req.body.question.trim() : '';
-  if (!question || question.length > 300) throw new HttpError(400, 'Question must be 1-300 characters');
+  const { question } = check(Question, req.body);
   const { state } = req.match;
   res.json(await ask(question, { state, balls: state ? runBalls(req.match) : [], squads: req.match.squads }));
 });

@@ -27,15 +27,10 @@ import { board } from './core/boards.js';
 import { coalesce } from './core/coalesce.js';
 import { fillIfStale } from './core/totals.js';
 import { initPush } from './push.js';
-import { authRoutes } from './routes/auth.js';
-import { matchRoutes } from './routes/matches.js';
-import { meRoutes } from './routes/me.js';
-import { adminRoutes } from './routes/admin.js';
-import { catalogueRoutes } from './routes/catalogue.js';
-import { leagueRoutes } from './routes/leagues.js';
-import { moderationRoutes } from './routes/moderation.js';
 import { enqueue } from './core/jobs.js';
 import { startWorkers } from './workers.js';
+import { MOUNTS } from './routes/index.js';
+import { describeApi } from './openapi.js';
 import { log, report, safeError, frames } from './log.js';
 import { requests, mountOps } from './ops.js';
 import { ballWatch, alerter } from './alerts.js';
@@ -133,13 +128,9 @@ if (web) serveWeb();
 app.use(errors);
 
 function serveWeb() {
-  app.use('/api/auth', authRoutes);
-  app.use('/api/me', meRoutes);
-  app.use('/api/leagues', leagueRoutes);
-  app.use('/api/moderation', moderationRoutes);
-  app.use('/api/admin', adminRoutes);
-  app.use('/api', catalogueRoutes);
-  app.use('/api/matches', matchRoutes);
+  const description = describeApi({ title: 'Krikbuzz Live API' });
+  app.get('/api/openapi.json', (_req, res) => res.json(description));
+  for (const [prefix, router] of MOUNTS) app.use(prefix, router);
   app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Not found')));
 
   const dist = config.clientDist ? resolve(config.clientDist) : fileURLToPath(new URL('../../client/dist', import.meta.url));

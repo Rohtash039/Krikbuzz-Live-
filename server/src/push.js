@@ -3,6 +3,7 @@ import * as webpush from 'web-push';
 import { config } from './config.js';
 import { query } from './db/pool.js';
 import { HttpError } from './http.js';
+import { check, AlertChoices, QuietHours } from './schemas.js';
 
 const HOSTS = /(^|\.)(fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|web\.push\.apple\.com)$/;
 let publicKey = null;
@@ -36,28 +37,23 @@ export function validSubscription(sub) {
 // The subscription's own secret proves who it belongs to: an endpoint alone may have leaked.
 const NOT_YOURS = 'That subscription belongs to another browser';
 
-export const EVENTS = ['wicket', 'break', 'result', 'start'];
-
 /** @type {(message: string) => never} */
 const fail = (message) => { throw new HttpError(400, message); };
 
 /** Checks what was asked for. A bare subscription means what it always did: this match's wickets. */
 async function preferencesFrom(body, matchId) {
-  const { events = ['wicket'], teams = [], followMatch = true, quiet = null, lang = 'en' } = body;
-  if (!Array.isArray(events) || !events.length || !events.every((e) => EVENTS.includes(e))) {
-    fail('Choose at least one kind of alert');
-  }
-  if (!Array.isArray(teams) || !teams.every(Number.isInteger) || teams.length > 50) fail('Unknown team');
+  const { followMatch = true, quiet = null, lang = 'en' } = body;
+  const { events, teams } = check(AlertChoices, body);
   if (teams.length) {
     const { rows: [{ n }] } = await query('SELECT count(*)::int AS n FROM teams WHERE id = ANY($1)', [teams]);
     if (n !== new Set(teams).size) fail('Unknown team');
   }
   if (quiet) {
-    const minute = (v) => Number.isInteger(v) && v >= 0 && v < 1440;
+    const { tz } = check(QuietHours, quiet);
     // Postgres does the arithmetic when sending, so it must be a zone Postgres knows.
-    const zone = typeof quiet.tz === 'string'
-      && (await query('SELECT 1 FROM pg_timezone_names WHERE name = $1', [quiet.tz])).rows.length > 0;
-    if (!minute(quiet.from) || !minute(quiet.to) || !zone) fail('Quiet hours need a start, an end and a time zone');
+    if (!(await query('SELECT 1 FROM pg_timezone_names WHERE name = $1', [tz])).rows.length) {
+      fail('Quiet hours need a start, an end and a time zone');
+    }
   }
   return {
     match: followMatch ? matchId : null, events: [...new Set(events)], teams: [...new Set(teams)],

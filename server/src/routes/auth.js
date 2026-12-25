@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { HttpError } from '../http.js';
 import {
-  hashPassword, checkPassword, publicUser, requireAuth, bearerSession, newPassword, displayName, confirmPassword,
+  hashPassword, checkPassword, publicUser, requireAuth, bearerSession, displayName, confirmPassword,
 } from '../auth.js';
 import { mailAvailable, queueEmail, tokenIsGood, useToken } from '../core/mail.js';
 import { limit, perAddress, limits } from '../limits.js';
@@ -12,10 +12,10 @@ import {
 } from '../core/sessions.js';
 import { refreshCookie, setRefreshCookie, clearRefreshCookie, sameOrigin } from '../cookies.js';
 import { log, safeError } from '../log.js';
+import { check, Signup, Login, Verify, Forgot, Reset, ChangePassword } from '../schemas.js';
 
 export const authRoutes = Router();
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const TRIES = 'Too many attempts, try again in a minute';
 // By email and address together: guessing from one place cannot lock the owner out elsewhere.
 const loginByUser = limit('login-user', limits.loginPerUser, TRIES);
@@ -28,16 +28,6 @@ function needsMail(_req, _res, next) {
   next(mailAvailable() ? undefined : new HttpError(503, 'Email is not available on this server right now'));
 }
 
-function credentials(body = {}, minLength = 1) {
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-  const { password } = body;
-  if (!EMAIL.test(email) || email.length > 200) throw new HttpError(400, 'A valid email is required');
-  if (typeof password !== 'string' || password.length < minLength || password.length > 200) {
-    throw new HttpError(400, minLength > 1 ? `Password must be at least ${minLength} characters` : 'Password is required');
-  }
-  return { email, password };
-}
-
 /** A new session: the access token in the body, the refresh token in the cookie. */
 async function signIn(req, res, user) {
   const { sessionId, refreshToken } = await startSession(user.id, req.headers['user-agent']);
@@ -46,8 +36,8 @@ async function signIn(req, res, user) {
 }
 
 authRoutes.post('/signup', signupByAddress, async (req, res) => {
-  const { email, password } = credentials(req.body, 6);
-  const name = displayName(req.body.name);
+  const { email, password, name: given } = check(Signup, req.body);
+  const name = displayName(given);
   // The role is never read from the request: everyone who signs up is a fan.
   const { rows } = await query(
     `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3)
@@ -60,7 +50,7 @@ authRoutes.post('/signup', signupByAddress, async (req, res) => {
 });
 
 authRoutes.post('/login', loginByAddress, async (req, res) => {
-  const { email, password } = credentials(req.body);
+  const { email, password } = check(Login, req.body);
   await loginByUser(`${email}|${clientIp(req)}`);
   const { rows: [user] } = await query(
     'SELECT *, (banned_until > now()) IS TRUE AS banned FROM users WHERE email = $1', [email]);
@@ -107,7 +97,7 @@ authRoutes.post('/logout-all', requireAuth, async (req, res) => {
 authRoutes.get('/me', requireAuth, (req, res) => res.json({ user: publicUser(req.user) }));
 
 authRoutes.post('/verify', async (req, res) => {
-  const userId = await useToken(req.body?.token, 'verify');
+  const userId = await useToken(check(Verify, req.body).token, 'verify');
   if (!userId) throw new HttpError(400, 'That link is no longer valid');
   await query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, now()) WHERE id = $1', [userId]);
   await changed({ userId });
@@ -121,7 +111,7 @@ authRoutes.post('/resend', needsMail, mailByAddress, requireAuth, async (req, re
 });
 
 authRoutes.post('/forgot', needsMail, mailByAddress, async (req, res) => {
-  const { email } = credentials({ ...req.body, password: '-' });
+  const { email } = check(Forgot, req.body);
   await mailByUser(`${email}|${clientIp(req)}`);
   // Answer before looking, so neither the reply nor its timing says whether the account exists.
   res.json({ ok: true });
@@ -134,12 +124,12 @@ authRoutes.post('/forgot', needsMail, mailByAddress, async (req, res) => {
 });
 
 authRoutes.post('/reset', mailByAddress, async (req, res) => {
-  const password = newPassword(req.body?.password);
+  const { password, token } = check(Reset, req.body);
   const expired = new HttpError(400, 'That link is no longer valid, ask for a new one');
   // Looked at before hashing so a made-up token costs nothing, then spent atomically.
-  if (!(await tokenIsGood(req.body?.token, 'reset'))) throw expired;
+  if (!(await tokenIsGood(token, 'reset'))) throw expired;
   const stored = await hashPassword(password);
-  const userId = await useToken(req.body.token, 'reset');
+  const userId = await useToken(token, 'reset');
   if (!userId) throw expired;
   // Using the link also proves the address is theirs.
   await query(
@@ -151,8 +141,8 @@ authRoutes.post('/reset', mailByAddress, async (req, res) => {
 });
 
 authRoutes.post('/change-password', requireAuth, async (req, res) => {
-  const password = newPassword(req.body?.newPassword);
-  await confirmPassword(req.user.id, req.body?.currentPassword);
+  const { newPassword: password, currentPassword } = check(ChangePassword, req.body);
+  await confirmPassword(req.user.id, currentPassword);
   await query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.user.id, await hashPassword(password)]);
   await query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset'`, [req.user.id]);
   await endUserSessions(req.user.id, 'password-change', { except: req.sessionId });

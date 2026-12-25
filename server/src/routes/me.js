@@ -10,12 +10,13 @@ import { statsFrom, BADGE_IDS } from '../core/stats.js';
 import { leaveAllLeagues } from '../core/leagues.js';
 import { lockBoards, forgetFan } from '../core/totals.js';
 import { idFrom } from './admin.js';
+import { check, Rename } from '../schemas.js';
 
 export const meRoutes = Router();
 meRoutes.use(requireAuth);
 
 meRoutes.patch('/', async (req, res) => {
-  const name = displayName(req.body?.name);
+  const name = displayName(check(Rename, req.body).name);
   await query('UPDATE users SET name = $2 WHERE id = $1', [req.user.id, name]);
   await changed({ userId: req.user.id });
   res.json({ user: publicUser({ ...req.user, name }) });

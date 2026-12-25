@@ -37,9 +37,7 @@ async function roomFor(client, userId) {
   if (n >= MAX_LEAGUES) throw new HttpError(409, `You can be in ${MAX_LEAGUES} leagues at most`);
 }
 
-export async function createLeague(userId, rawName) {
-  const name = typeof rawName === 'string' ? rawName.trim() : '';
-  if (name.length < 3 || name.length > 40) throw new HttpError(400, 'A league name needs 3 to 40 characters');
+export async function createLeague(userId, name) {
   if (blocklisted(name)) throw new HttpError(422, 'Please choose a different name');
   const id = await transaction(async (client) => {
     await roomFor(client, userId);

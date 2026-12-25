@@ -8,17 +8,10 @@ import { publish } from '../realtime/bus.js';
 import { ensureMatch } from '../core/store.js';
 import { resolveReports, STAFF } from '../core/chat.js';
 import { idFrom } from './admin.js';
+import { check, Mute, ModeratorBan, SlowMode, MAX_BAN_HOURS } from '../schemas.js';
 
 export const moderationRoutes = Router();
 const roles = ['moderator', 'admin'];
-const MAX_MUTE_MINUTES = 7 * 24 * 60;
-const MAX_BAN_HOURS = 7 * 24;
-
-const within = (value, min, max, message) => {
-  if (!Number.isInteger(value) || value < min || value > max) throw new HttpError(400, message);
-  return value;
-};
-
 /** The person acted on. Staff are dealt with by admins, through roles. */
 async function fanFrom(value) {
   const id = idFrom(value);
@@ -56,7 +49,7 @@ staffRoute(moderationRoutes, 'post', '/reports/:messageId/dismiss', { action: 'r
 
 staffRoute(moderationRoutes, 'post', '/users/:userId/mute', { action: 'user.mute', roles }, async (req) => {
   const { id } = await fanFrom(req.params.userId);
-  const minutes = within(req.body?.minutes, 1, MAX_MUTE_MINUTES, `minutes must be from 1 to ${MAX_MUTE_MINUTES}`);
+  const { minutes } = check(Mute, req.body);
   await query('UPDATE users SET muted_until = now() + make_interval(mins => $2) WHERE id = $1', [id, minutes]);
   return { body: { ok: true }, target: `user:${id}`, detail: { minutes } };
 });
@@ -69,7 +62,7 @@ staffRoute(moderationRoutes, 'delete', '/users/:userId/mute', { action: 'user.un
 
 staffRoute(moderationRoutes, 'post', '/users/:userId/ban', { action: 'user.ban', roles }, async (req) => {
   const { id, banned } = await fanFrom(req.params.userId);
-  const hours = within(req.body?.hours, 1, MAX_BAN_HOURS, `hours must be from 1 to ${MAX_BAN_HOURS}`);
+  const { hours } = check(ModeratorBan, req.body);
   // Never shortens a longer ban that is already there.
   if (banned !== 'infinity') {
     await query(
@@ -91,7 +84,7 @@ staffRoute(moderationRoutes, 'delete', '/users/:userId/ban', { action: 'user.unb
 staffRoute(moderationRoutes, 'put', '/matches/:matchId/slow', { action: 'chat.slow', roles }, async (req) => {
   const match = await ensureMatch(req.params.matchId);
   if (!match) throw new HttpError(404, 'Match not found');
-  const seconds = within(req.body?.seconds, 0, 300, 'seconds must be from 0 to 300');
+  const { seconds } = check(SlowMode, req.body);
   await query('UPDATE matches SET slow_mode_seconds = $2 WHERE id = $1', [match.id, seconds]);
   await publish({ type: 'chat_settings', matchId: match.id, slowSeconds: seconds });
   return { body: { ok: true }, target: `match:${match.id}`, detail: { seconds } };

@@ -6,6 +6,7 @@ import { limit, limits } from '../limits.js';
 import { board, periodOf } from '../core/boards.js';
 import { leaguesOf, leagueFor, createLeague, joinLeague, removeMember } from '../core/leagues.js';
 import { idFrom } from './admin.js';
+import { check, LeagueName, InviteCode } from '../schemas.js';
 
 export const leagueRoutes = Router();
 leagueRoutes.use(requireAuth);
@@ -16,12 +17,12 @@ const joinTries = limit('league-join', limits.leagueJoinPerUser, 'Too many attem
 leagueRoutes.get('/', async (req, res) => res.json({ leagues: await leaguesOf(req.user.id) }));
 
 leagueRoutes.post('/', async (req, res) => {
-  res.status(201).json({ league: await createLeague(req.user.id, req.body?.name) });
+  res.status(201).json({ league: await createLeague(req.user.id, check(LeagueName, req.body).name) });
 });
 
 leagueRoutes.post('/join', async (req, res) => {
   await joinTries(String(req.user.id));
-  res.json({ league: await joinLeague(req.user.id, req.body?.code) });
+  res.json({ league: await joinLeague(req.user.id, check(InviteCode, req.body).code) });
 });
 
 leagueRoutes.get('/:leagueId', async (req, res) => {

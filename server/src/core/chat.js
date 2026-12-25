@@ -3,8 +3,6 @@ import { query, transaction } from '../db/pool.js';
 import { HttpError } from '../http.js';
 import { enqueue } from './jobs.js';
 
-export const REACTIONS = ['like', 'love', 'laugh', 'wow', 'fire', 'clap'];
-export const REPORT_REASONS = ['spam', 'abuse', 'other'];
 export const STAFF = ['moderator', 'admin'];
 const PAGE = 50;
 const QUOTE = 80;
@@ -84,7 +82,6 @@ async function visible(matchId, messageId) {
 
 /** Returns the message's reaction counts after the change. */
 export async function react(matchId, messageId, user, reaction, on) {
-  if (!REACTIONS.includes(reaction)) throw new HttpError(400, 'Unknown reaction');
   const { rows: [row] } = await query('SELECT (muted_until > now()) IS TRUE AS muted FROM users WHERE id = $1', [user.id]);
   if (row?.muted) throw new HttpError(403, 'You are muted for now');
   await visible(matchId, messageId);
@@ -99,7 +96,6 @@ export async function react(matchId, messageId, user, reaction, on) {
 
 /** One report per fan per message; saying it again changes nothing. */
 export async function report(matchId, messageId, userId, reason) {
-  if (!REPORT_REASONS.includes(reason)) throw new HttpError(400, 'Unknown reason');
   await visible(matchId, messageId);
   await query(
     'INSERT INTO chat_reports (message_id, reporter_id, reason) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING',

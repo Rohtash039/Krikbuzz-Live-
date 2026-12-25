@@ -47,16 +47,7 @@ export const publicUser = (u) => ({
   emailVerified: Boolean(u.emailVerified ?? u.email_verified_at),
 });
 
-export function newPassword(value) {
-  if (typeof value !== 'string' || value.length < 6 || value.length > 200) {
-    throw new HttpError(400, 'Password must be at least 6 characters');
-  }
-  return value;
-}
-
-export function displayName(value) {
-  const name = typeof value === 'string' ? value.trim() : '';
-  if (!name || name.length > 40) throw new HttpError(400, 'Name is required (up to 40 characters)');
+export function displayName(name) {
   // The local rules only: asking the model for every signup would use up its daily allowance.
   if (blocklisted(name)) throw new HttpError(422, 'Please choose a different name');
   return name;

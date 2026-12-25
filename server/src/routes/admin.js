@@ -10,16 +10,16 @@ import { staffRoute } from '../staff.js';
 import { changed } from '../core/sessions.js';
 import { reload } from '../core/store.js';
 import { publish } from '../realtime/bus.js';
+import { check, Id, Role, AdminBan, Team, PlayerName, Tournament, NewMatch, Venue, MatchAction } from '../schemas.js';
 
 export const adminRoutes = Router();
-const ROLES = ['fan', 'moderator', 'admin'];
 const PAGE = 50;
 
 /** A database id from the URL; anything else is simply not found. */
 export function idFrom(value) {
-  const id = Number(value);
-  if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) throw new HttpError(404, 'Not found');
-  return id;
+  const id = Id.safeParse(value);
+  if (!id.success) throw new HttpError(404, 'Not found'); // an address that names nothing
+  return id.data;
 }
 
 const before = (req) => (req.query.before ? idFrom(req.query.before) : null);
@@ -38,8 +38,7 @@ staffRoute(adminRoutes, 'get', '/users', { action: 'users.list' }, async (req) =
 
 staffRoute(adminRoutes, 'post', '/users/:userId/role', { action: 'user.role' }, async (req) => {
   const id = idFrom(req.params.userId);
-  const role = req.body?.role;
-  if (!ROLES.includes(role)) throw new HttpError(400, `role must be one of ${ROLES.join(', ')}`);
+  const { role } = check(Role, req.body);
   const from = await transaction(async (client) => {
     // Always the admin rows first: two demotions at once then queue instead of both passing.
     const { rows: admins } = await client.query(`SELECT id FROM users WHERE role = 'admin' ORDER BY id FOR UPDATE`);
@@ -57,10 +56,7 @@ staffRoute(adminRoutes, 'post', '/users/:userId/role', { action: 'user.role' }, 
 
 staffRoute(adminRoutes, 'post', '/users/:userId/ban', { action: 'user.ban' }, async (req) => {
   const id = idFrom(req.params.userId);
-  const hours = req.body?.hours ?? null; // none: until lifted
-  if (hours !== null && !(Number.isInteger(hours) && hours > 0 && hours <= 87_600)) {
-    throw new HttpError(400, 'hours must be a whole number from 1 to 87600');
-  }
+  const hours = check(AdminBan, req.body).hours ?? null; // none: until lifted
   const { rowCount } = await query(
     `UPDATE users SET banned_until = COALESCE(now() + make_interval(hours => $2), 'infinity')
       WHERE id = $1 AND role <> 'admin'`,
@@ -82,12 +78,6 @@ staffRoute(adminRoutes, 'delete', '/users/:userId/ban', { action: 'user.unban' }
   return { body: { ok: true }, target: `user:${id}` };
 });
 
-const text = (value, max, what) => {
-  const trimmed = typeof value === 'string' ? value.trim() : '';
-  if (!trimmed || trimmed.length > max) throw new HttpError(400, `${what} is required (up to ${max} characters)`);
-  return trimmed;
-};
-
 /** A darker shade of a team's colour, for backgrounds. */
 const darken = (hex) => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.45).toString(16).padStart(2, '0')).join('')}`;
 
@@ -98,10 +88,8 @@ async function insertOnce(sql, params, clash) {
 }
 
 staffRoute(adminRoutes, 'post', '/teams', { action: 'team.create' }, async (req) => {
-  const name = text(req.body?.name, 40, 'name');
-  const code = text(req.body?.code, 4, 'code').toUpperCase();
-  const color = req.body?.color;
-  if (!/^#[0-9a-f]{6}$/i.test(color ?? '')) throw new HttpError(400, 'color must look like #1a2b3c');
+  const { name, color, ...rest } = check(Team, req.body);
+  const code = rest.code.toUpperCase();
   const id = await insertOnce('INSERT INTO teams (name, code, color, deep) VALUES ($1, $2, $3, $4)',
     [name, code, color, darken(color)], 'That team already exists');
   return { body: { id }, target: `team:${id}` };
@@ -109,7 +97,7 @@ staffRoute(adminRoutes, 'post', '/teams', { action: 'team.create' }, async (req)
 
 staffRoute(adminRoutes, 'post', '/players', { action: 'player.create' }, async (req) => {
   const teamId = idFrom(req.body?.teamId);
-  const name = text(req.body?.name, 40, 'name');
+  const { name } = check(PlayerName, req.body);
   if (!(await query('SELECT 1 FROM teams WHERE id = $1', [teamId])).rowCount) throw new HttpError(404, 'Team not found');
   const id = await insertOnce(
     `INSERT INTO players (team_id, name, position)
@@ -119,7 +107,7 @@ staffRoute(adminRoutes, 'post', '/players', { action: 'player.create' }, async (
 });
 
 staffRoute(adminRoutes, 'post', '/tournaments', { action: 'tournament.create' }, async (req) => {
-  const name = text(req.body?.name, 60, 'name');
+  const { name } = check(Tournament, req.body);
   if ((await query('SELECT 1 FROM tournaments WHERE name = $1', [name])).rowCount) {
     throw new HttpError(409, 'That tournament already exists');
   }
@@ -128,10 +116,7 @@ staffRoute(adminRoutes, 'post', '/tournaments', { action: 'tournament.create' },
 });
 
 staffRoute(adminRoutes, 'post', '/matches', { action: 'match.create' }, async (req) => {
-  const { teamAId, teamBId, source = 'manual', maxOvers = 20, venue = null, startsAt = null, tournamentId = null } = req.body ?? {};
-  if (!['manual', 'provider', 'simulator'].includes(source)) throw new HttpError(400, 'Unknown source');
-  if (!Number.isInteger(maxOvers) || maxOvers < 1 || maxOvers > 50) throw new HttpError(400, 'maxOvers must be 1 to 50');
-  if (startsAt !== null && Number.isNaN(Date.parse(startsAt))) throw new HttpError(400, 'startsAt is not a date');
+  const { teamAId, teamBId, source, maxOvers, venue = null, startsAt = null, tournamentId = null } = check(NewMatch, req.body);
   const ids = [idFrom(teamAId), idFrom(teamBId)];
   if (ids[0] === ids[1]) throw new HttpError(400, 'A team cannot play itself');
   const { rows } = await query('SELECT id, name, code FROM teams WHERE id = ANY($1)', [ids]);
@@ -144,7 +129,7 @@ staffRoute(adminRoutes, 'post', '/matches', { action: 'match.create' }, async (r
   await query(
     `INSERT INTO matches (id, name, source, status, team_a_id, team_b_id, venue, max_overs, starts_at, tournament_id)
      VALUES ($1, $2, $3, 'scheduled', $4, $5, $6, $7, $8, $9)`,
-    [id, `${a.name} vs ${b.name}`, source, a.id, b.id, venue && text(venue, 80, 'venue'), maxOvers, startsAt, tournamentId]);
+    [id, `${a.name} vs ${b.name}`, source, a.id, b.id, venue && check(Venue, { venue }).venue, maxOvers, startsAt, tournamentId]);
   await publish({ type: 'match_changed', matchId: id });
   return { body: { id }, target: `match:${id}` };
 });
@@ -176,8 +161,7 @@ async function startMatch(client, match, { xiA, xiB, battingFirst }) {
 
 staffRoute(adminRoutes, 'patch', '/matches/:matchId', { action: 'match.start' }, async (req) => {
   const id = req.params.matchId;
-  const { action } = req.body ?? {};
-  if (!['start', 'abandon'].includes(action)) throw new HttpError(400, 'action must be "start" or "abandon"');
+  const { action } = check(MatchAction, req.body);
   await transaction(async (client) => {
     const { rows: [match] } = await client.query(
       'SELECT id, status, team_a_id, team_b_id FROM matches WHERE id = $1 AND channel_id IS NULL FOR UPDATE', [id]);

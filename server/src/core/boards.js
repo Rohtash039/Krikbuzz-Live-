@@ -2,16 +2,11 @@
 // every pick; the week and all time count each fan's first 50 scored picks of a day, so the table
 // rewards judgement rather than hours spent.
 import { query } from '../db/pool.js';
-import { HttpError } from '../http.js';
+import { check, PeriodQuery } from '../schemas.js';
 import { THIS_WEEK } from './totals.js';
 
-export const PERIODS = ['match', 'week', 'all'];
-
 /** @param {any} [value] as it came in the address */
-export function periodOf(value = 'all') {
-  if (!PERIODS.includes(value)) throw new HttpError(400, 'period must be match, week or all');
-  return value;
-}
+export const periodOf = (value) => check(PeriodQuery, { period: value }).period ?? 'all';
 
 /**
  * Ranked rows. `matchId` and `run` narrow to a channel or one of its matches; `leagueId` to

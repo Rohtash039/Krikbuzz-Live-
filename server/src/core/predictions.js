@@ -1,5 +1,5 @@
-import { BUCKETS, bucketFor, adjacentBuckets } from '../../../shared/buckets.js';
-import { MAX_OVERS, openOver } from '../../../shared/scorecard.js';
+import { bucketFor, adjacentBuckets } from '../../../shared/buckets.js';
+import { openOver } from '../../../shared/scorecard.js';
 import { query, transaction } from '../db/pool.js';
 import { HttpError } from '../http.js';
 import { lockBoards, refresh, PICKED } from './totals.js';
@@ -69,14 +69,13 @@ export async function settle(client, matchId, ball, state) {
   return scored.rowCount > 0;
 }
 
-export async function predict(userId, matchId, body = {}) {
-  const { bucket } = body;
-  const innings = Number(body.innings);
-  const over = Number(body.over);
-  if (!BUCKETS.includes(bucket)) throw new HttpError(400, `bucket must be one of ${BUCKETS.join(', ')}`);
-  if (!Number.isInteger(innings) || innings < 1) throw new HttpError(400, 'innings must be 1 or 2');
-  if (!Number.isInteger(over) || over < 1) throw new HttpError(400, `over must be between 1 and ${MAX_OVERS}`);
-
+/**
+ * The choice has been checked for shape already: see schemas.Prediction.
+ * @param {number} userId
+ * @param {string} matchId
+ * @param {{ bucket: string, innings: number, over: number, run?: unknown }} choice
+ */
+export async function predict(userId, matchId, { bucket, innings, over, run: asked }) {
   return transaction(async (client) => {
     // FOR SHARE blocks the ball writer until we commit, so an over cannot start mid-insert.
     const { rows: [match] } = await client.query(
@@ -96,7 +95,7 @@ export async function predict(userId, matchId, body = {}) {
     // The last over of a match is under way, so "innings 1, over 1" means the next one.
     const lastOver = match.cur_innings > 2 || (match.cur_innings === 2 && match.cur_over >= match.max_overs);
     const rollsOver = match.repeats && (match.complete || (lastOver && innings === 1 && over === 1));
-    const run = body.run == null ? match.run + (rollsOver ? 1 : 0) : Number(body.run);
+    const run = asked == null ? match.run + (rollsOver ? 1 : 0) : Number(asked);
     if (run !== match.run && !(match.repeats && run === match.run + 1)) {
       throw new HttpError(409, 'Predictions for that match are closed');
     }

@@ -1,0 +1,2662 @@
+{
+ "000 POST /api/auth/signup anyone": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "001 POST /api/auth/signup anyone {}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "002 POST /api/auth/signup anyone []": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "003 POST /api/auth/signup anyone null": [
+  400,
+  {
+   "error": "Request body is not valid JSON",
+   "code": "badJson",
+   "vars": {}
+  }
+ ],
+ "004 POST /api/auth/signup anyone {bad": [
+  400,
+  {
+   "error": "Request body is not valid JSON",
+   "code": "badJson",
+   "vars": {}
+  }
+ ],
+ "005 POST /api/auth/signup anyone \"text\"": [
+  400,
+  {
+   "error": "Request body is not valid JSON",
+   "code": "badJson",
+   "vars": {}
+  }
+ ],
+ "006 POST /api/auth/signup anyone xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  413,
+  {
+   "error": "Request is too large",
+   "code": "tooLarge",
+   "vars": {}
+  }
+ ],
+ "007 POST /api/auth/signup anyone email=a": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "008 POST /api/auth/signup anyone {\"email\":\"\",\"password\":\"secret123\",\"name\":\"n\"}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "009 POST /api/auth/signup anyone {\"email\":5,\"password\":\"secret123\",\"name\":\"n\"}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "010 POST /api/auth/signup anyone {\"email\":[\"a@b.co\"],\"password\":\"secret123\",\"name\":\"n\"}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "011 POST /api/auth/signup anyone {\"email\":\"a@b\",\"password\":\"secret123\",\"name\":\"n\"}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "012 POST /api/auth/signup anyone {\"email\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "013 POST /api/auth/signup anyone {\"email\":\"  Caps@Krik.dev \",\"password\":\"secret123\",\"name\":\"n\"}": [
+  200,
+  "token,user"
+ ],
+ "014 POST /api/auth/signup anyone {\"email\":\"p1@krik.dev\",\"password\":\"12345\",\"name\":\"n\"}": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "015 POST /api/auth/signup anyone {\"email\":\"p2@krik.dev\",\"password\":123456,\"name\":\"n\"}": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "016 POST /api/auth/signup anyone {\"email\":\"p3@krik.dev\",\"password\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "017 POST /api/auth/signup anyone {\"email\":\"n1@krik.dev\",\"password\":\"secret123\",\"name\":\"\"}": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "018 POST /api/auth/signup anyone {\"email\":\"n2@krik.dev\",\"password\":\"secret123\",\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "019 POST /api/auth/signup anyone {\"email\":\"n3@krik.dev\",\"password\":\"secret123\",\"name\":7}": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "020 POST /api/auth/signup anyone {\"email\":\"n4@krik.dev\",\"password\":\"secret123\",\"name\":\"chutiya\"}": [
+  422,
+  {
+   "error": "Please choose a different name",
+   "code": "nameRefused",
+   "vars": {}
+  }
+ ],
+ "021 POST /api/auth/signup anyone {\"email\":\"n5@krik.dev\",\"password\":\"secret123\"}": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "022 POST /api/auth/signup anyone {\"email\":\"extra@krik.dev\",\"password\":\"secret123\",\"name\":\"n\",\"role\":\"admin\",\"more\":1}": [
+  200,
+  "token,user"
+ ],
+ "023 POST /api/auth/signup anyone {\"email\":\"fan@krik.dev\",\"password\":\"secret123\",\"name\":\"n\"}": [
+  409,
+  {
+   "error": "That email is already registered",
+   "code": "emailTaken",
+   "vars": {}
+  }
+ ],
+ "024 POST /api/auth/signup anyone {\"email\":\"bad\",\"password\":\"\",\"name\":\"\"}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "025 POST /api/auth/login anyone": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "026 POST /api/auth/login anyone {}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "027 POST /api/auth/login anyone {\"email\":\"fan@krik.dev\"}": [
+  400,
+  {
+   "error": "Password is required",
+   "code": "passwordNeeded",
+   "vars": {}
+  }
+ ],
+ "028 POST /api/auth/login anyone {\"email\":\"fan@krik.dev\",\"password\":\"\"}": [
+  400,
+  {
+   "error": "Password is required",
+   "code": "passwordNeeded",
+   "vars": {}
+  }
+ ],
+ "029 POST /api/auth/login anyone {\"email\":\"fan@krik.dev\",\"password\":\"wrong\"}": [
+  401,
+  {
+   "error": "Wrong email or password",
+   "code": "loginWrong",
+   "vars": {}
+  }
+ ],
+ "030 POST /api/auth/login anyone {\"email\":\"nobody@krik.dev\",\"password\":\"x\"}": [
+  401,
+  {
+   "error": "Wrong email or password",
+   "code": "loginWrong",
+   "vars": {}
+  }
+ ],
+ "031 POST /api/auth/login anyone {\"email\":\"FAN@krik.dev\",\"password\":\"secret123\",\"x\":1}": [
+  200,
+  "token,user"
+ ],
+ "032 POST /api/auth/login anyone {\"email\":1,\"password\":2}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "033 POST /api/auth/login anyone {\"email\":\"fan@krik.dev\",\"password\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  400,
+  {
+   "error": "Password is required",
+   "code": "passwordNeeded",
+   "vars": {}
+  }
+ ],
+ "034 GET /api/auth/me anyone": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "035 GET /api/auth/me fan": [
+  200,
+  "user"
+ ],
+ "036 POST /api/auth/refresh anyone": [
+  200,
+  "token,user"
+ ],
+ "037 POST /api/auth/logout anyone": [
+  200,
+  "ok"
+ ],
+ "038 POST /api/auth/logout-all anyone": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "039 POST /api/auth/verify anyone": [
+  400,
+  {
+   "error": "That link is no longer valid",
+   "code": "linkDead",
+   "vars": {}
+  }
+ ],
+ "040 POST /api/auth/verify anyone {}": [
+  400,
+  {
+   "error": "That link is no longer valid",
+   "code": "linkDead",
+   "vars": {}
+  }
+ ],
+ "041 POST /api/auth/verify anyone {\"token\":\"nope\"}": [
+  400,
+  {
+   "error": "That link is no longer valid",
+   "code": "linkDead",
+   "vars": {}
+  }
+ ],
+ "042 POST /api/auth/verify anyone {\"token\":5}": [
+  400,
+  {
+   "error": "That link is no longer valid",
+   "code": "linkDead",
+   "vars": {}
+  }
+ ],
+ "043 POST /api/auth/resend anyone": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "044 POST /api/auth/resend fan {}": [
+  200,
+  "ok"
+ ],
+ "045 POST /api/auth/forgot anyone": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "046 POST /api/auth/forgot anyone {}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "047 POST /api/auth/forgot anyone {\"email\":\"x\"}": [
+  400,
+  {
+   "error": "A valid email is required",
+   "code": "emailInvalid",
+   "vars": {}
+  }
+ ],
+ "048 POST /api/auth/forgot anyone {\"email\":\"fan@krik.dev\"}": [
+  200,
+  "ok"
+ ],
+ "049 POST /api/auth/forgot anyone {\"email\":\"nobody@krik.dev\",\"password\":9}": [
+  200,
+  "ok"
+ ],
+ "050 POST /api/auth/reset anyone": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "051 POST /api/auth/reset anyone {}": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "052 POST /api/auth/reset anyone {\"password\":\"123\"}": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "053 POST /api/auth/reset anyone {\"password\":\"secret123\"}": [
+  400,
+  {
+   "error": "That link is no longer valid, ask for a new one",
+   "code": "linkExpired",
+   "vars": {}
+  }
+ ],
+ "054 POST /api/auth/reset anyone {\"password\":\"secret123\",\"token\":\"nope\"}": [
+  400,
+  {
+   "error": "That link is no longer valid, ask for a new one",
+   "code": "linkExpired",
+   "vars": {}
+  }
+ ],
+ "055 POST /api/auth/change-password anyone {}": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "056 POST /api/auth/change-password other": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "057 POST /api/auth/change-password other {}": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "058 POST /api/auth/change-password other {\"newPassword\":\"1\"}": [
+  400,
+  {
+   "error": "Password must be at least 6 characters",
+   "code": "passwordShort",
+   "vars": {
+    "min": "6"
+   }
+  }
+ ],
+ "059 POST /api/auth/change-password other {\"newPassword\":\"secret123\"}": [
+  403,
+  {
+   "error": "That password is not right",
+   "code": "passwordWrong",
+   "vars": {}
+  }
+ ],
+ "060 POST /api/auth/change-password other {\"newPassword\":\"secret123\",\"currentPassword\":\"wrong\"}": [
+  403,
+  {
+   "error": "That password is not right",
+   "code": "passwordWrong",
+   "vars": {}
+  }
+ ],
+ "061 POST /api/auth/change-password other {\"newPassword\":\"secret123\",\"currentPassword\":7}": [
+  403,
+  {
+   "error": "That password is not right",
+   "code": "passwordWrong",
+   "vars": {}
+  }
+ ],
+ "062 PATCH /api/me fan": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "063 PATCH /api/me fan {}": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "064 PATCH /api/me fan {\"name\":\"\"}": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "065 PATCH /api/me fan {\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}": [
+  400,
+  {
+   "error": "Name is required (up to 40 characters)",
+   "code": "nameNeeded",
+   "vars": {}
+  }
+ ],
+ "066 PATCH /api/me fan {\"name\":\"chutiya\"}": [
+  422,
+  {
+   "error": "Please choose a different name",
+   "code": "nameRefused",
+   "vars": {}
+  }
+ ],
+ "067 PATCH /api/me fan {\"name\":\" Fay \"}": [
+  200,
+  "user"
+ ],
+ "068 PATCH /api/me anyone {\"name\":\"x\"}": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "069 GET /api/me/predictions fan": [
+  200,
+  "predictions"
+ ],
+ "070 GET /api/me/predictions?before=abc fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "071 GET /api/me/predictions?before=0 fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "072 GET /api/me/predictions?before=-1 fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "073 GET /api/me/predictions?before=1.5 fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "074 GET /api/me/predictions?before=5 fan": [
+  200,
+  "predictions"
+ ],
+ "075 GET /api/me/predictions?before=1e3 fan": [
+  200,
+  "predictions"
+ ],
+ "076 GET /api/me/predictions?before=2147483648 fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "077 GET /api/me/predictions?before=1&before=2 fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "078 GET /api/me/stats fan": [
+  200,
+  "badges,stats"
+ ],
+ "079 GET /api/me/blocks fan": [
+  200,
+  "blocked"
+ ],
+ "080 GET /api/me/export fan": [
+  200,
+  "account,alerts,blocked,chat,exportedAt,leagues,predictions,reactions,reports,sessions"
+ ],
+ "081 POST /api/me/blocks fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "082 POST /api/me/blocks fan {}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "083 POST /api/me/blocks fan {\"userId\":\"abc\"}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "084 POST /api/me/blocks fan {\"userId\":0}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "085 POST /api/me/blocks fan {\"userId\":2}": [
+  400,
+  {
+   "error": "You cannot block yourself",
+   "code": "selfBlock",
+   "vars": {}
+  }
+ ],
+ "086 POST /api/me/blocks fan {\"userId\":\"3\"}": [
+  201,
+  "ok"
+ ],
+ "087 POST /api/me/blocks fan {\"userId\":999999}": [
+  404,
+  {
+   "error": "User not found",
+   "code": "userMissing",
+   "vars": {}
+  }
+ ],
+ "088 DELETE /api/me/blocks/abc fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "089 DELETE /api/me/blocks/3 fan": [
+  200,
+  "ok"
+ ],
+ "090 DELETE /api/me/chat/abc fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "091 DELETE /api/me/chat/999999 fan": [
+  404,
+  {
+   "error": "Message not found",
+   "code": "messageMissing",
+   "vars": {}
+  }
+ ],
+ "092 DELETE /api/me talker": [
+  403,
+  {
+   "error": "That password is not right",
+   "code": "passwordWrong",
+   "vars": {}
+  }
+ ],
+ "093 DELETE /api/me talker {}": [
+  403,
+  {
+   "error": "That password is not right",
+   "code": "passwordWrong",
+   "vars": {}
+  }
+ ],
+ "094 DELETE /api/me talker {\"password\":\"wrong\"}": [
+  403,
+  {
+   "error": "That password is not right",
+   "code": "passwordWrong",
+   "vars": {}
+  }
+ ],
+ "095 DELETE /api/me talker {\"password\":5}": [
+  403,
+  {
+   "error": "That password is not right",
+   "code": "passwordWrong",
+   "vars": {}
+  }
+ ],
+ "096 GET /api/matches anyone": [
+  200,
+  "fixtures,matches,nextBefore"
+ ],
+ "097 GET /api/matches?before=nonsense anyone": [
+  400,
+  {
+   "error": "before is not a date",
+   "code": "before",
+   "vars": {}
+  }
+ ],
+ "098 GET /api/matches?before=2020-01-01 anyone": [
+  200,
+  "fixtures,matches,nextBefore"
+ ],
+ "099 GET /api/matches?before= anyone": [
+  200,
+  "fixtures,matches,nextBefore"
+ ],
+ "100 GET /api/matches?before=1&before=2 anyone": [
+  200,
+  "fixtures,matches,nextBefore"
+ ],
+ "101 GET /api/matches/demo anyone": [
+  200,
+  "match"
+ ],
+ "102 GET /api/matches/nothing anyone": [
+  404,
+  {
+   "error": "Match not found",
+   "code": "matchMissing",
+   "vars": {}
+  }
+ ],
+ "103 GET /api/matches/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx anyone": [
+  404,
+  {
+   "error": "Match not found",
+   "code": "matchMissing",
+   "vars": {}
+  }
+ ],
+ "104 GET /api/matches/demo/balls anyone": [
+  200,
+  "balls"
+ ],
+ "105 GET /api/matches/demo/balls?since=0 anyone": [
+  200,
+  "balls"
+ ],
+ "106 GET /api/matches/demo/balls?since=-1 anyone": [
+  400,
+  {
+   "error": "since must be a non-negative integer",
+   "code": "since",
+   "vars": {}
+  }
+ ],
+ "107 GET /api/matches/demo/balls?since=abc anyone": [
+  400,
+  {
+   "error": "since must be a non-negative integer",
+   "code": "since",
+   "vars": {}
+  }
+ ],
+ "108 GET /api/matches/demo/balls?since=1.5 anyone": [
+  400,
+  {
+   "error": "since must be a non-negative integer",
+   "code": "since",
+   "vars": {}
+  }
+ ],
+ "109 GET /api/matches/demo/balls?since= anyone": [
+  200,
+  "balls"
+ ],
+ "110 GET /api/matches/demo/balls?since=1e2 anyone": [
+  200,
+  "balls"
+ ],
+ "111 GET /api/matches/demo/balls?since=0&limit=0 anyone": [
+  400,
+  {
+   "error": "limit must be from 1 to 1000",
+   "code": "limitRange",
+   "vars": {}
+  }
+ ],
+ "112 GET /api/matches/demo/balls?since=0&limit=1001 anyone": [
+  400,
+  {
+   "error": "limit must be from 1 to 1000",
+   "code": "limitRange",
+   "vars": {}
+  }
+ ],
+ "113 GET /api/matches/demo/balls?since=0&limit=5 anyone": [
+  200,
+  "balls"
+ ],
+ "114 GET /api/matches/demo/balls?limit=abc anyone": [
+  400,
+  {
+   "error": "limit must be from 1 to 1000",
+   "code": "limitRange",
+   "vars": {}
+  }
+ ],
+ "115 GET /api/matches/demo/balls?limit= anyone": [
+  400,
+  {
+   "error": "limit must be from 1 to 1000",
+   "code": "limitRange",
+   "vars": {}
+  }
+ ],
+ "116 GET /api/matches/demo/balls?since=1&since=2 anyone": [
+  400,
+  {
+   "error": "since must be a non-negative integer",
+   "code": "since",
+   "vars": {}
+  }
+ ],
+ "117 GET /api/matches/demo/balls?extra=1 anyone": [
+  200,
+  "balls"
+ ],
+ "118 GET /api/matches/demo/scorecard anyone": [
+  200,
+  "lastOutcome,lastSeq,match,recentBalls,state"
+ ],
+ "119 GET /api/matches/demo/summaries anyone": [
+  200,
+  "summaries"
+ ],
+ "120 GET /api/matches/demo/catch-up anyone": [
+  200,
+  "leaderboard,messages,more,slowSeconds,summaries"
+ ],
+ "121 GET /api/matches/demo/leaderboard anyone": [
+  200,
+  "leaderboard"
+ ],
+ "122 GET /api/matches/demo/leaderboard?period=match anyone": [
+  200,
+  "leaderboard"
+ ],
+ "123 GET /api/matches/demo/leaderboard?period=week anyone": [
+  200,
+  "leaderboard"
+ ],
+ "124 GET /api/matches/demo/leaderboard?period=all anyone": [
+  200,
+  "leaderboard"
+ ],
+ "125 GET /api/matches/demo/leaderboard?period= anyone": [
+  400,
+  {
+   "error": "period must be match, week or all",
+   "code": "period",
+   "vars": {}
+  }
+ ],
+ "126 GET /api/matches/demo/leaderboard?period=decade anyone": [
+  400,
+  {
+   "error": "period must be match, week or all",
+   "code": "period",
+   "vars": {}
+  }
+ ],
+ "127 GET /api/matches/demo/leaderboard?period=week&period=all anyone": [
+  400,
+  {
+   "error": "period must be match, week or all",
+   "code": "period",
+   "vars": {}
+  }
+ ],
+ "128 POST /api/matches/demo/predictions anyone {}": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "129 POST /api/matches/nothing/predictions anyone {}": [
+  404,
+  {
+   "error": "Match not found",
+   "code": "matchMissing",
+   "vars": {}
+  }
+ ],
+ "130 GET /api/matches/demo/predictions anyone": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "131 GET /api/matches/demo/predictions fan": [
+  200,
+  "predictions"
+ ],
+ "132 POST /api/matches/demo/predictions fan": [
+  400,
+  {
+   "error": "bucket must be one of 0-5, 6-10, 11+",
+   "code": "bucket",
+   "vars": {
+    "list": "0-5, 6-10, 11+"
+   }
+  }
+ ],
+ "133 POST /api/matches/demo/predictions fan {}": [
+  400,
+  {
+   "error": "bucket must be one of 0-5, 6-10, 11+",
+   "code": "bucket",
+   "vars": {
+    "list": "0-5, 6-10, 11+"
+   }
+  }
+ ],
+ "134 POST /api/matches/demo/predictions fan {\"bucket\":\"1-2\"}": [
+  400,
+  {
+   "error": "bucket must be one of 0-5, 6-10, 11+",
+   "code": "bucket",
+   "vars": {
+    "list": "0-5, 6-10, 11+"
+   }
+  }
+ ],
+ "135 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\"}": [
+  400,
+  {
+   "error": "innings must be 1 or 2",
+   "code": "inningsBad",
+   "vars": {}
+  }
+ ],
+ "136 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":0,\"over\":1}": [
+  400,
+  {
+   "error": "innings must be 1 or 2",
+   "code": "inningsBad",
+   "vars": {}
+  }
+ ],
+ "137 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":\"x\",\"over\":1}": [
+  400,
+  {
+   "error": "innings must be 1 or 2",
+   "code": "inningsBad",
+   "vars": {}
+  }
+ ],
+ "138 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":3,\"over\":1}": [
+  400,
+  {
+   "error": "innings must be 1 or 2",
+   "code": "inningsBad",
+   "vars": {}
+  }
+ ],
+ "139 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":1,\"over\":0}": [
+  400,
+  {
+   "error": "over must be between 1 and 20",
+   "code": "overRange",
+   "vars": {
+    "max": "20"
+   }
+  }
+ ],
+ "140 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":1,\"over\":21}": [
+  400,
+  {
+   "error": "over must be between 1 and 20",
+   "code": "overRange",
+   "vars": {
+    "max": "20"
+   }
+  }
+ ],
+ "141 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":1.5,\"over\":1}": [
+  400,
+  {
+   "error": "innings must be 1 or 2",
+   "code": "inningsBad",
+   "vars": {}
+  }
+ ],
+ "142 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":\"1\",\"over\":\"2\"}": [
+  201,
+  "prediction"
+ ],
+ "143 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":1,\"over\":3,\"run\":9}": [
+  409,
+  {
+   "error": "Predictions for that match are closed",
+   "code": "predictionsClosed",
+   "vars": {}
+  }
+ ],
+ "144 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":1,\"over\":4,\"run\":\"1\",\"extra\":true}": [
+  201,
+  "prediction"
+ ],
+ "145 POST /api/matches/demo/predictions fan {\"bucket\":\"0-5\",\"innings\":1,\"over\":2}": [
+  409,
+  {
+   "error": "You already predicted that over",
+   "code": "alreadyPredicted",
+   "vars": {}
+  }
+ ],
+ "146 POST /api/matches/demo/predictions fan {\"bucket\":5,\"innings\":1,\"over\":5}": [
+  400,
+  {
+   "error": "bucket must be one of 0-5, 6-10, 11+",
+   "code": "bucket",
+   "vars": {
+    "list": "0-5, 6-10, 11+"
+   }
+  }
+ ],
+ "147 GET /api/matches/demo/chat anyone": [
+  200,
+  "messages,more,slowSeconds"
+ ],
+ "148 GET /api/matches/demo/chat?before=abc anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "149 GET /api/matches/demo/chat?before=0 anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "150 GET /api/matches/demo/chat?before=5 anyone": [
+  200,
+  "messages,more,slowSeconds"
+ ],
+ "151 GET /api/matches/demo/chat?before= anyone": [
+  200,
+  "messages,more,slowSeconds"
+ ],
+ "152 POST /api/matches/demo/chat anyone {}": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "153 POST /api/matches/demo/chat chatter": [
+  400,
+  {
+   "error": "Message must be 1-300 characters",
+   "code": "messageLength",
+   "vars": {}
+  }
+ ],
+ "154 POST /api/matches/demo/chat chatter {}": [
+  400,
+  {
+   "error": "Message must be 1-300 characters",
+   "code": "messageLength",
+   "vars": {}
+  }
+ ],
+ "155 POST /api/matches/demo/chat chatter {\"text\":\"   \"}": [
+  400,
+  {
+   "error": "Message must be 1-300 characters",
+   "code": "messageLength",
+   "vars": {}
+  }
+ ],
+ "156 POST /api/matches/demo/chat chatter {\"text\":7}": [
+  400,
+  {
+   "error": "Message must be 1-300 characters",
+   "code": "messageLength",
+   "vars": {}
+  }
+ ],
+ "157 POST /api/matches/demo/chat chatter {\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  400,
+  {
+   "error": "Message must be 1-300 characters",
+   "code": "messageLength",
+   "vars": {}
+  }
+ ],
+ "158 POST /api/matches/demo/chat talker {\"text\":\"nice shot\",\"replyTo\":\"abc\"}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "159 POST /api/matches/demo/chat talker {\"text\":\"nice shot\",\"replyTo\":999999}": [
+  404,
+  {
+   "error": "The message you are replying to is gone",
+   "code": "replyGone",
+   "vars": {}
+  }
+ ],
+ "160 POST /api/matches/demo/chat talker {\"text\":\"you chutiya\"}": [
+  422,
+  {
+   "error": "Message blocked by moderation. Keep it friendly.",
+   "code": "abusive",
+   "vars": {}
+  }
+ ],
+ "161 POST /api/matches/demo/chat talker {\"text\":\"well bowled\",\"extra\":1}": [
+  201,
+  "message"
+ ],
+ "162 POST /api/matches/demo/chat talker {\"text\":\"lovely drive\",\"replyTo\":null}": [
+  201,
+  "message"
+ ],
+ "163 PUT /api/matches/demo/chat/1/reactions fan": [
+  400,
+  {
+   "error": "Unknown reaction",
+   "code": "reaction",
+   "vars": {}
+  }
+ ],
+ "164 PUT /api/matches/demo/chat/1/reactions fan {}": [
+  400,
+  {
+   "error": "Unknown reaction",
+   "code": "reaction",
+   "vars": {}
+  }
+ ],
+ "165 PUT /api/matches/demo/chat/1/reactions fan {\"reaction\":\"nope\"}": [
+  400,
+  {
+   "error": "Unknown reaction",
+   "code": "reaction",
+   "vars": {}
+  }
+ ],
+ "166 PUT /api/matches/demo/chat/1/reactions fan {\"reaction\":\"like\"}": [
+  200,
+  "reactions"
+ ],
+ "167 PUT /api/matches/demo/chat/1/reactions fan {\"reaction\":\"like\",\"on\":false}": [
+  200,
+  "reactions"
+ ],
+ "168 PUT /api/matches/demo/chat/1/reactions fan {\"reaction\":\"like\",\"on\":\"no\"}": [
+  200,
+  "reactions"
+ ],
+ "169 PUT /api/matches/demo/chat/abc/reactions fan {\"reaction\":\"like\"}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "170 PUT /api/matches/demo/chat/999999/reactions fan {\"reaction\":\"like\"}": [
+  404,
+  {
+   "error": "Message not found",
+   "code": "messageMissing",
+   "vars": {}
+  }
+ ],
+ "171 POST /api/matches/demo/chat/1/report fan": [
+  400,
+  {
+   "error": "Unknown reason",
+   "code": "reason",
+   "vars": {}
+  }
+ ],
+ "172 POST /api/matches/demo/chat/1/report fan {}": [
+  400,
+  {
+   "error": "Unknown reason",
+   "code": "reason",
+   "vars": {}
+  }
+ ],
+ "173 POST /api/matches/demo/chat/1/report fan {\"reason\":\"nope\"}": [
+  400,
+  {
+   "error": "Unknown reason",
+   "code": "reason",
+   "vars": {}
+  }
+ ],
+ "174 POST /api/matches/demo/chat/1/report fan {\"reason\":\"spam\"}": [
+  201,
+  "ok"
+ ],
+ "175 POST /api/matches/demo/chat/abc/report fan {\"reason\":\"spam\"}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "176 DELETE /api/matches/demo/chat/1 fan": [
+  403,
+  {
+   "error": "You do not have permission to do that",
+   "code": "forbidden",
+   "vars": {}
+  }
+ ],
+ "177 DELETE /api/matches/demo/chat/abc admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "178 POST /api/matches/demo/ask anyone": [
+  400,
+  {
+   "error": "Question must be 1-300 characters",
+   "code": "questionLength",
+   "vars": {}
+  }
+ ],
+ "179 POST /api/matches/demo/ask anyone {}": [
+  400,
+  {
+   "error": "Question must be 1-300 characters",
+   "code": "questionLength",
+   "vars": {}
+  }
+ ],
+ "180 POST /api/matches/demo/ask anyone {\"question\":\"\"}": [
+  400,
+  {
+   "error": "Question must be 1-300 characters",
+   "code": "questionLength",
+   "vars": {}
+  }
+ ],
+ "181 POST /api/matches/demo/ask anyone {\"question\":5}": [
+  400,
+  {
+   "error": "Question must be 1-300 characters",
+   "code": "questionLength",
+   "vars": {}
+  }
+ ],
+ "182 POST /api/matches/demo/ask anyone {\"question\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  400,
+  {
+   "error": "Question must be 1-300 characters",
+   "code": "questionLength",
+   "vars": {}
+  }
+ ],
+ "183 POST /api/matches/demo/ask anyone {\"question\":\"what is the score\"}": [
+  200,
+  "answer,answered"
+ ],
+ "184 POST /api/matches/demo/ask anyone {\"question\":\"what is the score\",\"extra\":1}": [
+  200,
+  "answer,answered"
+ ],
+ "185 GET /api/matches/demo/push-key anyone": [
+  200,
+  "publicKey"
+ ],
+ "186 POST /api/matches/demo/push anyone": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "187 POST /api/matches/demo/push anyone {}": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "188 POST /api/matches/demo/push anyone {\"endpoint\":\"http://x\",\"keys\":{}}": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "189 POST /api/matches/demo/push anyone {\"endpoint\":\"https://evil.example/x\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"}}": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "190 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"even": [
+  400,
+  {
+   "error": "Choose at least one kind of alert",
+   "code": "alertKinds",
+   "vars": {}
+  }
+ ],
+ "191 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"even": [
+  400,
+  {
+   "error": "Choose at least one kind of alert",
+   "code": "alertKinds",
+   "vars": {}
+  }
+ ],
+ "192 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"even": [
+  400,
+  {
+   "error": "Choose at least one kind of alert",
+   "code": "alertKinds",
+   "vars": {}
+  }
+ ],
+ "193 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"team": [
+  400,
+  {
+   "error": "Unknown team",
+   "code": "unknownTeam",
+   "vars": {}
+  }
+ ],
+ "194 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"team": [
+  400,
+  {
+   "error": "Unknown team",
+   "code": "unknownTeam",
+   "vars": {}
+  }
+ ],
+ "195 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"team": [
+  400,
+  {
+   "error": "Unknown team",
+   "code": "unknownTeam",
+   "vars": {}
+  }
+ ],
+ "196 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"quie": [
+  400,
+  {
+   "error": "Quiet hours need a start, an end and a time zone",
+   "code": "quietHours",
+   "vars": {}
+  }
+ ],
+ "197 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"quie": [
+  400,
+  {
+   "error": "Quiet hours need a start, an end and a time zone",
+   "code": "quietHours",
+   "vars": {}
+  }
+ ],
+ "198 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"quie": [
+  400,
+  {
+   "error": "Quiet hours need a start, an end and a time zone",
+   "code": "quietHours",
+   "vars": {}
+  }
+ ],
+ "199 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"quie": [
+  400,
+  {
+   "error": "Quiet hours need a start, an end and a time zone",
+   "code": "quietHours",
+   "vars": {}
+  }
+ ],
+ "200 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"quie": [
+  400,
+  {
+   "error": "Quiet hours need a start, an end and a time zone",
+   "code": "quietHours",
+   "vars": {}
+  }
+ ],
+ "201 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"},\"lang": [
+  201,
+  "ok"
+ ],
+ "202 POST /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"}}": [
+  201,
+  "ok"
+ ],
+ "203 POST /api/matches/demo/push/preferences anyone": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "204 POST /api/matches/demo/push/preferences anyone {}": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "205 POST /api/matches/demo/push/preferences anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\"}": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "206 POST /api/matches/demo/push/preferences anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"auth\":\"wrong\"}}": [
+  403,
+  {
+   "error": "That subscription belongs to another browser",
+   "code": "pushNotYours",
+   "vars": {}
+  }
+ ],
+ "207 POST /api/matches/demo/push/preferences anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"}}": [
+  200,
+  "events,followMatch,lang,quiet,teams"
+ ],
+ "208 DELETE /api/matches/demo/push anyone": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "209 DELETE /api/matches/demo/push anyone {}": [
+  400,
+  {
+   "error": "Invalid push subscription",
+   "code": "pushInvalid",
+   "vars": {}
+  }
+ ],
+ "210 DELETE /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"auth\":\"wrong\"}}": [
+  403,
+  {
+   "error": "That subscription belongs to another browser",
+   "code": "pushNotYours",
+   "vars": {}
+  }
+ ],
+ "211 DELETE /api/matches/demo/push anyone {\"endpoint\":\"https://fcm.googleapis.com/fcm/send/v\",\"keys\":{\"p256dh\":\"k\",\"auth\":\"a\"}}": [
+  200,
+  "ok"
+ ],
+ "212 GET /api/teams anyone": [
+  200,
+  "teams"
+ ],
+ "213 GET /api/teams/1 anyone": [
+  200,
+  "matches,players,record,team"
+ ],
+ "214 GET /api/teams/abc anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "215 GET /api/teams/0 anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "216 GET /api/teams/999999 anyone": [
+  404,
+  {
+   "error": "Team not found",
+   "code": "teamMissing",
+   "vars": {}
+  }
+ ],
+ "217 GET /api/players/1 anyone": [
+  200,
+  "batting,bowling,player,recent"
+ ],
+ "218 GET /api/players/abc anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "219 GET /api/players/999999 anyone": [
+  404,
+  {
+   "error": "Player not found",
+   "code": "playerMissing",
+   "vars": {}
+  }
+ ],
+ "220 GET /api/tournaments anyone": [
+  200,
+  "tournaments"
+ ],
+ "221 GET /api/tournaments?before=abc anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "222 GET /api/tournaments?before=2 anyone": [
+  200,
+  "tournaments"
+ ],
+ "223 GET /api/tournaments/abc anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "224 GET /api/tournaments/999999 anyone": [
+  404,
+  {
+   "error": "Tournament not found",
+   "code": "tournamentMissing",
+   "vars": {}
+  }
+ ],
+ "225 GET /api/leagues anyone": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "226 GET /api/leagues fan": [
+  200,
+  "leagues"
+ ],
+ "227 POST /api/leagues fan": [
+  400,
+  {
+   "error": "A league name needs 3 to 40 characters",
+   "code": "leagueName",
+   "vars": {}
+  }
+ ],
+ "228 POST /api/leagues fan {}": [
+  400,
+  {
+   "error": "A league name needs 3 to 40 characters",
+   "code": "leagueName",
+   "vars": {}
+  }
+ ],
+ "229 POST /api/leagues fan {\"name\":\"ab\"}": [
+  400,
+  {
+   "error": "A league name needs 3 to 40 characters",
+   "code": "leagueName",
+   "vars": {}
+  }
+ ],
+ "230 POST /api/leagues fan {\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}": [
+  400,
+  {
+   "error": "A league name needs 3 to 40 characters",
+   "code": "leagueName",
+   "vars": {}
+  }
+ ],
+ "231 POST /api/leagues fan {\"name\":5}": [
+  400,
+  {
+   "error": "A league name needs 3 to 40 characters",
+   "code": "leagueName",
+   "vars": {}
+  }
+ ],
+ "232 POST /api/leagues fan {\"name\":\"chutiya club\"}": [
+  422,
+  {
+   "error": "Please choose a different name",
+   "code": "nameRefused",
+   "vars": {}
+  }
+ ],
+ "233 POST /api/leagues fan {\"name\":\"Office XI\",\"extra\":1}": [
+  201,
+  "league"
+ ],
+ "234 POST /api/leagues/join other": [
+  404,
+  {
+   "error": "That invite code is not valid",
+   "code": "codeBad",
+   "vars": {}
+  }
+ ],
+ "235 POST /api/leagues/join other {}": [
+  404,
+  {
+   "error": "That invite code is not valid",
+   "code": "codeBad",
+   "vars": {}
+  }
+ ],
+ "236 POST /api/leagues/join other {\"code\":5}": [
+  404,
+  {
+   "error": "That invite code is not valid",
+   "code": "codeBad",
+   "vars": {}
+  }
+ ],
+ "237 POST /api/leagues/join other {\"code\":\"short\"}": [
+  404,
+  {
+   "error": "That invite code is not valid",
+   "code": "codeBad",
+   "vars": {}
+  }
+ ],
+ "238 POST /api/leagues/join other {\"code\":\"ZZZZZZZZ\"}": [
+  404,
+  {
+   "error": "That invite code is not valid",
+   "code": "codeBad",
+   "vars": {}
+  }
+ ],
+ "239 GET /api/leagues/abc fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "240 GET /api/leagues/999999 fan": [
+  404,
+  {
+   "error": "League not found",
+   "code": "leagueMissing",
+   "vars": {}
+  }
+ ],
+ "241 GET /api/leagues/1 other": [
+  404,
+  {
+   "error": "League not found",
+   "code": "leagueMissing",
+   "vars": {}
+  }
+ ],
+ "242 GET /api/leagues/1?period=decade fan": [
+  400,
+  {
+   "error": "period must be match, week or all",
+   "code": "period",
+   "vars": {}
+  }
+ ],
+ "243 GET /api/leagues/1?period=match fan": [
+  200,
+  "league,table"
+ ],
+ "244 DELETE /api/leagues/1 other": [
+  404,
+  {
+   "error": "League not found",
+   "code": "leagueMissing",
+   "vars": {}
+  }
+ ],
+ "245 DELETE /api/leagues/1/members/abc fan": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "246 DELETE /api/leagues/1/members/me other": [
+  404,
+  {
+   "error": "League not found",
+   "code": "leagueMissing",
+   "vars": {}
+  }
+ ],
+ "247 DELETE /api/leagues/1/members/3 fan": [
+  200,
+  "ok"
+ ],
+ "248 GET /api/admin/users anyone": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "249 GET /api/admin/users fan": [
+  403,
+  {
+   "error": "You do not have permission to do that",
+   "code": "forbidden",
+   "vars": {}
+  }
+ ],
+ "250 GET /api/admin/users admin": [
+  200,
+  "users"
+ ],
+ "251 GET /api/admin/users?q=fan admin": [
+  200,
+  "users"
+ ],
+ "252 GET /api/admin/users?q=a&q=b admin": [
+  200,
+  "users"
+ ],
+ "253 GET /api/admin/users?before=abc admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "254 GET /api/admin/users?before=3 admin": [
+  200,
+  "users"
+ ],
+ "255 POST /api/admin/users/4/role admin": [
+  400,
+  {
+   "error": "role must be one of fan, moderator, admin",
+   "code": "role",
+   "vars": {
+    "list": "fan, moderator, admin"
+   }
+  }
+ ],
+ "256 POST /api/admin/users/4/role admin {}": [
+  400,
+  {
+   "error": "role must be one of fan, moderator, admin",
+   "code": "role",
+   "vars": {
+    "list": "fan, moderator, admin"
+   }
+  }
+ ],
+ "257 POST /api/admin/users/4/role admin {\"role\":\"king\"}": [
+  400,
+  {
+   "error": "role must be one of fan, moderator, admin",
+   "code": "role",
+   "vars": {
+    "list": "fan, moderator, admin"
+   }
+  }
+ ],
+ "258 POST /api/admin/users/4/role admin {\"role\":\"fan\"}": [
+  200,
+  "ok"
+ ],
+ "259 POST /api/admin/users/abc/role admin {\"role\":\"fan\"}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "260 POST /api/admin/users/999999/role admin {\"role\":\"fan\"}": [
+  404,
+  {
+   "error": "User not found",
+   "code": "userMissing",
+   "vars": {}
+  }
+ ],
+ "261 POST /api/admin/users/4/ban admin {\"hours\":0}": [
+  400,
+  {
+   "error": "hours must be a whole number from 1 to 87600",
+   "code": "banHours",
+   "vars": {
+    "max": "87600"
+   }
+  }
+ ],
+ "262 POST /api/admin/users/4/ban admin {\"hours\":\"5\"}": [
+  400,
+  {
+   "error": "hours must be a whole number from 1 to 87600",
+   "code": "banHours",
+   "vars": {
+    "max": "87600"
+   }
+  }
+ ],
+ "263 POST /api/admin/users/4/ban admin {\"hours\":87601}": [
+  400,
+  {
+   "error": "hours must be a whole number from 1 to 87600",
+   "code": "banHours",
+   "vars": {
+    "max": "87600"
+   }
+  }
+ ],
+ "264 POST /api/admin/users/4/ban admin {\"hours\":1.5}": [
+  400,
+  {
+   "error": "hours must be a whole number from 1 to 87600",
+   "code": "banHours",
+   "vars": {
+    "max": "87600"
+   }
+  }
+ ],
+ "265 POST /api/admin/users/4/ban admin {\"hours\":1}": [
+  200,
+  "ok"
+ ],
+ "266 POST /api/admin/users/4/ban admin {\"hours\":null}": [
+  200,
+  "ok"
+ ],
+ "267 POST /api/admin/users/4/ban admin": [
+  200,
+  "ok"
+ ],
+ "268 POST /api/admin/users/999999/ban admin {}": [
+  404,
+  {
+   "error": "User not found",
+   "code": "userMissing",
+   "vars": {}
+  }
+ ],
+ "269 DELETE /api/admin/users/4/ban admin": [
+  200,
+  "ok"
+ ],
+ "270 DELETE /api/admin/users/abc/ban admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "271 POST /api/admin/teams admin": [
+  400,
+  {
+   "error": "name is required (up to 40 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "40"
+   }
+  }
+ ],
+ "272 POST /api/admin/teams admin {}": [
+  400,
+  {
+   "error": "name is required (up to 40 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "40"
+   }
+  }
+ ],
+ "273 POST /api/admin/teams admin {\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"code\":\"AB\",\"color\":\"#112233\"}": [
+  400,
+  {
+   "error": "name is required (up to 40 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "40"
+   }
+  }
+ ],
+ "274 POST /api/admin/teams admin {\"name\":\"N\",\"code\":\"ABCDE\",\"color\":\"#112233\"}": [
+  400,
+  {
+   "error": "code is required (up to 4 characters)",
+   "code": "required",
+   "vars": {
+    "what": "code",
+    "max": "4"
+   }
+  }
+ ],
+ "275 POST /api/admin/teams admin {\"name\":\"N\",\"code\":\"AB\",\"color\":\"red\"}": [
+  400,
+  {
+   "error": "color must look like #1a2b3c",
+   "code": "color",
+   "vars": {}
+  }
+ ],
+ "276 POST /api/admin/teams admin {\"name\":\"N\",\"code\":\"AB\"}": [
+  400,
+  {
+   "error": "color must look like #1a2b3c",
+   "code": "color",
+   "vars": {}
+  }
+ ],
+ "277 POST /api/admin/teams admin {\"name\":\"Mumbai Monsoon\",\"code\":\"AB\",\"color\":\"#112233\"}": [
+  409,
+  {
+   "error": "That team already exists",
+   "code": "teamExists",
+   "vars": {}
+  }
+ ],
+ "278 POST /api/admin/teams admin {\"name\":\" New Side \",\"code\":\"ns\",\"color\":\"#112233\"}": [
+  200,
+  "id"
+ ],
+ "279 POST /api/admin/players admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "280 POST /api/admin/players admin {}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "281 POST /api/admin/players admin {\"teamId\":\"abc\"}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "282 POST /api/admin/players admin {\"teamId\":1}": [
+  400,
+  {
+   "error": "name is required (up to 40 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "40"
+   }
+  }
+ ],
+ "283 POST /api/admin/players admin {\"teamId\":\"1\",\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}": [
+  400,
+  {
+   "error": "name is required (up to 40 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "40"
+   }
+  }
+ ],
+ "284 POST /api/admin/players admin {\"teamId\":999999,\"name\":\"N\"}": [
+  404,
+  {
+   "error": "Team not found",
+   "code": "teamMissing",
+   "vars": {}
+  }
+ ],
+ "285 POST /api/admin/players admin {\"teamId\":1,\"name\":\"Aarav Mehta\"}": [
+  409,
+  {
+   "error": "That player is already in the squad",
+   "code": "playerExists",
+   "vars": {}
+  }
+ ],
+ "286 POST /api/admin/players admin {\"teamId\":\"1\",\"name\":\"Val Player\"}": [
+  200,
+  "id"
+ ],
+ "287 POST /api/admin/tournaments admin": [
+  400,
+  {
+   "error": "name is required (up to 60 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "60"
+   }
+  }
+ ],
+ "288 POST /api/admin/tournaments admin {}": [
+  400,
+  {
+   "error": "name is required (up to 60 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "60"
+   }
+  }
+ ],
+ "289 POST /api/admin/tournaments admin {\"name\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}": [
+  400,
+  {
+   "error": "name is required (up to 60 characters)",
+   "code": "required",
+   "vars": {
+    "what": "name",
+    "max": "60"
+   }
+  }
+ ],
+ "290 POST /api/admin/tournaments admin {\"name\":\"Cup\"}": [
+  200,
+  "id"
+ ],
+ "291 POST /api/admin/tournaments admin {\"name\":\"Cup\"}": [
+  409,
+  {
+   "error": "That tournament already exists",
+   "code": "tournamentExists",
+   "vars": {}
+  }
+ ],
+ "292 POST /api/admin/matches admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "293 POST /api/admin/matches admin {}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "294 POST /api/admin/matches admin {\"source\":\"x\"}": [
+  400,
+  {
+   "error": "Unknown source",
+   "code": "source",
+   "vars": {}
+  }
+ ],
+ "295 POST /api/admin/matches admin {\"maxOvers\":0}": [
+  400,
+  {
+   "error": "maxOvers must be 1 to 50",
+   "code": "maxOversBad",
+   "vars": {}
+  }
+ ],
+ "296 POST /api/admin/matches admin {\"maxOvers\":\"20\"}": [
+  400,
+  {
+   "error": "maxOvers must be 1 to 50",
+   "code": "maxOversBad",
+   "vars": {}
+  }
+ ],
+ "297 POST /api/admin/matches admin {\"maxOvers\":51}": [
+  400,
+  {
+   "error": "maxOvers must be 1 to 50",
+   "code": "maxOversBad",
+   "vars": {}
+  }
+ ],
+ "298 POST /api/admin/matches admin {\"startsAt\":\"soon\"}": [
+  400,
+  {
+   "error": "startsAt is not a date",
+   "code": "startsAt",
+   "vars": {}
+  }
+ ],
+ "299 POST /api/admin/matches admin {\"teamAId\":1}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "300 POST /api/admin/matches admin {\"teamAId\":1,\"teamBId\":1}": [
+  400,
+  {
+   "error": "A team cannot play itself",
+   "code": "sameTeam",
+   "vars": {}
+  }
+ ],
+ "301 POST /api/admin/matches admin {\"teamAId\":1,\"teamBId\":999999}": [
+  404,
+  {
+   "error": "Team not found",
+   "code": "teamMissing",
+   "vars": {}
+  }
+ ],
+ "302 POST /api/admin/matches admin {\"teamAId\":1,\"teamBId\":2,\"tournamentId\":\"abc\"}": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "303 POST /api/admin/matches admin {\"teamAId\":1,\"teamBId\":2,\"tournamentId\":999999}": [
+  404,
+  {
+   "error": "Tournament not found",
+   "code": "tournamentMissing",
+   "vars": {}
+  }
+ ],
+ "304 POST /api/admin/matches admin {\"teamAId\":1,\"teamBId\":2,\"venue\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": [
+  400,
+  {
+   "error": "venue is required (up to 80 characters)",
+   "code": "required",
+   "vars": {
+    "what": "venue",
+    "max": "80"
+   }
+  }
+ ],
+ "305 POST /api/admin/matches admin {\"teamAId\":\"1\",\"teamBId\":\"2\",\"venue\":\"\",\"startsAt\":\"2030-01-01\",\"extra\":1}": [
+  200,
+  "id"
+ ],
+ "306 PATCH /api/admin/matches/nothing admin": [
+  400,
+  {
+   "error": "action must be \"start\" or \"abandon\"",
+   "code": "action",
+   "vars": {}
+  }
+ ],
+ "307 PATCH /api/admin/matches/nothing admin {}": [
+  400,
+  {
+   "error": "action must be \"start\" or \"abandon\"",
+   "code": "action",
+   "vars": {}
+  }
+ ],
+ "308 PATCH /api/admin/matches/nothing admin {\"action\":\"go\"}": [
+  400,
+  {
+   "error": "action must be \"start\" or \"abandon\"",
+   "code": "action",
+   "vars": {}
+  }
+ ],
+ "309 PATCH /api/admin/matches/nothing admin {\"action\":\"start\"}": [
+  404,
+  {
+   "error": "Match not found",
+   "code": "matchMissing",
+   "vars": {}
+  }
+ ],
+ "310 GET /api/admin/jobs admin": [
+  200,
+  "dead,queue"
+ ],
+ "311 GET /api/admin/ai admin": [
+  200,
+  "breakers,caps,today"
+ ],
+ "312 GET /api/admin/audit admin": [
+  200,
+  "entries"
+ ],
+ "313 GET /api/admin/audit?before=abc admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "314 GET /api/admin/audit?before=3 admin": [
+  200,
+  "entries"
+ ],
+ "315 POST /api/admin/jobs/abc/retry admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "316 POST /api/admin/jobs/999999/retry admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "317 DELETE /api/admin/jobs/999999 admin": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "318 POST /api/matches/demo/simulate anyone {}": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "319 POST /api/matches/demo/simulate fan {}": [
+  403,
+  {
+   "error": "You do not have permission to do that",
+   "code": "forbidden",
+   "vars": {}
+  }
+ ],
+ "320 POST /api/matches/demo/simulate admin {\"count\":0}": [
+  400,
+  {
+   "error": "count must be 1-36",
+   "code": "countRange",
+   "vars": {}
+  }
+ ],
+ "321 POST /api/matches/demo/simulate admin {\"count\":37}": [
+  400,
+  {
+   "error": "count must be 1-36",
+   "code": "countRange",
+   "vars": {}
+  }
+ ],
+ "322 POST /api/matches/demo/simulate admin {\"count\":\"x\"}": [
+  400,
+  {
+   "error": "count must be 1-36",
+   "code": "countRange",
+   "vars": {}
+  }
+ ],
+ "323 POST /api/matches/demo/simulate admin {\"runs\":5}": [
+  400,
+  {
+   "error": "runs must be 0, 1, 2, 3, 4 or 6",
+   "code": "runsList",
+   "vars": {}
+  }
+ ],
+ "324 POST /api/matches/demo/simulate admin {\"runs\":\"4\"}": [
+  400,
+  {
+   "error": "runs must be 0, 1, 2, 3, 4 or 6",
+   "code": "runsList",
+   "vars": {}
+  }
+ ],
+ "325 POST /api/matches/demo/simulate admin {\"extraType\":\"x\"}": [
+  400,
+  {
+   "error": "Unknown extraType",
+   "code": "extraType",
+   "vars": {}
+  }
+ ],
+ "326 POST /api/matches/demo/simulate admin {\"count\":\"2\"}": [
+  200,
+  "balls"
+ ],
+ "327 POST /api/matches/demo/simulate admin {\"wicket\":\"yes\",\"count\":1}": [
+  200,
+  "balls"
+ ],
+ "328 POST /api/matches/demo/simulate admin": [
+  200,
+  "balls"
+ ],
+ "329 POST /api/matches/demo/events admin": [
+  409,
+  {
+   "error": "This match is simulated, not scored by hand",
+   "code": "simulated",
+   "vars": {}
+  }
+ ],
+ "330 POST /api/matches/demo/events admin {}": [
+  409,
+  {
+   "error": "This match is simulated, not scored by hand",
+   "code": "simulated",
+   "vars": {}
+  }
+ ],
+ "331 POST /api/matches/demo/events admin {\"expectedSeq\":\"1\"}": [
+  409,
+  {
+   "error": "This match is simulated, not scored by hand",
+   "code": "simulated",
+   "vars": {}
+  }
+ ],
+ "332 POST /api/matches/demo/events admin {\"expectedSeq\":1}": [
+  409,
+  {
+   "error": "This match is simulated, not scored by hand",
+   "code": "simulated",
+   "vars": {}
+  }
+ ],
+ "333 POST /api/matches/demo/corrections admin": [
+  409,
+  {
+   "error": "This match is simulated, not scored by hand",
+   "code": "simulated",
+   "vars": {}
+  }
+ ],
+ "334 POST /api/matches/demo/corrections admin {}": [
+  409,
+  {
+   "error": "This match is simulated, not scored by hand",
+   "code": "simulated",
+   "vars": {}
+  }
+ ],
+ "335 GET /api/moderation/reports anyone": [
+  401,
+  {
+   "error": "Authentication required",
+   "code": "authNeeded",
+   "vars": {}
+  }
+ ],
+ "336 GET /api/moderation/reports fan": [
+  403,
+  {
+   "error": "You do not have permission to do that",
+   "code": "forbidden",
+   "vars": {}
+  }
+ ],
+ "337 GET /api/moderation/reports mod": [
+  200,
+  "reports"
+ ],
+ "338 POST /api/moderation/reports/abc/dismiss mod": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "339 POST /api/moderation/reports/999999/dismiss mod": [
+  404,
+  {
+   "error": "Message not found",
+   "code": "messageMissing",
+   "vars": {}
+  }
+ ],
+ "340 POST /api/moderation/users/4/mute mod": [
+  400,
+  {
+   "error": "minutes must be from 1 to 10080",
+   "code": "muteRange",
+   "vars": {
+    "max": "10080"
+   }
+  }
+ ],
+ "341 POST /api/moderation/users/4/mute mod {}": [
+  400,
+  {
+   "error": "minutes must be from 1 to 10080",
+   "code": "muteRange",
+   "vars": {
+    "max": "10080"
+   }
+  }
+ ],
+ "342 POST /api/moderation/users/4/mute mod {\"minutes\":0}": [
+  400,
+  {
+   "error": "minutes must be from 1 to 10080",
+   "code": "muteRange",
+   "vars": {
+    "max": "10080"
+   }
+  }
+ ],
+ "343 POST /api/moderation/users/4/mute mod {\"minutes\":\"5\"}": [
+  400,
+  {
+   "error": "minutes must be from 1 to 10080",
+   "code": "muteRange",
+   "vars": {
+    "max": "10080"
+   }
+  }
+ ],
+ "344 POST /api/moderation/users/4/mute mod {\"minutes\":10081}": [
+  400,
+  {
+   "error": "minutes must be from 1 to 10080",
+   "code": "muteRange",
+   "vars": {
+    "max": "10080"
+   }
+  }
+ ],
+ "345 POST /api/moderation/users/4/mute mod {\"minutes\":5}": [
+  200,
+  "ok"
+ ],
+ "346 POST /api/moderation/users/999999/mute mod {}": [
+  404,
+  {
+   "error": "User not found",
+   "code": "userMissing",
+   "vars": {}
+  }
+ ],
+ "347 POST /api/moderation/users/6/mute mod {}": [
+  403,
+  {
+   "error": "Staff cannot be muted or banned here",
+   "code": "staffTarget",
+   "vars": {}
+  }
+ ],
+ "348 DELETE /api/moderation/users/4/mute mod": [
+  200,
+  "ok"
+ ],
+ "349 POST /api/moderation/users/4/ban mod": [
+  400,
+  {
+   "error": "hours must be from 1 to 168",
+   "code": "banRange",
+   "vars": {
+    "max": "168"
+   }
+  }
+ ],
+ "350 POST /api/moderation/users/4/ban mod {}": [
+  400,
+  {
+   "error": "hours must be from 1 to 168",
+   "code": "banRange",
+   "vars": {
+    "max": "168"
+   }
+  }
+ ],
+ "351 POST /api/moderation/users/4/ban mod {\"hours\":0}": [
+  400,
+  {
+   "error": "hours must be from 1 to 168",
+   "code": "banRange",
+   "vars": {
+    "max": "168"
+   }
+  }
+ ],
+ "352 POST /api/moderation/users/4/ban mod {\"hours\":169}": [
+  400,
+  {
+   "error": "hours must be from 1 to 168",
+   "code": "banRange",
+   "vars": {
+    "max": "168"
+   }
+  }
+ ],
+ "353 POST /api/moderation/users/4/ban mod {\"hours\":\"1\"}": [
+  400,
+  {
+   "error": "hours must be from 1 to 168",
+   "code": "banRange",
+   "vars": {
+    "max": "168"
+   }
+  }
+ ],
+ "354 POST /api/moderation/users/4/ban mod {\"hours\":1}": [
+  200,
+  "ok"
+ ],
+ "355 DELETE /api/moderation/users/4/ban mod": [
+  200,
+  "ok"
+ ],
+ "356 PUT /api/moderation/matches/demo/slow mod": [
+  400,
+  {
+   "error": "seconds must be from 0 to 300",
+   "code": "slowRange",
+   "vars": {
+    "max": "300"
+   }
+  }
+ ],
+ "357 PUT /api/moderation/matches/demo/slow mod {}": [
+  400,
+  {
+   "error": "seconds must be from 0 to 300",
+   "code": "slowRange",
+   "vars": {
+    "max": "300"
+   }
+  }
+ ],
+ "358 PUT /api/moderation/matches/demo/slow mod {\"seconds\":-1}": [
+  400,
+  {
+   "error": "seconds must be from 0 to 300",
+   "code": "slowRange",
+   "vars": {
+    "max": "300"
+   }
+  }
+ ],
+ "359 PUT /api/moderation/matches/demo/slow mod {\"seconds\":301}": [
+  400,
+  {
+   "error": "seconds must be from 0 to 300",
+   "code": "slowRange",
+   "vars": {
+    "max": "300"
+   }
+  }
+ ],
+ "360 PUT /api/moderation/matches/demo/slow mod {\"seconds\":\"5\"}": [
+  400,
+  {
+   "error": "seconds must be from 0 to 300",
+   "code": "slowRange",
+   "vars": {
+    "max": "300"
+   }
+  }
+ ],
+ "361 PUT /api/moderation/matches/demo/slow mod {\"seconds\":0}": [
+  200,
+  "ok"
+ ],
+ "362 PUT /api/moderation/matches/nothing/slow mod {}": [
+  404,
+  {
+   "error": "Match not found",
+   "code": "matchMissing",
+   "vars": {}
+  }
+ ],
+ "363 GET /api/nothing anyone": [
+  404,
+  {
+   "error": "Not found",
+   "code": "notFound",
+   "vars": {}
+  }
+ ],
+ "364 GET /api/health anyone": [
+  200,
+  "status"
+ ]
+}

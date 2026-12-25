@@ -1,8 +1,8 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { brotliDecompressSync, gunzipSync } from 'node:zlib';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { brotliCompressSync, brotliDecompressSync, gunzipSync, gzipSync } from 'node:zlib';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { freshDb, dropDb, sql } from '../helpers/db.js';
@@ -10,6 +10,11 @@ import { startServer, waitFor } from '../helpers/server.js';
 
 const dist = mkdtempSync(join(tmpdir(), 'krik-http-'));
 writeFileSync(join(dist, 'index.html'), '<!doctype html><html><head><title>t</title></head><body></body></html>');
+mkdirSync(join(dist, 'assets'));
+const script = 'console.log("hello");'.repeat(200);
+for (const [name, body] of [['app.js', script], ['app.js.br', brotliCompressSync(script)], ['app.js.gz', gzipSync(script)]]) {
+  writeFileSync(join(dist, 'assets', name), body);
+}
 const url = await freshDb('http');
 const server = await startServer(url, { SIM_ENABLED: 'false', CLIENT_DIST: dist });
 after(async () => {
@@ -123,4 +128,20 @@ test('identical reads at the same moment are shared, and a change drops them', a
   assert.deepEqual(await chat(), []);
   await server.call('/api/matches/demo/chat', { token: admin, body: { text: 'hello all' } });
   await waitFor(async () => (await chat()).length === 1, { timeout: 500, every: 20 });
+});
+
+test('built files go out as compressed at build time, and nothing else can be reached that way', async () => {
+  const unpack = { br: brotliDecompressSync, gzip: gunzipSync };
+  for (const encoding of ['br', 'gzip']) {
+    const res = await get('/assets/app.js', { 'accept-encoding': encoding });
+    assert.equal(res.headers['content-encoding'], encoding);
+    assert.match(res.headers['content-type'], /javascript/);
+    assert.match(res.headers['cache-control'], /immutable/);
+    assert.equal(res.headers['content-length'], String(res.raw.length), 'the file itself, not compressed on the way out');
+    assert.equal(unpack[encoding](res.raw).toString(), script);
+  }
+  assert.equal((await get('/assets/app.js')).raw.toString(), script);
+  for (const path of ['/assets/../index.html.br', '/assets/%2e%2e%2findex.html', '/assets/gone.js']) {
+    assert.notEqual((await get(path, { 'accept-encoding': 'br' })).headers['content-encoding'], 'br', path);
+  }
 });

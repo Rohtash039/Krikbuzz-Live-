@@ -1,5 +1,5 @@
 // Ball-by-ball commentary, grouped into overs, newest first.
-import { memo, useState } from 'react';
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Radio, Sparkles, Trophy } from 'lucide-react';
 import { ballLabel } from '../../../shared/scorecard.js';
 import { t, useLanguage } from '../i18n/index.js';
@@ -51,8 +51,25 @@ function Summary({ summary }) {
   );
 }
 
+const FIRST_OVERS = 6;
+const MORE_OVERS = 10;
+
+/** The button for older overs, which presses itself when it is scrolled into view. */
+function Older({ onMore }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) onMore(); }, { rootMargin: '400px' });
+    seen.observe(ref.current);
+    return () => seen.disconnect();
+  }, [onMore]);
+  return <button ref={ref} type="button" className="btn wide" onClick={onMore}>{t('feed.older')}</button>;
+}
+
 export function Feed({ state, balls, summaries, liveFrom }) {
   const [filter, setFilter] = useState('all');
+  const [shown, setShown] = useState(FIRST_OVERS);
+  // A new function after each step, so the observer looks again and can carry on.
+  const showMore = useCallback(() => setShown((n) => n + MORE_OVERS), [shown]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!state?.innings.length) {
     return <Empty Icon={Radio} title={t('feed.empty')}>{t('feed.emptyNote')}</Empty>;
   }
@@ -72,6 +89,13 @@ export function Feed({ state, balls, summaries, liveFrom }) {
   }).reverse();
 
   const nothing = sections.every((s) => !s.overs.length);
+  const total = sections.reduce((n, s) => n + s.overs.length, 0);
+  let room = shown;
+  const visible = sections.map((section) => {
+    const overs = section.overs.slice(0, room);
+    room -= overs.length;
+    return { ...section, overs };
+  });
 
   return (
     <div className="feed">
@@ -84,7 +108,7 @@ export function Feed({ state, balls, summaries, liveFrom }) {
       {state.result && <p className="result-card"><Trophy size={20} aria-hidden="true" /> {resultText(state)}</p>}
       {nothing && <Empty Icon={Radio} title={t(`feed.no${filter}`)}>{t('feed.willAppear')}</Empty>}
 
-      {sections.map(({ inn, overs, byOver, summary }) => (
+      {visible.map(({ inn, overs, byOver, summary }) => (
         <section key={inn.innings} aria-label={t('feed.inningsLabel', { team: inn.battingTeam, innings: inningsName(inn.innings) })}>
           {summary && <Summary summary={summary} />}
           {overs.map((over) => (
@@ -101,6 +125,7 @@ export function Feed({ state, balls, summaries, liveFrom }) {
           ))}
         </section>
       ))}
+      {total > shown && <Older onMore={showMore} />}
     </div>
   );
 }

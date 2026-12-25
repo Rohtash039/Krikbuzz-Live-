@@ -89,6 +89,7 @@
 .moment-badge { position: static; flex-direction: row; padding: .1rem .7rem; border-radius: 99px; }
 .moment-badge strong { font-size: .8rem; letter-spacing: .06em; text-shadow: none; }
 .moment-badge span { display: none; }
+.moment-word { width: min(92%, 400px); overflow: visible; font-size: 84px; font-weight: 900; font-style: italic; letter-spacing: -.03em; fill: #fff; filter: drop-shadow(0 6px 15px #0008); animation: slam .4s var(--ease); }
 .moment-four { background: linear-gradient(120deg, #1d4ed8f2, #0369a1f2); }
 .moment-six { background: linear-gradient(120deg, #6d28d9f2, #a21cafee); }
 .moment-w { background: linear-gradient(120deg, #9f1239f5, #be123cf2); }

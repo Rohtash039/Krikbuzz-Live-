@@ -42,7 +42,11 @@ function Moment({ ball, liveFrom, badge = false }) {
   if (!shown) return null;
   return (
     <div key={shown.seq} className={`moment moment-${shown.kind}${badge ? ' moment-badge' : ''}`} aria-hidden="true">
-      <strong>{shown.title}</strong>
+      {/* The big word is SVG: it is decoration, and as page text a burst during loading was counted
+          as the largest content painted, seconds after the page had appeared. */}
+      {badge ? <strong>{shown.title}</strong> : (
+        <svg className="moment-word" viewBox="0 0 400 96"><text x="200" y="76" textAnchor="middle">{shown.title}</text></svg>
+      )}
       <span>{shown.detail}</span>
     </div>
   );

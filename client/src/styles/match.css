@@ -103,6 +103,8 @@ tr.notout th small { color: var(--accent); }
 .estimate-bar span { border-radius: 4px; min-width: 4px; }
 .estimate-key { display: flex; justify-content: space-between; font-size: .86rem; margin: 0; }
 .estimate .hint { margin: .2rem 0 0; }
+/* The note wraps to two lines on a phone once the web font arrives: hold the room from the start. */
+@media (max-width: 480px) { .estimate .hint { min-height: 3em; } }
 .bars { display: grid; gap: .55rem; margin: .4rem 0 .8rem; }
 .bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .5rem; align-items: baseline; }
 .bars-name { font-weight: 600; font-size: .86rem; overflow-wrap: anywhere; }

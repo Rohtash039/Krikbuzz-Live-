@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import {
   ChartColumn, ClipboardList, MessagesSquare, Radio, RefreshCw, Sparkles, Target, WifiOff,
 } from 'lucide-react';
@@ -12,7 +12,6 @@ import { Frame } from '../components/Frame.jsx';
 import { Hero, MiniScore } from '../components/Hero.jsx';
 import { Feed } from '../components/Feed.jsx';
 import { Scorecard } from '../components/Scorecard.jsx';
-import { Insights } from '../components/Insights.jsx';
 import { Predict } from '../components/Predict.jsx';
 import { FinishedBoard } from '../components/FinishedBoard.jsx';
 import { Chat } from '../components/Chat.jsx';
@@ -22,6 +21,9 @@ import { Crest, Empty, Tabs } from '../components/ui.jsx';
 import { NotFound } from './NotFound.jsx';
 import { locale, t } from '../i18n/index.js';
 import { pageTitle } from '../lib/title.js';
+
+// Charts are only fetched by those who open the Stats tab.
+const Insights = lazy(() => import('../components/Insights.jsx').then((m) => ({ default: m.Insights })));
 
 const MATCH_TABS = [{ id: 'live', Icon: Radio }, { id: 'scorecard', Icon: ClipboardList }, { id: 'stats', Icon: ChartColumn }];
 const FAN_TABS = [{ id: 'predict', Icon: Target }, { id: 'chat', Icon: MessagesSquare }, { id: 'ask', Icon: Sparkles }];
@@ -112,7 +114,9 @@ export function MatchPage({ id }) {
     if (tab === 'stats') {
       return (
         <>
-          <Insights state={match.state} balls={match.balls} />
+          <Suspense fallback={<div className="skeleton" role="status" aria-label={t('common.loading')}><div className="bone" /></div>}>
+            <Insights state={match.state} balls={match.balls} />
+          </Suspense>
           {info && !playing && <FinishedBoard />}
         </>
       );

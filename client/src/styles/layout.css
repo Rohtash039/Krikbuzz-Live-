@@ -28,6 +28,8 @@
 
 .layout { max-width: 1240px; margin: 0 auto; padding: .75rem .75rem calc(88px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
 .layout:focus { outline: none; }
+/* Tall from the start: the footer begins below the fold instead of jumping there. */
+main.layout, main.page { min-height: 100vh; min-height: 100dvh; }
 .primary { min-width: 0; }
 
 .tabs { display: flex; gap: 4px; padding: 4px; margin: 1rem 0 .75rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; }
@@ -67,4 +69,6 @@
 /* Narrow phones keep the logo mark and drop the wordmark. */
 @media (max-width: 440px) { .brand span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .topbar-in { gap: .35rem; padding: 0 .6rem; } }
 
-.appbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; padding: .4rem .75rem; background: var(--raised); border-bottom: 1px solid var(--line-strong); font-size: .85rem; }
+/* Laid over the page: appearing must not push what is being read. */
+.appbar { position: fixed; z-index: 35; left: .5rem; right: .5rem; bottom: calc(76px + env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem; padding: .5rem .75rem; background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: var(--shadow); font-size: .85rem; }
+@media (min-width: 800px) { .appbar { bottom: 1rem; max-width: 640px; margin-inline: auto; } }

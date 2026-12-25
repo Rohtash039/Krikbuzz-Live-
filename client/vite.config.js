@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { brandPlugin } from './brand-plugin.js';
+import { compressPlugin } from './compress-plugin.js';
 import { resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -17,7 +18,7 @@ const precache = () => ({
   name: 'precache',
   closeBundle() {
     const assets = fs.readdirSync(`${outDir}/assets`)
-      .filter((f) => !f.endsWith('.woff2') || f.startsWith('inter-latin-'))
+      .filter((f) => (!f.endsWith('.woff2') || f.startsWith('inter-latin-')) && !/\.(br|gz)$/.test(f))
       .filter((f) => !/^(AdminPage|ScorePage|ModeratePage)-/.test(f)) // only staff open these
       .map((f) => `/assets/${f}`);
     const file = `${outDir}/sw.js`;
@@ -30,7 +31,7 @@ const precache = () => ({
 
 export default defineConfig({
   root,
-  plugins: [react(), brandPlugin(brand), precache()],
+  plugins: [react(), brandPlugin(brand), precache(), compressPlugin()],
   resolve: {
     alias: process.env.BRAND_FILE ? [{ find: /^.*shared\/brand\.js$/, replacement: brandFile }] : [],
   },

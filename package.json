@@ -22,6 +22,7 @@
     "leaderboard:verify": "node --env-file-if-exists=.env scripts/leaderboard.js verify",
     "leaderboard:rebuild": "node --env-file-if-exists=.env scripts/leaderboard.js rebuild",
     "icons": "node scripts/make-icons.js",
+    "perf": "node scripts/perf.js",
     "admin:reset": "node --env-file-if-exists=.env scripts/reset-admin.js",
     "llm:limits": "node --env-file-if-exists=.env scripts/llm-limits.js",
     "coverage": "node --env-file-if-exists=.env scripts/coverage.js",

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import compression from 'compression';
@@ -30,6 +30,7 @@ import { initPush } from './push.js';
 import { enqueue } from './core/jobs.js';
 import { startWorkers } from './workers.js';
 import { MOUNTS } from './routes/index.js';
+import { packedAssets, ASSET_CACHE } from './assets.js';
 import { describeApi } from './openapi.js';
 import { log, report, safeError, frames } from './log.js';
 import { requests, mountOps } from './ops.js';
@@ -138,10 +139,11 @@ function serveWeb() {
   const dist = config.clientDist ? resolve(config.clientDist) : fileURLToPath(new URL('../../client/dist', import.meta.url));
   if (!existsSync(dist)) return;
   // The page itself is served below, with its canonical address written in.
+  if (existsSync(join(dist, 'assets'))) app.use('/assets', packedAssets(dist));
   app.use(express.static(dist, {
     index: false,
     setHeaders: (res, file) => {
-      res.set('Cache-Control', file.includes('assets') ? 'public, max-age=31536000, immutable' : 'no-cache');
+      res.set('Cache-Control', file.includes('assets') ? ASSET_CACHE : 'no-cache');
     },
   }));
   // A script from an older build is gone: say so, rather than answer with the page.

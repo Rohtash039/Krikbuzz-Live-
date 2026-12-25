@@ -23,5 +23,5 @@ export default [
     rules: { 'react-hooks/rules-of-hooks': 'error', 'react-hooks/exhaustive-deps': 'warn' },
   },
   { files: ['client/public/sw.js'], languageOptions: { globals: { ...globals.serviceworker } } },
-  { files: ['tests/ui/**/*.js'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
+  { files: ['tests/ui/**/*.js', 'scripts/perf.js'], languageOptions: { globals: { ...globals.node, ...globals.browser } } },
 ];

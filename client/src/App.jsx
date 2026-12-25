@@ -9,20 +9,24 @@ import { usePath } from './lib/router.jsx';
 import { useEmailLink } from './lib/emailLink.js';
 import { t, useLanguage } from './i18n/index.js';
 import { useSession, useToasts } from './lib/hooks.js';
-import { AuthDialog } from './components/AuthDialog.jsx';
-import { AccountDialog } from './components/AccountDialog.jsx';
+import { LazyDialog } from './components/LazyDialog.jsx';
 import { Toasts } from './components/ui.jsx';
 import { LoadError } from './components/LoadError.jsx';
 import { MatchPage } from './pages/MatchPage.jsx';
-import { MatchesPage } from './pages/MatchesPage.jsx';
 import { NotFound } from './pages/NotFound.jsx';
-import { TeamPage } from './pages/TeamPage.jsx';
-import { PlayerPage } from './pages/PlayerPage.jsx';
-import { TournamentsPage, TournamentPage } from './pages/TournamentsPage.jsx';
-import { ProfilePage } from './pages/ProfilePage.jsx';
-import { LeaguesPage, LeaguePage } from './pages/LeaguesPage.jsx';
 
-// Only admins need this, so fans never download it.
+// The match page is what most visits are for. Everything else is fetched when it is opened.
+const AuthDialog = lazy(() => import('./components/AuthDialog.jsx').then((m) => ({ default: m.AuthDialog })));
+const AccountDialog = lazy(() => import('./components/AccountDialog.jsx').then((m) => ({ default: m.AccountDialog })));
+const MatchesPage = lazy(() => import('./pages/MatchesPage.jsx').then((m) => ({ default: m.MatchesPage })));
+const TeamPage = lazy(() => import('./pages/TeamPage.jsx').then((m) => ({ default: m.TeamPage })));
+const PlayerPage = lazy(() => import('./pages/PlayerPage.jsx').then((m) => ({ default: m.PlayerPage })));
+const TournamentsPage = lazy(() => import('./pages/TournamentsPage.jsx').then((m) => ({ default: m.TournamentsPage })));
+const TournamentPage = lazy(() => import('./pages/TournamentsPage.jsx').then((m) => ({ default: m.TournamentPage })));
+const ProfilePage = lazy(() => import('./pages/ProfilePage.jsx').then((m) => ({ default: m.ProfilePage })));
+const LeaguesPage = lazy(() => import('./pages/LeaguesPage.jsx').then((m) => ({ default: m.LeaguesPage })));
+const LeaguePage = lazy(() => import('./pages/LeaguesPage.jsx').then((m) => ({ default: m.LeaguePage })));
+// Staff pages.
 const PrivacyPage = lazy(() => import('./pages/LegalPage.jsx').then((m) => ({ default: m.PrivacyPage })));
 const TermsPage = lazy(() => import('./pages/LegalPage.jsx').then((m) => ({ default: m.TermsPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage.jsx').then((m) => ({ default: m.AdminPage })));
@@ -93,9 +97,13 @@ export function App() {
         </LoadError>
       </MatchId.Provider>
       <Toasts toasts={toasts} />
-      <AuthDialog open={authOpen} resetToken={link?.kind === 'reset' ? link.token : null} onClose={() => setAuthOpen(false)}
-        onSession={(s) => notify(t('toast.welcome', { name: s.user.name }), 'good')} />
-      <AccountDialog open={accountOpen} session={session} onClose={() => setAccountOpen(false)} notify={notify} />
+      <LazyDialog open={authOpen} onFail={(message) => notify(message, 'bad')}>
+        <AuthDialog open={authOpen} resetToken={link?.kind === 'reset' ? link.token : null} onClose={() => setAuthOpen(false)}
+          onSession={(s) => notify(t('toast.welcome', { name: s.user.name }), 'good')} />
+      </LazyDialog>
+      <LazyDialog open={accountOpen} onFail={(message) => notify(message, 'bad')}>
+        <AccountDialog open={accountOpen} session={session} onClose={() => setAccountOpen(false)} notify={notify} />
+      </LazyDialog>
     </AppContext.Provider>
   );
 }

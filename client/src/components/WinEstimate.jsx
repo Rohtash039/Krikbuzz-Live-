@@ -36,7 +36,7 @@ export function WinEstimate({ state }) {
         {a && <span style={{ flexGrow: 100 - x, background: team(b.team).color }} />}
       </div>
       <p className="estimate-key" translate="no">
-        {words ? <><span>{words.a} <strong>{words.x}%</strong></span><span><strong>{words.y}%</strong> {words.b}</span></> : ' '}
+        {words ? <><span>{words.a} <strong>{words.x}%</strong></span><span><strong>{words.y}%</strong> {words.b}</span></> : '\u00a0'}
       </p>
       <p className="hint">{t('win.note')}</p>
     </div>

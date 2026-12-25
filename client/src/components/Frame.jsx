@@ -11,14 +11,11 @@ export function Frame({ status = undefined, subtitle = undefined, banner = undef
       <Header status={status} subtitle={subtitle} />
       <AppBanners />
       {banner}
-      <main id="main" className={className} tabIndex={-1}>
-        {children}
-        {/* Inside the main area, so the phone's bottom bar never covers it. */}
-        <nav className="foot" aria-label={t('legal.about')}>
-          <Link to="/terms">{t('legal.terms')}</Link>
-          <Link to="/privacy">{t('legal.privacy')}</Link>
-        </nav>
-      </main>
+      <main id="main" className={className} tabIndex={-1}>{children}</main>
+      <footer className="foot">
+        <Link to="/terms">{t('legal.terms')}</Link>
+        <Link to="/privacy">{t('legal.privacy')}</Link>
+      </footer>
     </>
   );
 }

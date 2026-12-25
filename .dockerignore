@@ -5,3 +5,4 @@ client/dist
 client/dist-test
 test-results
 playwright-report
+client/dist-perf

@@ -660,8 +660,8 @@ export default {
   'offline.updated': 'Last updated {time}.',
   // Server errors by code: the English is the server's own wording.
   ...Object.fromEntries(Object.entries(ERRORS).map(([code, message]) => [`error.${code}`, message])),
-  'legal.about': 'Terms and privacy',
   'legal.terms': 'Terms of use',
   'legal.privacy': 'Privacy policy',
   'legal.draft': 'Draft. A lawyer has not reviewed this yet, and the parts in [brackets] are not filled in.',
+  'feed.older': 'Show earlier overs',
 };

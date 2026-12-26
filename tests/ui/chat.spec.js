@@ -67,3 +67,28 @@ test('reply, react, report, block and delete, seen on both screens', async ({ br
   await ben.context().close();
   await boss.context().close();
 });
+
+test('a new match opens with an empty chat, without a reload', async ({ browser, request }) => {
+  const asha = await fan(browser, 'Asha');
+  const before = `before the new match ${Date.now() % 100000}`;
+  await send(asha, before);
+  await actions(asha, 'Asha', before);
+  await asha.getByRole('button', { name: 'Reply' }).click(); // left half done as the match ends
+
+  const { token } = await (await request.post('/api/auth/login', { data: ADMIN })).json();
+  const bowl = async (count) => (await (await request.post('/api/matches/demo/simulate',
+    { headers: { Authorization: `Bearer ${token}` }, data: { count } })).json()).balls;
+  const [first] = await bowl(1);
+  let { run } = first;
+  for (let i = 0; i < 30 && run === first.run; i++) run = (await bowl(36)).at(-1).run;
+  expect(run).toBe(first.run + 1);
+
+  await expect(log(asha).getByText(before)).toHaveCount(0);
+  await expect(asha.getByText('Replying to Asha')).toHaveCount(0);
+  await send(asha, `first of the new match ${run}`);
+  await asha.reload();
+  await asha.getByRole('tab', { name: 'Chat' }).click();
+  await expect(log(asha).getByText(`first of the new match ${run}`)).toBeVisible();
+  await expect(log(asha).getByText(before)).toHaveCount(0);
+  await asha.context().close();
+});

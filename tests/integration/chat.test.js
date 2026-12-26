@@ -179,3 +179,25 @@ test('a mute is in the fan\'s own export', async () => {
   await as(mod)('POST', `/api/moderation/users/${me.id}/mute`, { minutes: 5 });
   assert.ok((await as(me)('GET', '/api/me/export')).body.account.mutedUntil);
 });
+
+test('each match starts with an empty chat, and the old messages stay on record', async () => {
+  const [asha, ben, boss] = [await fan('Asha'), await fan('Ben'), await fan('Boss', 'admin')];
+  const old = await sent(asha, 'that was some finish');
+  assert.equal(old.run, 1);
+
+  let run = 1;
+  for (let i = 0; i < 30 && run === 1; i++) run = (await as(boss)('POST', '/api/matches/demo/simulate', { count: 36 })).body.balls.at(-1).run;
+  assert.equal(run, 2, 'the next match has started');
+
+  assert.deepEqual(await history(), { messages: [], more: false, slowSeconds: 0 });
+  assert.deepEqual((await history(asha, `?before=${old.id + 1}`)).messages, [], 'nor by paging back');
+  assert.deepEqual((await as(asha)('GET', '/api/matches/demo/catch-up')).body.messages, []);
+  assert.equal((await say(ben, 'replying to last game', { replyTo: old.id })).status, 404);
+
+  const fresh = await sent(ben, 'new game');
+  assert.equal(fresh.run, 2);
+  assert.deepEqual((await history()).messages.map((m) => [m.id, m.run]), [[fresh.id, 2]]);
+  // Still there for the record, and still reportable by someone who was reading it as the match turned over.
+  assert.equal((await as(ben)('POST', `${chat}/${old.id}/report`, { reason: 'spam' })).status, 201);
+  assert.equal((await sql(url, 'SELECT run FROM chat WHERE id = $1', [old.id]))[0].run, 1);
+});

@@ -1,7 +1,7 @@
 // Snapshot over HTTP, then a socket from that sequence number. On any drop the socket
 // reconnects with the last seq it saw, so no ball is ever skipped. Only a match that is
 // being played gets a socket.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { applyEvent, outcomeOf } from '../../shared/scorecard.js';
 import { useMatchApi } from './lib/match.js';
 
@@ -221,7 +221,11 @@ export function useMatch(id) {
     (d.chat.some((m) => m.id === message.id) ? d : { ...d, chat: [...d.chat, message].slice(-(CHAT + d.older)) })), []);
   const changeChat = useCallback((messageId, change) => setData((d) =>
     ({ ...d, chat: d.chat.map((m) => (m.id === messageId ? { ...m, ...change } : m)) })), []);
-  const oldest = data.chat[0]?.id;
+  // Each match has its own chat. Lines from the one before are dropped from view as soon as the
+  // next begins, without waiting for the history to be asked for again.
+  const run = data.state?.run;
+  const chat = useMemo(() => (run === undefined ? data.chat : data.chat.filter((m) => m.run === run)), [data.chat, run]);
+  const oldest = chat[0]?.id;
   const olderChat = useCallback(async () => {
     const before = oldest;
     if (!before) return;
@@ -230,6 +234,6 @@ export function useMatch(id) {
   }, [oldest, matchApi]);
 
   return {
-    ...data, status, retry: () => { setStatus('loading'); setAttempt((n) => n + 1); }, addChat, changeChat, olderChat,
+    ...data, chat, moreChat: data.moreChat && chat.length === data.chat.length, status, retry: () => { setStatus('loading'); setAttempt((n) => n + 1); }, addChat, changeChat, olderChat,
   };
 }

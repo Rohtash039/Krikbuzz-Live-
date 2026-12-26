@@ -14,7 +14,7 @@ fictional.
   every missed ball, in order.
 - **Predictions:** the runs of the next over (0-5, 6-10, 11+): 10 points exact, 3 next door. Boards
   by match, week and all time; accuracy, streaks, badges; private leagues. Points only, no money.
-- **Chat:** replies, reactions, report, block, delete your own. Moderators get a queue with delete,
+- **Chat:** a fresh room for each match, replies, reactions, report, block, delete your own. Moderators get a queue with delete,
   mute, short bans and slow mode.
 - **AI:** commentary for every ball, innings summaries, and answers that come only from stored data.
 - **Alerts:** wickets, innings break, result and match start, by team, with quiet hours.

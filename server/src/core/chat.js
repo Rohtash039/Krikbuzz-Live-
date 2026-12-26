@@ -6,15 +6,17 @@ import { enqueue } from './jobs.js';
 export const STAFF = ['moderator', 'admin'];
 const PAGE = 50;
 const QUOTE = 80;
+/** The match being played on a channel: its chat is the only one shown or replied to. */
+const currentRun = (param) => `(SELECT run FROM matches WHERE id = ${param})`;
 
 /**
- * A page of messages, oldest first. A removed message is left out, quotes of it too, and for
+ * A page of the current match's messages, oldest first. A removed message is left out, quotes of it too, and for
  * a signed-in viewer so is everything from people they have blocked.
  */
 /** @param {any} matchId @param {{ before?: number | null, viewerId?: number | null }} [options] */
 export async function chatPage(matchId, { before = null, viewerId = null } = {}) {
   const { rows } = await query(
-    `SELECT c.id, c.user_id AS "userId", c.name, c.text, c.created_at AS "createdAt",
+    `SELECT c.id, c.run, c.user_id AS "userId", c.name, c.text, c.created_at AS "createdAt",
             CASE WHEN r.id IS NOT NULL AND r.removed_at IS NULL
                       AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $3 AND b.blocked_id = r.user_id)
                  THEN jsonb_build_object('id', r.id, 'userId', r.user_id, 'name', r.name, 'text', left(r.text, ${QUOTE}))
@@ -24,7 +26,7 @@ export async function chatPage(matchId, { before = null, viewerId = null } = {})
                      '{}') AS reactions,
             ARRAY(SELECT reaction FROM chat_reactions x WHERE x.message_id = c.id AND x.user_id = $3) AS mine
        FROM chat c LEFT JOIN chat r ON r.id = c.reply_to
-      WHERE c.match_id = $1 AND c.removed_at IS NULL AND ($2::int IS NULL OR c.id < $2)
+      WHERE c.match_id = $1 AND c.run = ${currentRun('$1')} AND c.removed_at IS NULL AND ($2::int IS NULL OR c.id < $2)
         AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.blocker_id = $3 AND b.blocked_id = c.user_id)
       ORDER BY c.id DESC LIMIT ${PAGE + 1}`,
     [matchId, before, viewerId]);
@@ -62,13 +64,13 @@ export function addMessage({ matchId, user, text, replyTo, needsCheck }) {
     if (replyTo !== null) {
       const { rows: [parent] } = await client.query(
         `SELECT id, user_id AS "userId", name, left(text, ${QUOTE}) AS text FROM chat
-          WHERE id = $1 AND match_id = $2 AND removed_at IS NULL`, [replyTo, matchId]);
+          WHERE id = $1 AND match_id = $2 AND run = ${currentRun('$2')} AND removed_at IS NULL`, [replyTo, matchId]);
       if (!parent) throw new HttpError(404, 'The message you are replying to is gone');
       quote = parent;
     }
     const { rows: [message] } = await client.query(
-      `INSERT INTO chat (match_id, user_id, name, text, reply_to) VALUES ($1, $2, $3, $4, $5)
-       RETURNING id, user_id AS "userId", name, text, created_at AS "createdAt"`,
+      `INSERT INTO chat (match_id, user_id, name, text, reply_to, run) VALUES ($1, $2, $3, $4, $5, ${currentRun('$1')})
+       RETURNING id, run, user_id AS "userId", name, text, created_at AS "createdAt"`,
       [matchId, user.id, user.name, text, quote?.id ?? null]);
     if (needsCheck) await enqueue('moderate', { id: message.id }, { db: client });
     return { ...message, replyTo: quote, reactions: {}, mine: [] };

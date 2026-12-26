@@ -84,7 +84,7 @@ function Arrivals({ messages, mine }) {
   return <p className="sr-only" role="status">{said}</p>;
 }
 
-export function Chat({ messages: all, more, slowSeconds, session, onLogin, onSent, onOlder, onChange }) {
+export function Chat({ messages: all, run, more, slowSeconds, session, onLogin, onSent, onOlder, onChange }) {
   const matchApi = useMatchApi();
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -107,6 +107,14 @@ export function Chat({ messages: all, more, slowSeconds, session, onLogin, onSen
     pinned.current = true;
     setUnread(false);
   };
+
+  // A new match: nothing picked out in the last one's chat carries over. A half-typed line stays.
+  useLayoutEffect(() => {
+    setReplying(null);
+    setOpen(null);
+    setUnread(false);
+    pinned.current = true;
+  }, [run]);
 
   useLayoutEffect(() => {
     const last = messages.at(-1)?.id;

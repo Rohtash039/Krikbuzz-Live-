@@ -133,7 +133,7 @@ function chatOf(req, viewerId, before = null) {
     ...(await chatPage(req.match.id, { before, viewerId })),
     slowSeconds: await slowSecondsOf(req.match.id),
   });
-  return viewerId || before ? load() : reads(`chat:${req.match.id}:`, load);
+  return viewerId || before ? load() : reads(`chat:${req.match.id}:${req.match.state?.run}`, load);
 }
 
 const perViewer = (viewerId) => (viewerId ? 'private, no-cache' : LIVE);

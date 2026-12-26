@@ -129,7 +129,7 @@ export function MatchPage({ id }) {
     }
     if (tab === 'chat') {
       return (
-        <Chat messages={match.chat} more={match.moreChat} slowSeconds={match.slowSeconds} session={session} onLogin={login}
+        <Chat messages={match.chat} run={match.state?.run} more={match.moreChat} slowSeconds={match.slowSeconds} session={session} onLogin={login}
           onSent={match.addChat} onOlder={match.olderChat} onChange={match.changeChat} />
       );
     }

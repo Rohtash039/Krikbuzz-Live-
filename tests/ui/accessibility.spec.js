@@ -37,14 +37,10 @@ for (const [language, width] of [['en', 375], ['hi', 375], ['en', 1440]]) {
     await settled(page);
     await check(page, 'visitor /', found);
     await page.getByRole('banner').locator('button.btn-primary').click(); // log in
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await check(page, 'login dialog', found);
-    await page.getByRole('dialog').getByRole('button', { name: language === 'en' ? 'Sign up' : 'साइन अप' }).first().click();
-    await check(page, 'signup dialog', found);
-    await page.keyboard.press('Escape');
-
-    await page.goto('/login');
+    await expect(page).toHaveURL(/\/login$/);
     await check(page, 'login page', found);
+    await page.getByRole('main').getByRole('button', { name: language === 'en' ? 'Sign up' : 'साइन अप' }).first().click();
+    await check(page, 'signup page', found);
     await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
     for (const path of pages) {
       await page.goto(path);

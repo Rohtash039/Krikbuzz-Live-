@@ -47,7 +47,7 @@ test('a reset link sets a new password that then works', async ({ page, request 
   await expect(page.getByText('Password changed. Log in with the new one.')).toBeVisible();
   await page.getByLabel('Email').fill(account.email);
   await page.getByLabel('Password', { exact: true }).fill('brand-new-pass');
-  await page.getByRole('dialog').locator('button[type=submit]').click();
+  await page.getByRole('main').locator('button[type=submit]').click();
   await expect(page.getByRole('button', { name: 'Account: Ravi' })).toBeVisible();
 });
 

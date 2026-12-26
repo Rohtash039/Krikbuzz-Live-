@@ -15,14 +15,15 @@ test('sign up, predict the next over, and get the points when it is bowled', asy
   await bowl(request, { count: 2 });
   await page.goto('/');
   await page.getByRole('banner').getByRole('button', { name: 'Log in' }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Sign up' }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  const form = page.getByRole('main');
+  await form.getByRole('button', { name: 'Sign up' }).first().click();
   const name = `Kiran ${Date.now() % 100000}`;
-  await dialog.getByLabel('Name').fill(name);
-  await dialog.getByLabel('Email').fill(`flow-${Date.now()}@krik.dev`);
-  await dialog.getByLabel('Password', { exact: true }).fill('secret123');
-  await dialog.locator('form').getByRole('button', { name: /Create/ }).click();
-  await expect(dialog).toBeHidden();
+  await form.getByLabel('Name').fill(name);
+  await form.getByLabel('Email').fill(`flow-${Date.now()}@krik.dev`);
+  await form.getByLabel('Password', { exact: true }).fill('secret123');
+  await form.locator('form').getByRole('button', { name: /Create/ }).click();
+  await expect(page).toHaveURL(/\/$/);
 
   await page.getByRole('tab', { name: 'Predict' }).click();
   await page.getByRole('button', { name: '0-5' }).first().click();

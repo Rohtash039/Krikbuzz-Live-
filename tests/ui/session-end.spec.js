@@ -176,22 +176,6 @@ async function signUpHere(page) {
   await expect(account(page)).toBeVisible();
 }
 
-test('a visitor can carry on without signing in, and is not asked again', async ({ context, page }) => {
-  await page.goto('/'); // a first visit is never stopped
-  await expect(page).toHaveURL(`${BASE}/`);
-  await signUp(page);
-  await page.close();
-
-  const back = await context.newPage();
-  await back.goto('/matches');
-  await expectLogin(back);
-  await back.getByRole('button', { name: 'Continue without signing in' }).click();
-  await expect(back).toHaveURL(`${BASE}/`);
-  await back.reload();
-  await expect(banner(back).getByRole('button', { name: 'Log in' })).toBeVisible();
-  await expect(back).toHaveURL(`${BASE}/`);
-});
-
 test('without a network nobody is sent to log in', async ({ context, page }) => {
   await signUp(page);
   await page.close();

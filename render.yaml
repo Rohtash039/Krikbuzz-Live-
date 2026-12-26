@@ -2,7 +2,7 @@ services:
   - type: web
     name: krikbuzz-live
     runtime: node
-    branch: production
+    branch: main
     plan: free
     region: singapore
     buildCommand: npm ci --include=dev && npm run build
@@ -39,6 +39,13 @@ services:
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
+        sync: false
+      # Optional. Needed for Google Sign-In ("Continue with Google").
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: APP_URL
         sync: false
       - key: LLM_FALLBACK_API_KEY
         sync: false

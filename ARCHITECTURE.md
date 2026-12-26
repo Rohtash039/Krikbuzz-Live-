@@ -1,182 +1,434 @@
 # Krikbuzz Live — Architecture
 
-This document describes the system architecture, data model, real-time protocol, security model, and key engineering trade-offs of **Krikbuzz Live**.
+How Krikbuzz Live meets its requirements: the system design, the data model and the trade-offs.
 
 - **Live deployment:** <https://krikbuzz-live-4hyv.onrender.com>
 - **Repository:** <https://github.com/Rohtash039/Krikbuzz-Live-.git>
 
+## Contents
+
+1. [Requirements coverage](#1-requirements-coverage)
+2. [System architecture](#2-system-architecture)
+3. [Live ball delivery](#3-live-ball-delivery)
+4. [Predictions and leaderboard](#4-predictions-and-leaderboard)
+5. [Fan chat and moderation](#5-fan-chat-and-moderation)
+6. [AI layer](#6-ai-layer)
+7. [Authentication and security](#7-authentication-and-security)
+8. [Data model](#8-data-model)
+9. [Code layout](#9-code-layout)
+10. [Trade-offs](#10-trade-offs)
+11. [Scaling: what breaks first at 100,000 fans](#11-scaling-what-breaks-first-at-100000-fans)
+12. [Testing](#12-testing)
+13. [Known limitations](#13-known-limitations)
+
 ---
 
-## 1. High-Level System Architecture
+## 1. Requirements coverage
 
-Krikbuzz Live runs as a single-origin Node.js application (Express 5 + `ws`) serving the compiled React 19 SPA (`client/dist`), REST API (`/api/*`), and WebSocket endpoint (`/ws`). The process can run combined (`ROLE=all`, the default on Render) or split horizontally into `ROLE=web` and `ROLE=worker` processes coordinated through PostgreSQL and Redis.
+Test paths are under `tests/`. "Built" means implemented and covered by the named test.
+
+### Mandatory
+
+| ID | Requirement | How it is met | Code | Tests | State |
+|---|---|---|---|---|---|
+| M1 | Sign up and log in; `fan` and `admin` roles enforced on the server | Server-side sessions behind short-lived tokens; the role is looked up on the server (cached for up to 25 s), never taken from the client | `server/src/auth.js`, `server/src/staff.js` | `integration/sessions.test.js`, `integration/roles.test.js` | Built |
+| M2 | Every delivery stored with a sequence number; runs, wickets, overs (legal balls only), run rate | Append-only `balls` log keyed by `(match_id, seq)`; one pure reducer computes the scorecard for server and browser | `server/src/sim/writer.js`, `shared/scorecard.js` | `unit/scorecard.test.js`, `unit/cricket.test.js` | Built |
+| M3 | Fan-out within 1 s; reconnect gets every missed ball in order, then live ones | WebSocket rooms; `?since=<seq>` queues the backlog and joins the room in one synchronous step | `server/src/realtime/hub.js`, `client/src/useMatch.js` | `integration/sockets.test.js`, `load/fifty-clients.js` | Built. The 1 s figure is measured locally, not on the live link |
+| M4 | Predict the next over's bucket; lock at over start; one per fan per over; 10 / 3 points; live leaderboard | Row locks plus a unique key; scored in the same transaction as the over's last ball | `server/src/core/predictions.js` | `integration/social.test.js`, `integration/leaderboard.test.js` | Built ([scoring note](#4-predictions-and-leaderboard)) |
+| M5 | Realtime chat; 5 messages per 10 s; AI moderation blocks abuse with 422 | Sliding-window limit, local rules, then a model check | `server/src/core/chat.js`, `server/src/ai/moderation.js` | `integration/chat.test.js`, `integration/moderation.test.js` | Built |
+| M6a | One line of AI commentary for every ball, from ball data only, never blocking the feed | The model writes templates per outcome in advance; code fills in the names during the ball write; a live line replaces it for wickets | `server/src/ai/commentary.js`, `server/src/ai/validator.js` | `unit/commentary.test.js`, `integration/commentary.test.js` | Built. A ball gets a hand-written line when no checked AI template is free |
+| M6b | "Ask the match" from stored data; no invented numbers; refuses the unanswerable | Code computes and words every answer | `server/src/ai/ask/` | `unit/ask.test.js`, `integration/ask-llm.test.js` | Built |
+| M7 | Responsive mobile UI; loading, empty and error states; keyboard and screen-reader basics | Layout from 375 px up; explicit states; labelled controls | `client/src/` | `ui/layout.spec.js`, `ui/accessibility.spec.js` | Built. Not tried with a real screen reader |
+
+### Good to have and bonus
+
+| Item | How it is met | Code | Tests | State |
+|---|---|---|---|---|
+| G1: two instances with Redis pub/sub | Balls, chat, boards and sign-outs are published to Redis | `server/src/realtime/bus.js` | `load/two-instances.js` | Built; the live deployment runs one instance |
+| G2: innings summary with 3 highlights | Code picks the highlights; the model may only reword them | `server/src/ai/summary.js` | `integration/summaries.test.js` | Built |
+| Push notifications for wickets | Web Push (VAPID) through the job queue | `server/src/core/notify.js`, `server/src/push.js` | `integration/notify.test.js`, `ui/alerts.spec.js` | Built; delivery by a real push service is untested |
+| Offline scorecard (PWA) | Service worker caches the app; the last scorecard is kept in the browser | `client/public/sw.js`, `client/src/useMatch.js` | `ui/pwa.spec.js` | Built |
+| Voice "Ask the match" | Browser speech recognition; spoken questions get spoken answers | `client/src/components/Ask.jsx` | — | Built where the browser supports it; no automated test |
+
+### Public contract
+
+| Contract | Notes |
+|---|---|
+| `GET /api/health` → `{ "status": "ok" }` | No authentication |
+| `POST /api/auth/signup`, `POST /api/auth/login` → `{ "token", "user" }` | `Authorization: Bearer <token>` afterwards |
+| `GET /api/matches` | Live, scheduled and finished matches |
+| `GET /api/matches/:id/balls?since=<seq>` → `{ "balls": [...] }` | Balls after `seq` ([retention limit](#13-known-limitations)) |
+| `WS /ws?matchId=<id>&since=<seq>` | Each ball is `{ "type": "ball", "seq": n, ... }` |
+| `POST /api/matches/:id/predictions` `{ innings, over, bucket }` | Bucket `0-5`, `6-10` or `11+` |
+| `GET /api/matches/:id/leaderboard` | `?period=match\|week\|all` |
+| `POST /api/matches/:id/chat` `{ text }` | 429 when too fast, 422 when abusive |
+| `POST /api/matches/:id/ask` `{ question }` → `{ "answer" }` | Also returns `intent` and `answered` |
+| `POST /api/matches/:id/simulate` | Admin only |
+
+The full API is described at `/api/openapi.json`. The contract is tested in
+`tests/contract/api.test.js`. While the service is awake, the match `demo` bowls every 2 s (the
+configured interval is capped at 2.9 s) and starts a new match when one ends.
+
+---
+
+## 2. System architecture
+
+One Node.js application (Express 5 and `ws`) serves the built React app, the REST API and the
+WebSocket endpoint from one origin. PostgreSQL is the only required service.
 
 ```mermaid
 flowchart TB
-  subgraph Clients["Browser / PWA Clients"]
-    SPA["React 19 SPA\n(Vite, i18n en/hi, SW offline cache)"]
-    WSClient["WebSocket Client\n(/ws?matchId=...&since=seq&v=2)"]
+  SPA["Browser / PWA<br/>React 19 app"]
+
+  subgraph App["Node.js server"]
+    API["REST API"]
+    HUB["WebSocket hub"]
+    SIM["Simulator<br/>elected leader"]
+    WRITER["Ball writer"]
+    BUS["Message bus"]
+    STORE["Match store<br/>in memory"]
+    JOBS["Job workers"]
   end
 
-  subgraph Edge["Host / TLS Proxy (Render)"]
-    HTTPS["HTTPS + WSS\nStrict CSP, HSTS, Compression"]
-  end
+  PG[("PostgreSQL 17")]
+  REDIS[("Redis<br/>optional")]
+  LLM["LLM provider<br/>optional"]
+  GOOGLE["Google OAuth<br/>optional"]
+  EXT["Email and push<br/>optional"]
 
-  subgraph App["Node.js 24 Server (ROLE=all | web | worker)"]
-    API["Express 5 REST API\n(Auth, Matches, Predictions, Chat, Leagues, Admin)"]
-    Hub["WebSocket Hub\n(Snapshot / Replay, Backpressure, Chat Batching)"]
-    Store["In-Memory Match Store\n(Sequence Log + Derived Scorecard)"]
-    Sim["Simulator / Manual Scorer\n(PG Advisory Lock Leader)"]
-    Worker["Background Job Worker\n(FOR UPDATE SKIP LOCKED)"]
-    AI["AI Layer\n(Commentary, Summaries, Ask, Moderation)"]
-  end
-
-  subgraph Data["State & Coordination"]
-    PG[("PostgreSQL 17\n(Source of Truth + Migrations 001–019)")]
-    Redis[("Redis (Optional)\nPub/Sub Bus for Multi-Instance")]
-  end
-
-  subgraph External["External Services (Optional)"]
-    Google["Google OAuth 2.0 / OIDC\n(JWKS RS256 Verification)"]
-    LLM["Groq / Gemini Fallback\n(OpenAI-Compatible API)"]
-    Brevo["Brevo Email API\n(Verify & Password Reset)"]
-    Push["Web Push (VAPID)"]
-    Ops["Sentry / Alert Webhook"]
-  end
-
-  SPA -- "HTTPS /api/*" --> HTTPS
-  WSClient -- "WSS /ws" --> HTTPS
-  HTTPS --> API
-  HTTPS --> Hub
-
+  SPA -- "HTTPS" --> API
+  SPA -- "WSS" --> HUB
+  SIM --> WRITER
+  API -- "scorer" --> WRITER
+  WRITER -- "commit" --> PG
+  WRITER -- "publish" --> BUS
+  API -- "chat" --> BUS
+  JOBS -- "results" --> BUS
+  BUS --> STORE
+  STORE --> HUB
+  BUS --> HUB
+  BUS <--> REDIS
   API --> PG
-  API --> Store
-  API --> Google
-  API --> AI
-  Hub --> Store
-
-  Sim -- "Commit ball + lock predictions" --> PG
-  Sim --> Store
-  Store -- "Broadcast committed event" --> Hub
-  Store <--> Redis
-  Hub <--> Redis
-
-  Worker <--> PG
-  Worker --> LLM
-  Worker --> Brevo
-  Worker --> Push
-  AI --> LLM
-  App --> Ops
+  API --> STORE
+  API --> LLM
+  API --> GOOGLE
+  PG -- "jobs" --> JOBS
+  JOBS --> LLM
+  JOBS --> EXT
 ```
 
-### Process Roles
+The ball writer is the only write path for balls. The bus is in-process, or Redis when configured.
+Error tracking (Sentry) and an alert webhook are also optional.
 
-| `ROLE` | Responsibility | Coordination Required |
+| `ROLE` | Runs | Needs |
 |---|---|---|
-| `all` (default) | Serves HTTP, WebSockets, ball simulator, and background jobs in one process | PostgreSQL only (Render free plan) |
-| `web` | Serves HTTP API, SPA static assets, and WebSocket connections | PostgreSQL + `REDIS_URL` |
-| `worker` | Runs the leader-elected ball simulator and durable job queue worker | PostgreSQL + `REDIS_URL` |
+| `all` (default, used by the live deployment) | HTTP, WebSockets, simulator, jobs | PostgreSQL |
+| `web` | HTTP, static files, WebSockets | PostgreSQL, Redis |
+| `worker` | Simulator and job workers | PostgreSQL, Redis |
+
+Every instance keeps its own copy of active matches in memory. It is fed by the bus and, as a
+backstop, by reading new rows from PostgreSQL once a second.
 
 ---
 
-## 2. Real-Time Ball Delivery Flow
+## 3. Live ball delivery
 
-Every delivery, correction, and scorer entry receives a monotonically increasing integer `seq`. **No event is broadcast until its PostgreSQL transaction commits**, so reconnecting clients never see phantom balls or lose committed ones.
+### Write path
+
+A ball is **committed before anyone can see it**, so a client is never shown a ball that the
+database does not have.
 
 ```mermaid
 sequenceDiagram
   autonumber
-  participant S as Simulator / Manual Scorer
+  participant S as Source
+  participant W as Ball writer
   participant DB as PostgreSQL
-  participant M as Match Store
-  participant H as WebSocket Hub
-  participant C as Client (useMatch)
+  participant H as WebSocket hub
+  participant C as Client
 
-  S->>DB: BEGIN transaction
-  S->>DB: SELECT ... FROM matches FOR UPDATE (lock match row)
-  S->>DB: INSERT INTO balls (match_id, seq, run, data)
-  S->>DB: UPDATE predictions / board_days / board_totals (if over closed)
-  S->>DB: UPDATE matches SET last_seq = seq, cur_over = ..., cur_innings = ...
-  S->>DB: COMMIT
-  DB-->>S: Committed
-
-  S->>M: Apply event to in-memory state
-  M->>H: broadcastBall(matchId, event)
-  H-->>C: Push JSON event over /ws (or publish via Redis to other instances)
-
-  Note over C,H: Reconnect / Catch-up Protocol (v=2)
-  C->>H: Connect /ws?matchId=demo&since=120&v=2&r=1
-  alt Gap <= WS_SNAPSHOT_BEHIND (120)
-    H-->>C: Replay missed events (seq > 120) in order
-  else Gap > 120
-    H-->>C: Send single snapshot message + continue live stream
-  end
-  C->>API: GET /api/matches/demo/catch-up (jittered 0–3s)
-  API-->>C: Summaries, leaderboard, latest chat page
+  S->>W: simulator or scorer event
+  W->>DB: BEGIN, lock match row
+  W->>W: next seq, commentary line
+  W->>DB: insert ball, update state
+  W->>DB: queue notifications
+  W->>DB: score a finished over
+  W->>DB: COMMIT
+  W->>H: publish through the bus
+  H->>H: update match store
+  H-->>C: ball over /ws
 ```
 
-### Backpressure Protection
+The writer serialises writes per match. If another instance has written since it last looked, it
+catches up and retries. Each demo match has its own random secret, and each ball is derived from it,
+so public history does not reveal the next ball.
 
-Each WebSocket socket enforces tiered output-buffer thresholds (`server/src/config.js`):
+### Reconnecting without missing a ball
 
-1. **`WS_SHED_BYTES` (256 KB):** Drop non-critical frames (chat, leaderboard updates); **never drop balls**.
-2. **`WS_SLOW_BYTES` (1 MB for `WS_SLOW_MS` = 15 s):** Disconnect slow consumer so it reconnects with a snapshot.
-3. **`WS_HARD_BYTES` (8 MB):** Immediate disconnect to protect process memory.
-4. **Chat batching:** Rapid bursts of chat messages are coalesced over `WS_CHAT_BATCH_MS` (250 ms).
+The client remembers the last `seq` it saw and reconnects with `since=<seq>`.
+
+```mermaid
+flowchart TD
+  A["Connect /ws?matchId=demo&since=N"] --> B{"Client sent v=2 and<br/>more than 120 entries behind?"}
+  B -- "no" --> C["Queue every entry after N, in order"]
+  B -- "yes" --> D["Queue one snapshot of the<br/>match as it stands"]
+  C --> E["Join the match room<br/>(same synchronous step)"]
+  D --> E
+  E --> F["Send ready with lastSeq"]
+  F --> G["Live balls follow"]
+```
+
+- **A plain client** (`?since=` alone, as the contract describes) receives every entry one by one.
+- **The web app** adds `v=2`, so after a long absence it takes a snapshot instead of replaying.
+- Queuing and joining happen with no `await` between them, so no live ball can slip into the gap.
+- The browser ignores any `seq` it already has, and reconnects after a random delay that grows from
+  1 s to 15 s so that a whole audience does not return at once.
+
+### Messages and slow clients
+
+| Type | Meaning |
+|---|---|
+| `ball`, `correction`, scorer events | The match changed; each carries `seq` |
+| `ready`, `snapshot` | Catch-up finished, or replaced the backlog |
+| `commentary` | A better line for an earlier ball |
+| `chat`, `chat_batch`, `chat_reaction`, `chat_removed`, `chat_settings` | Chat changes |
+| `leaderboard`, `summary` | An over was scored; an innings summary is ready |
+
+| Data queued for one socket | Action (defaults in `server/src/config.js`) |
+|---|---|
+| Over 256 KB | Skip chat reactions, chat lines and leaderboard updates; never balls |
+| Over 1 MB for 15 s | Disconnect; the client reconnects and catches up |
+| Over 8 MB | Disconnect at once |
+
+Bursts of chat are batched every 250 ms for `v=2` clients. On shutdown, sockets are closed
+gradually (code 1012).
 
 ---
 
-## 3. Data Model
+## 4. Predictions and leaderboard
 
-All schema changes are managed by idempotent, transactional SQL migrations (`server/src/db/migrations/001_baseline.sql` through `019_google_auth.sql`) guarded by a PostgreSQL advisory lock (`pg_advisory_xact_lock(727001)`).
+```mermaid
+sequenceDiagram
+  autonumber
+  participant F as Fan
+  participant API as API
+  participant DB as PostgreSQL
+  participant W as Ball writer
 
-### Entity-Relationship Diagram
+  F->>API: POST predictions (innings, over, bucket)
+  API->>DB: lock match row FOR SHARE
+  alt the over has started
+    API-->>F: 409 locked
+  else still open
+    API->>DB: insert, unique on fan, match, run, innings, over
+    alt already predicted
+      API-->>F: 409 already predicted
+    else stored
+      API-->>F: 201 pending
+    end
+  end
+  W->>DB: lock match row FOR UPDATE
+  W->>DB: on the over's last ball, set points and totals
+  W->>DB: COMMIT
+  W-->>F: leaderboard update over /ws
+```
+
+- **Locking is done by the database.** The writer needs an exclusive lock on the match row and a
+  prediction holds a shared one, so a pick is either stored before the over's first ball or refused.
+- **One pick per over** is a unique constraint, so two simultaneous requests cannot both succeed.
+- **Scoring:** 10 points for the right range, 3 for a neighbouring range **on either side**
+  (the requirement says "the next one"; this reads it as adjacent).
+- **Corrections** rescore the affected picks.
+- **Leaderboards** are read from stored totals (`board_days`, `board_totals`) that are recalculated
+  from the picks, never incremented. The weekly and all-time boards count each fan's first 50 scored
+  picks of a day, using India's calendar. Private leagues rank their own members.
+
+---
+
+## 5. Fan chat and moderation
+
+```mermaid
+flowchart TD
+  A["POST /chat"] --> B{"Under 5 messages<br/>in 10 s?"}
+  B -- "no" --> R1["429"]
+  B -- "yes" --> C{"Muted, or slow mode<br/>wait left?"}
+  C -- "yes" --> R2["403 or 429"]
+  C -- "no" --> D{"Local rules:<br/>abusive?"}
+  D -- "yes" --> R3["422"]
+  D -- "no" --> E{"Model verdict<br/>within 800 ms"}
+  E -- "abusive" --> R3
+  E -- "clean" --> F["Store and broadcast"]
+  E -- "no answer" --> G["Store, broadcast and<br/>queue a recheck"]
+  G --> H{"Batch recheck:<br/>abusive?"}
+  H -- "yes" --> I["Hide and send chat_removed"]
+```
+
+- Local rules cover English, Hindi and Hinglish, common disguises and threats. Without an API key
+  they are the only check.
+- The rate limit is applied before moderation, and is shared through Redis when configured.
+- Each demo match has a fresh room. Removed messages are hidden, not deleted.
+- Fans can reply, react, report and block. Moderators can remove, mute, ban and set slow mode.
+
+---
+
+## 6. AI layer
+
+The model is optional and is **never the source of a number**. The live feed never waits for it.
+
+### Commentary for every ball
+
+```mermaid
+flowchart TB
+  subgraph Ahead["In advance, by the leader"]
+    T1["Model writes templates<br/>per ball outcome"] --> T2["Word-list rules,<br/>then proofreading"] --> T3[("commentary_templates")]
+  end
+  subgraph Live["During the ball write, no network call"]
+    B1["Ball outcome"] --> B2["Pick a template not used<br/>in recent balls,<br/>else a built-in line"] --> B3["Code fills in names"]
+  end
+  T3 --> B2
+  B3 --> W{"Wicket with<br/>viewers connected?"}
+  W -- "yes" --> J["Job: model writes one line,<br/>checked, sent as commentary"]
+```
+
+Each ball records where its line came from in `commentarySource`: `ai_template`, `ai_live` or
+`builtin`. Templates may use only words from a closed list for their outcome, so they cannot name
+an outsider or describe a shot or injury that the data does not contain.
+
+### Ask the match
+
+```mermaid
+flowchart TD
+  Q["Question"] --> P["Parser reads names,<br/>numbers and concepts"]
+  P --> U{"Anything it cannot<br/>answer, such as a forecast?"}
+  U -- "yes" --> REF["Refuse"]
+  U -- "no" --> K{"Any unfamiliar words?"}
+  K -- "no" --> M{"One query accounts for<br/>every word?"}
+  K -- "yes" --> L["Model says which known<br/>concept each word means"]
+  L --> M
+  M -- "no" --> REF
+  M -- "yes" --> C["Code computes and words<br/>the answer from stored balls"]
+```
+
+**How invented statistics are prevented:** the model can only map words to a fixed list of concepts.
+It sends no text to the fan. The same "every word accounted for" check runs on its mapping, so it
+cannot drop a condition such as "against spin" and answer a simpler question.
+
+### Summaries, providers and cost
+
+- **Innings summary:** code picks three highlights and saves them at once. The model may reword
+  them; a rewording that changes a name or a number is discarded.
+- **Providers:** any OpenAI-compatible API (Groq by default), with an optional second provider.
+- **Limits:** per-minute and per-day caps stored in `llm_usage`, and a circuit breaker for a failing
+  provider. Without a key, the app uses built-in lines and local rules.
+
+The win estimate shown in the app is a calculation (`shared/winprob.js`), not a model.
+
+---
+
+## 7. Authentication and security
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant C as Browser
+  participant API as API
+  participant DB as PostgreSQL
+
+  C->>API: POST login (email, password)
+  API->>DB: verify scrypt hash, create session
+  API-->>C: access token (body) and refresh cookie
+  C->>API: request with Bearer token
+  API->>DB: load session and user (cached 25 s)
+  API-->>C: allowed, or 401 or 403
+  C->>API: POST refresh (cookie)
+  API->>DB: mark old token used, issue the next
+  API-->>C: new access token and cookie
+```
+
+- **Tokens:** the access token (2 h) is held only in memory. The refresh token is an `HttpOnly`,
+  `SameSite=Strict` cookie, `Secure` in production, rotated on use. Reuse after a 10 s grace period
+  revokes the session. Only its hash is stored.
+- **Revocation:** every authenticated request checks its session, so logout, bans and role changes
+  apply at once on that instance and, through the bus, on others.
+- **Sign-in lifetime:** it lasts while the site is open and ends when the last tab closes.
+- **Google sign-in:** server-side authorization code flow with PKCE, `state` and `nonce` in a signed
+  cookie; the ID token's signature and claims are verified against Google's published keys.
+  Redirect targets are limited to paths on this site.
+- **Staff routes** are registered through one helper (`server/src/staff.js`) that checks the role
+  and writes to the audit log.
+- **Input:** bodies are limited to 10 KB and validated with schemas; SQL uses bound parameters;
+  limits apply per account and per address; password hashing is concurrency-bounded.
+- **Headers and transport:** strict Content Security Policy with no inline or third-party scripts,
+  HSTS in production, and verified TLS certificates for hosted databases.
+
+---
+
+## 8. Data model
+
+SQL migrations in `server/src/db/migrations` run once each, in name order, in one transaction under
+an advisory lock.
+
+### Relationships: fans and what they do
 
 ```mermaid
 erDiagram
-  users ||--o{ sessions : "has"
-  sessions ||--o{ refresh_tokens : "rotates"
-  users ||--o{ email_tokens : "receives"
-  users ||--o{ predictions : "places"
-  users ||--o{ chat : "posts"
-  users ||--o{ chat_reactions : "reacts"
-  users ||--o{ chat_reports : "reports"
-  users ||--o{ user_blocks : "blocks"
-  users ||--o{ leagues : "owns"
-  users ||--o{ league_members : "joins"
-  users ||--o{ push_subscriptions : "owns"
+  direction LR
+  users ||--o{ sessions : has
+  sessions ||--o{ refresh_tokens : issues
+  users ||--o{ email_tokens : receives
+  users ||--o{ predictions : makes
+  users ||--o{ chat : writes
+  chat |o--o{ chat : "replied to by"
+  chat ||--o{ chat_reactions : gets
+  chat ||--o{ chat_reports : gets
+  users ||--o{ chat_reactions : adds
+  users ||--o{ chat_reports : files
+  users ||--o{ user_blocks : blocks
+  users ||--o{ leagues : owns
+  leagues ||--o{ league_members : includes
+  users ||--o{ league_members : joins
+  users |o--o{ push_subscriptions : owns
+```
 
-  leagues ||--o{ league_members : "contains"
+### Relationships: matches, teams and players
 
-  teams ||--o{ players : "has squad"
-  tournaments ||--o{ matches : "groups"
-  teams ||--o{ matches : "team_a / team_b / winner"
-  matches ||--o{ matches : "channel_id (history)"
-  matches ||--o{ match_players : "frozen XI"
-  matches ||--o{ balls : "logs events"
-  matches ||--o{ predictions : "tracks"
-  matches ||--o{ chat : "hosts"
-  matches ||--o{ summaries : "summarises"
-  matches ||--o{ player_match_stats : "records"
-  matches ||--o{ push_subscriptions : "notifies"
+```mermaid
+erDiagram
+  direction LR
+  tournaments |o--o{ matches : groups
+  teams |o--o{ matches : "plays or wins"
+  matches |o--o{ matches : "keeps history of"
+  matches ||--o{ balls : records
+  matches ||--o{ summaries : has
+  matches ||--o{ predictions : receives
+  matches ||--o{ chat : hosts
+  matches |o--o{ push_subscriptions : "followed by"
+  teams ||--o{ players : has
+  teams ||--o{ match_players : fields
+  matches ||--o{ match_players : "lines up"
+  players ||--o{ match_players : "appears as"
+  matches ||--o{ player_match_stats : produces
+  players ||--o{ player_match_stats : earns
+  teams ||--o{ player_match_stats : "counts for"
+```
 
-  chat ||--o{ chat : "reply_to"
-  chat ||--o{ chat_reactions : "has"
-  chat ||--o{ chat_reports : "flagged by"
+### Accounts
 
+```mermaid
+erDiagram
+  direction LR
   users {
     serial id PK
     text email UK
     text name
-    text password_hash "nullable (Google-only)"
+    text password_hash "null for Google-only"
     text google_sub UK "nullable"
-    text role "fan | moderator | admin"
+    text role "fan, moderator or admin"
     timestamptz email_verified_at
     timestamptz banned_until
     timestamptz muted_until
     timestamptz created_at
   }
-
   sessions {
     uuid id PK
     int user_id FK
@@ -187,62 +439,46 @@ erDiagram
     text revoked_reason
     text user_agent
   }
-
   refresh_tokens {
     text token_hash PK
     uuid session_id FK
     timestamptz created_at
     timestamptz used_at
   }
-
   email_tokens {
     text token_hash PK
     int user_id FK
-    text purpose "verify | reset"
+    text purpose "verify or reset"
+    timestamptz created_at
     timestamptz expires_at
     timestamptz used_at
   }
+```
 
-  teams {
-    serial id PK
-    text name UK
-    text code
-    text color
-    text deep
-  }
+### Matches and balls
 
-  players {
-    serial id PK
-    int team_id FK
-    text name
-    int position
-  }
-
-  tournaments {
-    serial id PK
-    text name
-    int season
-  }
-
+```mermaid
+erDiagram
+  direction LR
   matches {
     text id PK
     text name
-    int run
+    int run "which match of a repeating channel"
     int cur_innings
     int cur_over
     boolean complete
     int last_seq
     int super_overs
-    bytea seed "server-only"
+    bytea seed "server only"
     int seed_run
-    text source "simulator | manual | provider"
-    text status "scheduled | live | innings_break | completed | abandoned"
+    text source "simulator, manual or provider"
+    text status
     boolean repeats
-    text channel_id FK
-    int tournament_id FK
-    int team_a_id FK
-    int team_b_id FK
-    int winner_team_id FK
+    text channel_id FK "nullable"
+    int tournament_id FK "nullable"
+    int team_a_id FK "nullable"
+    int team_b_id FK "nullable"
+    int winner_team_id FK "nullable"
     text venue
     int max_overs
     int slow_mode_seconds
@@ -251,18 +487,53 @@ erDiagram
     jsonb scorecard
     timestamptz completed_at
   }
+  balls {
+    text match_id PK, FK
+    int seq PK
+    int run
+    jsonb data
+  }
+  summaries {
+    text match_id PK, FK
+    int run PK
+    int innings PK
+    jsonb data
+  }
+```
 
-  match_players {
-    text match_id PK
-    int player_id PK
+### Teams, players and statistics
+
+```mermaid
+erDiagram
+  direction LR
+  teams {
+    serial id PK
+    text name UK
+    text code
+    text color
+    text deep
+  }
+  players {
+    serial id PK
     int team_id FK
     text name
     int position
   }
-
+  tournaments {
+    serial id PK
+    text name
+    int season
+  }
+  match_players {
+    text match_id PK, FK
+    int player_id PK, FK
+    int team_id FK
+    text name
+    int position
+  }
   player_match_stats {
-    text match_id PK
-    int player_id PK
+    text match_id PK, FK
+    int player_id PK, FK
     int team_id FK
     boolean batted
     int runs
@@ -274,21 +545,13 @@ erDiagram
     int runs_conceded
     int wickets
   }
+```
 
-  balls {
-    text match_id PK
-    int seq PK
-    int run
-    jsonb data
-  }
+### Predictions and leagues
 
-  summaries {
-    text match_id PK
-    int run PK
-    int innings PK
-    jsonb data
-  }
-
+```mermaid
+erDiagram
+  direction LR
   predictions {
     serial id PK
     int user_id FK
@@ -297,13 +560,12 @@ erDiagram
     int innings
     int over
     text bucket
-    text status "pending | scored | void"
+    text status "pending, scored or void"
     int points
     int actual
     timestamptz created_at
     timestamptz scored_at
   }
-
   board_days {
     text scope PK
     int user_id PK
@@ -312,7 +574,6 @@ erDiagram
     int exact
     int picks
   }
-
   board_totals {
     text scope PK
     text period PK
@@ -321,40 +582,6 @@ erDiagram
     int exact
     int picks
   }
-
-  chat {
-    serial id PK
-    text match_id FK
-    int run
-    int user_id FK
-    int reply_to FK
-    text name
-    text text
-    timestamptz created_at
-    timestamptz removed_at
-    text removed_reason
-  }
-
-  chat_reactions {
-    int message_id PK
-    int user_id PK
-    text reaction
-  }
-
-  chat_reports {
-    int message_id PK
-    int reporter_id PK
-    text reason
-    timestamptz created_at
-    timestamptz resolved_at
-  }
-
-  user_blocks {
-    int blocker_id PK
-    int blocked_id PK
-    timestamptz created_at
-  }
-
   leagues {
     serial id PK
     text name
@@ -362,13 +589,54 @@ erDiagram
     int owner_id FK
     timestamptz created_at
   }
-
   league_members {
-    int league_id PK
-    int user_id PK
+    int league_id PK, FK
+    int user_id PK, FK
     timestamptz joined_at
   }
+```
 
+### Chat and moderation
+
+```mermaid
+erDiagram
+  direction LR
+  chat {
+    serial id PK
+    text match_id FK
+    int run
+    int user_id FK
+    int reply_to FK "nullable"
+    text name
+    text text
+    timestamptz created_at
+    timestamptz removed_at
+    text removed_reason
+  }
+  chat_reactions {
+    int message_id PK, FK
+    int user_id PK, FK
+    text reaction PK
+  }
+  chat_reports {
+    int message_id PK, FK
+    int reporter_id PK, FK
+    text reason
+    timestamptz created_at
+    timestamptz resolved_at
+  }
+  user_blocks {
+    int blocker_id PK, FK
+    int blocked_id PK, FK
+    timestamptz created_at
+  }
+```
+
+### Notifications, jobs and operations
+
+```mermaid
+erDiagram
+  direction LR
   push_subscriptions {
     text endpoint PK
     text match_id FK "nullable"
@@ -382,18 +650,17 @@ erDiagram
     text lang
     timestamptz last_sent_at
   }
-
   jobs {
     bigserial id PK
     text kind
     jsonb payload
-    text status "queued | running | failed"
+    text status "queued, running or failed"
     int attempts
     timestamptz run_at
     timestamptz locked_at
     text last_error
+    timestamptz created_at
   }
-
   llm_usage {
     date day PK
     text task PK
@@ -401,18 +668,17 @@ erDiagram
     int failures
     int rejected
   }
-
   commentary_templates {
     serial id PK
     text outcome
     text text
+    timestamptz created_at
   }
-
   commentary {
     text hash PK
     text text
+    timestamptz created_at
   }
-
   audit_log {
     bigserial id PK
     timestamptz at
@@ -422,108 +688,133 @@ erDiagram
     text target
     jsonb detail
   }
-
   settings {
     text key PK
     jsonb value
   }
+  schema_migrations {
+    text name PK
+    timestamptz applied_at
+  }
 ```
 
-### Table Groups & Design Notes
+### Design notes
 
-| Group | Tables | Purpose |
-|---|---|---|
-| **Identity & Sessions** | `users`, `sessions`, `refresh_tokens`, `email_tokens` | Supports email/password (async `scrypt`) and Google OAuth 2.0 (`google_sub`, nullable `password_hash`). Refresh tokens are stored hashed and rotated on every refresh; token reuse revokes the entire session. |
-| **Match Catalogue & Log** | `teams`, `players`, `tournaments`, `matches`, `match_players`, `player_match_stats`, `balls`, `summaries` | A `matches` row is either a live channel (`channel_id IS NULL`) or an immutable finished run of a repeating channel (`demo`). `balls` stores an append-only JSONB event log keyed by `(match_id, seq)`. `seed` is server-only so future balls cannot be predicted. |
-| **Predictions & Leaderboards** | `predictions`, `board_days`, `board_totals` | `predictions` enforces one pick per `(user_id, match_id, run, innings, over)`. Pre-aggregated `board_days` and `board_totals` keep leaderboard reads `O(limit)` instead of summing all predictions; they intentionally omit foreign keys to `users` to avoid per-row FK checks during bulk over scoring (account deletion cleans them explicitly). |
-| **Social & Moderation** | `chat`, `chat_reactions`, `chat_reports`, `user_blocks`, `leagues`, `league_members` | Chat is scoped per `(match_id, run)` so each repeating demo match starts clean while preserving old lines for reports and exports. Moderated messages use soft removal (`removed_at`, `removed_reason`). |
-| **Notifications & Ops** | `push_subscriptions`, `jobs`, `llm_usage`, `commentary`, `commentary_templates`, `audit_log`, `settings` | Durable job queue (`jobs`) supports retries and dead-letter parking (`status = 'failed'`). `llm_usage` persists per-UTC-day caps across restarts. `audit_log` intentionally stores actor IDs without FKs so staff history outlives deleted accounts. |
+- **`matches` has two kinds of row:** a live channel (`channel_id` is null, for example `demo`) and
+  the record of one finished match of a repeating channel.
+- **`balls` is append-only.** A correction is a new row with its own `seq`; the run is replayed from
+  the log. Raw demo balls are removed after 24 hours by default, never those of the last five
+  matches. Results and scorecards are kept.
+- **No foreign keys on purpose:** `board_days` and `board_totals` (checking them slowed bulk
+  scoring; account deletion removes the rows) and `audit_log` (history outlives accounts).
+- **`commentary`** is unused, left from an earlier version.
 
 ---
 
-## 4. Application Modules
+## 9. Code layout
 
 ```text
-shared/                     Pure logic shared between server and client
-├── brand.js                Single source of truth for name, colors, slug
-├── scorecard.js            Deterministic state reducer (applyEvent)
-├── corrections.js          Event replay & validation for scorer edits
-├── winprob.js              Heuristic win-probability model
-├── buckets.js              Prediction run-range buckets & scoring
-├── teams.js                Seeded team colors & codes
-├── site.js                 Route matching & canonical URLs
-└── errors.js               Error message → i18n code mapping
+shared/             Pure logic used by server and browser: scorecard, corrections,
+                    buckets, win estimate, brand
 
 server/src/
-├── index.js                Boot sequence, middleware, WS attach, shutdown
-├── auth.js & cookies.js    scrypt hashing, JWT verification, strict cookies
-├── config.js               Environment validation & defaults
-├── security.js             Strict CSP, HSTS, COOP, nosniff headers
-├── schemas.js & openapi.js Zod input schemas + generated OpenAPI 3.1
-├── core/                   Domain services (store, sessions, google, totals, chat, jobs, leagues, records)
-├── ai/                     LLM client, breaker, budget, templates, validator, grounded Ask, moderation
-├── realtime/               Pub/sub bus (in-memory or Redis), WS hub, presence
-├── sim/                    Leader election, deterministic seeded simulator, ball writer
-└── routes/                 REST route modules mounted in routes/index.js
+  index.js          Start-up, middleware, bus handlers, shutdown
+  routes/           REST endpoints
+  realtime/         WebSocket hub, slow-client policy, message bus, presence
+  sim/              Leader election, simulator, ball writer
+  sources/          Simulator, manual scorer and provider inputs
+  core/             Sessions, predictions, boards, chat, jobs, match store
+  ai/               LLM client, budgets, commentary, summaries, moderation, Ask
+  db/               Pools, TLS, migrations
 
 client/src/
-├── App.jsx & lib/router.jsx Lightweight SPA shell & History API router
-├── api.js                  In-memory access token, refresh lock, tab sync
-├── useMatch.js             Snapshot → WS v2 replay/reconnect hook
-├── pages/                  Match, Matches, Login, Team, Player, Tournaments, Profile, Leagues, Admin, Score, Moderate, Legal
-├── components/             Feed, Hero, Scorecard, Insights, Predict, Chat, Ask, Alerts, AuthForm, AccountDialog
-└── i18n/                   Full English (en) & Hindi (hi) parity checked by tests
+  api.js            Access token and session handling
+  useMatch.js       Snapshot, then WebSocket with reconnect
+  pages/            One component per route
+  components/       Feed, scorecard, predictions, chat, Ask
+  i18n/             English and Hindi strings
 ```
 
 ---
 
-## 5. Authentication & Security Model
+## 10. Trade-offs
 
-- **Session architecture:** Short-lived HS256 JWT access tokens (`ACCESS_TOKEN_TTL=2h`) live **only in JS memory** (`client/src/api.js`), never `localStorage`. Renewal uses an `HttpOnly`, `SameSite=Strict`, `Secure` (in production) session cookie (`krik_rt`) with refresh-token rotation and reuse detection.
-- **Session lifetime:** Sign-ins stay alive across reloads and sibling tabs via `sessionStorage` + the Web Locks API, and end when the last tab/browser closes. Every API request checks the server-side session cache (invalidated across instances within seconds via Redis or ≤ 25 s via TTL).
-- **Google OAuth 2.0 / OIDC (`server/src/core/google.js`):**
-  - Server-side Authorization Code flow with **PKCE (`S256`)**, random `state`, and `nonce` stored in an HMAC-signed `HttpOnly`, `SameSite=Lax` cookie (`krik_oauth`).
-  - Verifies Google's `id_token` RS256 signature against Google's published JWKS (`oauth2/v3/certs`), checking `iss`, `aud`, `exp`, `nonce`, and `email_verified`.
-  - Links existing accounts by verified email or creates a passwordless Google account (`password_hash = NULL`).
-  - Strictly validates `next` redirect targets to relative same-site paths to prevent open redirects.
-- **Content Security Policy:** `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ws://<host> wss://<host>; frame-ancestors 'none'`. No inline scripts or third-party auth JS SDKs are loaded.
-- **Database TLS (`server/src/db/tls.js`):** Non-local Postgres connections always require `rejectUnauthorized: true` (stripping query-string `sslmode` overrides), with `DATABASE_CA` supporting PEM text or file paths.
-- **Input validation & rate limiting:** Every route validates via Zod (`schemas.js`), every error maps to an i18n code (`errors.js`), and login/signup/mail/ask/push/WebSocket endpoints apply per-IP and per-user limits. Scrypt password hashing is concurrency-bounded (`HASH_CONCURRENCY=2`, `HASH_QUEUE=500`) so auth bursts cannot starve the ball feed.
-
----
-
-## 6. AI Layer & Guardrails
-
-AI enhances commentary, innings summaries, natural-language match queries (`Ask`), and chat moderation — while **never blocking the live feed** and **degrading gracefully** when no API key is configured.
-
-- **Commentary:** Pre-generates outcome-keyed templates (`commentary_templates`) validated by deterministic fact/word rules (`ai/validator.js`). Live LLM lines are requested only for wickets while viewers are connected. Source origin (`ai_live`, `ai_template`, `builtin`) is retained internally on each ball record.
-- **Grounded Ask:** Intents are parsed to structured match queries (`ai/ask/parse.js`) and answered strictly from stored match state. Unknown questions fall back to the LLM solely to map the wording to an allowed query; the model never invents facts or numbers.
-- **Moderation:** Fast local blocklist rejects abusive text immediately (`422`); borderline messages can be rechecked asynchronously by the LLM worker and soft-retracted over WebSocket if flagged.
-- **Reliability:** Persistent daily caps (`llm_usage`), circuit breaker (`ai/breaker.js`), and automatic fallback from primary (Groq) to secondary (Gemini) OpenAI-compatible provider.
-
----
-
-## 7. Key Architectural Trade-Offs
-
-| Decision | Chosen Approach | Alternative Considered | Rationale & Trade-Off |
+| Decision | Chosen | Alternative | Why, and what it costs |
 |---|---|---|---|
-| **Deployment Topology** | Single-origin Render Web Service serving SPA + API + WS | Split Vercel (frontend) + Render (backend) | **Pros:** Same-origin cookies (`SameSite=Strict`), strict CSP, native `/ws` proxying, and seamless Google OAuth redirects with zero CORS complexity. **Cons:** Frontend and backend scale/deploy together; free Render tier sleeps when idle. |
-| **Leader Election & Job Queue** | PostgreSQL advisory lock + `jobs` table (`SKIP LOCKED`) | Dedicated broker (Kafka / RabbitMQ / BullMQ) | **Pros:** Zero extra infrastructure to run or pay for; transactional coupling between match writes and job creation. **Cons:** Lower throughput ceiling than Kafka; requires careful pool sizing (`PG_POOL_MAX`). |
-| **Auth Sessions** | Server-side sessions + short-lived in-memory JWT + rotating `HttpOnly` cookie | Stateless long-lived JWT in `localStorage` | **Pros:** Instant logout/ban enforcement, XSS-resistant refresh token, reuse detection. **Cons:** Requires session lookup (mitigated by 25 s in-memory cache + pub/sub invalidation). |
-| **Google Sign-In** | Custom server-side OAuth 2.0 + PKCE + JWKS verification (Node `crypto` + `fetch`) | Passport.js or Google Identity Services client SDK | **Pros:** Zero new npm dependencies; preserves strict `script-src 'self'` CSP; full control over linking and session cookies. **Cons:** More security-sensitive code maintained in-house. |
-| **Ball Log Representation** | Append-only `balls (match_id, seq, run, data JSONB)` + shared JS reducer | Fully normalized relational tables per ball/batsman/bowler event | **Pros:** Corrections are cleanly appended and replayed identically on client and server via `shared/scorecard.js`; schema stays stable across event types. **Cons:** Ad-hoc SQL analytics over ball details are slower; solved by materializing `player_match_stats` and `scorecard` JSONB at match completion. |
-| **Leaderboard Reads** | Pre-aggregated `board_days` & `board_totals` (no FK to `users`) | `SUM()` / `GROUP BY` over `predictions` on every read | **Pros:** Fast, predictable leaderboard queries and fast bulk over scoring even with 5,000 picks/over. **Cons:** Dual-write consistency burden; mitigated by `npm run leaderboard:verify` and `leaderboard:rebuild`. |
-| **WebSocket Catch-Up** | Bounded replay (`since=seq`) switching to single `snapshot` past 120 events | Always replay every ball from `seq=0` or force HTTP reload | **Pros:** Zero dropped balls during short drops; bounded reconnect payload after long outages. **Cons:** Slightly more client/server state-machine logic (`useMatch.js`). |
-| **AI Commentary Strategy** | Validated outcome templates + live LLM only on watched wickets | Calling LLM for every single delivery | **Pros:** Cuts LLM cost/latency dramatically; works within free quotas; feed never waits on an external API. **Cons:** Less unique phrasing on routine dots and singles. |
+| Hosting | One service for app, API and sockets | Frontend on a CDN host, API elsewhere | Same-origin cookies and a strict policy with no CORS. Both scale and deploy together, and the free plan sleeps when idle |
+| Realtime transport | Native WebSockets (`ws`) | Socket.IO, or server-sent events | Small protocol that matches the contract exactly. Reconnect, rooms and heartbeat are our own code |
+| Database | PostgreSQL | MongoDB | Transactions, row locks and unique keys enforce sequencing and prediction locking. Ball details sit in JSONB, so ad-hoc analysis of them is slower |
+| Ball storage | Append-only event log and one shared reducer | A table per batter and bowler figure | Replay and corrections come naturally and server and browser agree. Figures for history must be materialised when a match ends |
+| Reads | Active matches held in memory | Query the database every time | Replays and scorecards do not wait on the database. Each instance holds its own copy and must stay in step |
+| Ordering | Commit, then broadcast | Broadcast first | No phantom balls. Delivery waits for the database round trips |
+| Scoring | Inside the ball's transaction | A background job | Scores and ball can never disagree. A very large over delays that ball |
+| Queue and leader | PostgreSQL (`SKIP LOCKED`, advisory lock) | Kafka, RabbitMQ or BullMQ | No extra service, and jobs commit with the data. Lower ceiling; jobs run at least once, so handlers must tolerate repeats |
+| Fan-out between instances | Redis pub/sub, optional | Always require Redis | One instance needs only PostgreSQL. Pub/sub does not store messages, so the once-a-second database read covers lost balls |
+| Catch-up | Every entry, or a snapshot for `v=2` clients far behind | Always replay everything | Bounded work after long absences without changing the contract. Two code paths |
+| Commentary | Templates in advance, live model only for wickets | A model call per ball | Instant, within free quotas. Phrasing repeats more |
+| Ask | Code computes answers | The model answers from the data | Cannot invent figures. Narrower: unusual questions are refused |
+| Moderation | Local rules, inline model, recheck on timeout | Model only | Chat keeps working if the model is slow. A message may be visible briefly before removal |
+| Sessions | Server-side sessions with short tokens | Long-lived stateless JWT | Instant logout and ban. A session lookup per request, cached for 25 s |
+| Google sign-in | Own server-side flow | Passport or Google's client SDK | No new dependency and no third-party script. More security code to maintain |
 
 ---
 
-## 8. Scaling Path & Known Limitations
+## 11. Scaling: what breaks first at 100,000 fans
 
-- **Horizontal scaling:** Add Redis (`REDIS_URL`), split into `ROLE=web` replicas behind a load balancer and `ROLE=worker` instances. Ball broadcast, read-cache invalidation, chat events, and auth revocations fan out over Redis pub/sub while PostgreSQL guarantees single-leader simulation and exactly-once job claiming.
-- **Connection pooling:** On hosted Postgres (e.g., Supabase), Render requires the **IPv4 Session Pooler** (port `5432`) rather than the IPv6 direct connection or Transaction Pooler (because of session-level advisory locks). Keep `PG_POOL_MAX` sized below the database session pool limit (overlapping deploys briefly double connections).
-- **Current limitations:**
-  - Single-instance free Render plan sleeps after idle periods, pausing the continuous demo simulator.
-  - Reduced-over targets are manually entered (no DLS calculation).
-  - External live-data provider adapter (`server/src/sources/provider.js`) is currently a local-file stub.
-  - Server-side `sessions` revocation on another device takes effect on the next request/refresh rather than instantly closing an idle read-only socket.
+### Measured
+
+One server instance, on a developer machine with Docker. Method and full tables are in
+[docs/load-test.md](docs/load-test.md).
+
+| Server limit | Result |
+|---|---|
+| 0.1 CPU (free plan size), 50 clients with sign-ups | Worst ball delivery 0.2–0.5 s |
+| 0.1 CPU | About 500 watching; at 1,000 balls took over 1 s in one of two runs |
+| 1 CPU, 5,000 fans | Ball delay p99 193 ms; all back after a mass disconnect, slowest 1% in 10 s |
+| 1 CPU, 10,000 fans | Ball delay p99 273 ms; 71 fans not back within 40 s |
+
+### Order of failure
+
+The order below is an estimate from those measurements; 100,000 fans has not been tested.
+
+| # | What gives way | Why | What to do |
+|---|---|---|---|
+| 1 | Socket writes on one process | Every ball is one write per viewer; about half the CPU at 5,000 fans | About 20 `web` instances of 1 CPU behind a load balancer, with Redis and a separate `worker` |
+| 2 | Reconnect storms | A network blip brings everyone back together | Already: random delays, snapshots, connection cap, gradual shutdown. Add: a CDN for scorecard and balls |
+| 3 | Prediction spikes | Writes arrive just before each over, and scoring runs inside the ball's transaction | Batch prediction writes, pool connections, move bulk scoring out of the ball write |
+| 4 | Sign-ups | Each password hash costs 41 ms of a core | More CPU; hashing is already queued so balls are not delayed |
+| 5 | Chat | Messages grow with the audience, and each goes to everyone | Split rooms or sample messages |
+| 6 | LLM quota | Fixed provider limits | Already capped and optional; the feed does not depend on it |
+
+The live deployment is capped at 500 sockets (`WS_MAX_CONNECTIONS` in `render.yaml`).
+
+---
+
+## 12. Testing
+
+| Suite | Covers | Command |
+|---|---|---|
+| Unit | Scoring rules, AI checks, statistics | `npm test` |
+| Integration | The server with real PostgreSQL and Redis | `npm run test:integration` |
+| Contract | The public API, as a black box | `npm run test:contract` |
+| Load | 50 clients receiving every ball during sign-ups | `npm run test:load` |
+| Scale | Two instances delivering the same balls and chat | `npm run test:scale` |
+| Browser | End-to-end flows and accessibility checks | `npm run test:ui` |
+| Lint and types | Code and JSDoc types | `npm run lint`, `npm run typecheck` |
+
+The contract and load tests create accounts and chat messages on the server they point at
+(`BASE_URL`).
+
+---
+
+## 13. Known limitations
+
+- **Old balls:** for the live `demo` match, `since=` replays from the last five matches held in
+  memory. A request older than that starts at the oldest ball held.
+- **Live link:** the 50-client, 1-second test has not been run against the deployment.
+- **One instance** runs on Render's free plan. It sleeps when idle, and the demo stops while it
+  sleeps.
+- **Untested with real services:** push delivery, email delivery, a screen reader, a real phone.
+- **Shortened matches** take a typed target; there is no DLS calculation.
+- **The external data provider** adapter is a stub that reads a local file.
+- **The Hindi interface** needs review by a fluent reader; commentary and AI text are English only.

@@ -102,7 +102,7 @@ export default {
   'login.statTournaments': 'टूर्नामेंट',
   'login.teamsEyebrow': 'प्रमुख टीमें',
   'login.teamsTitle': 'प्रीमियर T20 टीमें',
-  'login.teamsSub': 'क्रिकबज़ लाइव पर हर टीम, लाइव मैच और स्कोरकार्ड देखें।',
+  'login.teamsSub': `${BRAND.nameHi} लाइव पर हर टीम, लाइव मैच और स्कोरकार्ड देखें।`,
   'login.cardTitle': 'हर ओवर. हर रोमांच.',
   'login.cardSubtitle': 'लाइव स्टेडियम से जुड़ें — गेंद-दर-गेंद एक्शन देखें, अगले ओवर का अनुमान लगाएँ और फ़ैन्स के साथ रियल-टाइम मुकाबला करें।',
   'login.feature1': 'गेंद-दर-गेंद लाइव मैच सेंटर',

@@ -104,7 +104,7 @@ export default {
   'login.statTournaments': 'Tournaments',
   'login.teamsEyebrow': 'Featured teams',
   'login.teamsTitle': 'Premier T20 Lineup',
-  'login.teamsSub': 'Follow every squad, live fixture and scorecard across Krikbuzz Live.',
+  'login.teamsSub': `Follow every squad, live fixture and scorecard across ${BRAND.name} Live.`,
   'login.cardTitle': 'Every over. Every thrill.',
   'login.cardSubtitle': 'Step into the live stadium — follow ball-by-ball action, call the next over and compete with fans in real time.',
   'login.feature1': 'Ball-by-ball live match centre',

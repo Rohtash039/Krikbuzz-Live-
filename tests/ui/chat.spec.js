@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 async function fan(browser, name) {
   const page = await (await browser.newContext()).newPage();
-  await page.request.post('/api/auth/signup', { data: { email: `chat-${name}-${Date.now()}@krik.dev`, password: 'secret123', name } });
+  await (await keptSignedIn(page)).post('/api/auth/signup', { data: { email: `chat-${name}-${Date.now()}@krik.dev`, password: 'secret123', name } });
   await page.goto('/');
   await page.getByRole('tab', { name: 'Chat' }).click();
   return page;
@@ -57,7 +58,7 @@ test('reply, react, report, block and delete, seen on both screens', async ({ br
 
   // The moderator's page has the report, though its author removed the message.
   const boss = await (await browser.newContext()).newPage();
-  await boss.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(boss)).post('/api/auth/login', { data: ADMIN });
   await boss.goto('/moderate');
   const report = boss.getByRole('article').filter({ hasText: hello });
   await expect(report).toContainText('Already removed by its author');

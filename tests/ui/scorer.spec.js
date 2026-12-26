@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 test('score a short match on a phone, put a ball right, and watch it change elsewhere', async ({ browser, request }) => {
   const { token } = await (await request.post('/api/auth/login', { data: ADMIN })).json();
@@ -16,7 +17,7 @@ test('score a short match on a phone, put a ball right, and watch it change else
   const scorer = await (await browser.newContext({ viewport: { width: 375, height: 740 } })).newPage();
   const errors = [];
   scorer.on('pageerror', (e) => errors.push(e.message));
-  await scorer.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(scorer)).post('/api/auth/login', { data: ADMIN });
   await scorer.goto(`/admin/score/${id}`);
   const score = scorer.getByRole('region', { name: 'Current score' });
   const runs = (n) => scorer.getByRole('button', { name: `Record ${n}`, exact: true }).click();

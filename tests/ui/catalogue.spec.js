@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 const fan = { email: `cat-${Date.now()}@krik.dev`, password: 'secret123', name: 'Ila' };
 
@@ -33,7 +34,7 @@ test('from the points table to a team to a player, with working addresses', asyn
 test('the profile shows a fan their predictions, and asks a visitor to log in', async ({ page }) => {
   await page.goto('/profile');
   await expect(page.getByRole('main').getByRole('button', { name: 'Log in' })).toBeVisible();
-  await page.request.post('/api/auth/login', { data: fan });
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: fan });
   await page.goto('/profile');
   await expect(page.getByRole('heading', { level: 1, name: 'Ila' })).toBeVisible();
   await expect(page.getByText('No predictions yet')).toBeVisible();
@@ -43,7 +44,7 @@ test('the profile shows a fan their predictions, and asks a visitor to log in', 
 
 test('an admin creates a player and a match, and starts it', async ({ page }) => {
   const errors = errorsOf(page);
-  await page.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
   await page.goto('/admin');
   const form = (name) => page.getByRole('form', { name });
   await form('Add a player').getByLabel('Team').selectOption({ label: 'Delhi Falcons' });
@@ -65,7 +66,7 @@ test('an admin creates a player and a match, and starts it', async ({ page }) =>
 });
 
 test('an admin finds a fan and bans them from the page', async ({ page }) => {
-  await page.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
   await page.goto('/admin');
   await page.getByLabel('Find a user').fill(fan.email);
   await page.getByRole('button', { name: 'Search' }).click();
@@ -77,7 +78,7 @@ test('an admin finds a fan and bans them from the page', async ({ page }) => {
 });
 
 test('a team an admin has just added can be chosen straight away', async ({ page }) => {
-  await page.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
   await page.goto('/admin');
   const form = (name) => page.getByRole('form', { name });
   const teams = form('New match').getByLabel('First team').locator('option');

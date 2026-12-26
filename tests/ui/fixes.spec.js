@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 const TABS = ['Live', 'Scorecard', 'Stats', 'Predict', 'Chat', 'Ask AI'];
 let account;
@@ -25,7 +26,7 @@ test.beforeAll(async ({ request }) => {
 });
 
 test.beforeEach(async ({ page }) => {
-  await page.request.post('/api/auth/login', { data: account }); // sets the cookie for this page
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: account }); // sets the cookie for this page
   await page.goto('/');
   await page.locator('.teamrow').first().waitFor();
 });

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { ADMIN } from '../helpers/server.js';
 import { everyPage } from './all-pages.js';
+import { keptSignedIn } from './signed-in.js';
 
 // What an automated checker can see of WCAG 2.2 AA. It finds perhaps a third of problems: the
 // rest is in the keyboard tests below and in checks by hand.
@@ -42,7 +43,7 @@ for (const [language, width] of [['en', 375], ['hi', 375], ['en', 1440]]) {
     await check(page, 'signup dialog', found);
     await page.keyboard.press('Escape');
 
-    await page.request.post('/api/auth/login', { data: ADMIN });
+    await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
     for (const path of pages) {
       await page.goto(path);
       await settled(page);
@@ -100,7 +101,7 @@ test('the keyboard alone skips to the match, makes a pick and sends a chat messa
   const { token } = await (await request.post('/api/auth/login', { data: ADMIN })).json();
   await request.post('/api/matches/demo/simulate', { headers: { authorization: `Bearer ${token}` }, data: { count: 2 } });
   await page.setViewportSize({ width: 1440, height: 900 }); // where a keyboard is used
-  await page.request.post('/api/auth/signup', { data: { email: `keys-${Date.now()}@krik.dev`, password: 'secret123', name: 'Keys' } });
+  await (await keptSignedIn(page)).post('/api/auth/signup', { data: { email: `keys-${Date.now()}@krik.dev`, password: 'secret123', name: 'Keys' } });
   await page.goto('/');
   await settled(page);
   await page.keyboard.press('Tab');

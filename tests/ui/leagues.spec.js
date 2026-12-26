@@ -1,11 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { keptSignedIn } from './signed-in.js';
 
 const person = (name) => ({ email: `lg-${name}-${Date.now()}@krik.dev`, password: 'secret123', name });
 
 test('start a league, invite a friend by link, see the table, and leave', async ({ browser }) => {
   const [asha, ben] = [person('Asha'), person('Ben')];
   const owner = await (await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] })).newPage();
-  await owner.request.post('/api/auth/signup', { data: asha });
+  await (await keptSignedIn(owner)).post('/api/auth/signup', { data: asha });
   await owner.goto('/leagues');
   await expect(owner.getByText('You are not in a league yet.')).toBeVisible();
   await owner.getByLabel('League name').fill('Friday Club');
@@ -17,7 +18,7 @@ test('start a league, invite a friend by link, see the table, and leave', async 
   expect(link).toMatch(/\/leagues#join=[A-Z2-9]{8}$/);
 
   const friend = await (await browser.newContext()).newPage();
-  await friend.request.post('/api/auth/signup', { data: ben });
+  await (await keptSignedIn(friend)).post('/api/auth/signup', { data: ben });
   await friend.goto(link);
   await expect(friend).toHaveURL(/\/leagues$/); // the code is taken out of the address
   await expect(friend.getByLabel('Invite code')).toHaveValue(link.split('=')[1]);
@@ -32,7 +33,7 @@ test('start a league, invite a friend by link, see the table, and leave', async 
 });
 
 test('the Predict tab switches boards, and the profile shows badges', async ({ page }) => {
-  await page.request.post('/api/auth/signup', { data: person('Cara') });
+  await (await keptSignedIn(page)).post('/api/auth/signup', { data: person('Cara') });
   await page.goto('/');
   await page.getByRole('tab', { name: 'Predict' }).click();
   const boards = page.getByRole('group', { name: 'Which board' });

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 // No push service in a test browser: stand one in for the browser's side. The server is real.
 const fakePush = () => {
@@ -40,7 +41,7 @@ test('choose alerts, see them kept, and turn them off', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Close' }).click();
 
   // Where a match has ended there is nothing to choose, only a way to stop.
-  const { token } = await (await page.request.post('/api/auth/login', { data: ADMIN })).json();
+  const { token } = await (await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN })).json();
   const headers = { authorization: `Bearer ${token}` };
   const { teams } = await (await page.request.get('/api/teams')).json();
   const { id } = await (await page.request.post('/api/admin/matches', { headers, data: { teamAId: teams[2].id, teamBId: teams[3].id } })).json();

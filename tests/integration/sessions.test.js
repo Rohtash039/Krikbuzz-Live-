@@ -47,6 +47,7 @@ test('login sets a refresh cookie that scripts cannot read and other sites canno
   assert.match(login.set, /SameSite=Strict/);
   assert.match(login.set, /Path=\/api\/auth/);
   assert.doesNotMatch(login.set, /Secure/, 'plain http on localhost');
+  assert.doesNotMatch(login.set, /Max-Age|Expires/i, 'the browser drops it when it closes');
   const stored = await sql(url, 'SELECT token_hash FROM refresh_tokens');
   assert.ok(stored.every((r) => !login.cookie.includes(r.token_hash)), 'only a hash is stored');
   assert.equal((await me(login.body.token)).status, 200, 'the token in the body works as a Bearer token');
@@ -59,6 +60,7 @@ test('a refresh rotates the cookie, and tolerates two tabs asking at once', asyn
   const first = await post('/api/auth/refresh', { cookie });
   assert.equal(first.status, 200);
   assert.ok(first.body.token && first.cookie !== cookie);
+  assert.doesNotMatch(first.set, /Max-Age|Expires/i, 'and so is the next one');
   const sameMoment = await post('/api/auth/refresh', { cookie });
   assert.equal(sameMoment.status, 200, 'within the grace period');
 });

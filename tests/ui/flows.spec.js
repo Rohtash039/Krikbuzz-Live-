@@ -1,6 +1,7 @@
 // The journeys that matter, through the screens as a person would use them.
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 let headers;
 test.beforeAll(async ({ request }) => {
@@ -66,7 +67,7 @@ test('a scorer records a wicket, takes it back, and everyone sees both', async (
   });
   const [bat, field] = squads.map((squad) => squad.map((p) => p.name));
   const scorer = await (await browser.newContext()).newPage();
-  await scorer.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(scorer)).post('/api/auth/login', { data: ADMIN });
   await scorer.goto(`/admin/score/${id}`);
   const viewer = await (await browser.newContext()).newPage();
   await viewer.goto(`/matches/${id}`);

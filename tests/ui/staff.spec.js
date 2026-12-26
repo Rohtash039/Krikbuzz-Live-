@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 test('only staff see the delete button, and it removes the message for everyone', async ({ browser }) => {
   const fan = await (await browser.newContext()).newPage();
-  await fan.request.post('/api/auth/signup', { data: { email: `staff-${Date.now()}@krik.dev`, password: 'secret123', name: 'Kiran' } });
+  await (await keptSignedIn(fan)).post('/api/auth/signup', { data: { email: `staff-${Date.now()}@krik.dev`, password: 'secret123', name: 'Kiran' } });
   await fan.goto('/');
   await fan.getByRole('tab', { name: 'Chat' }).click();
   const text = `delete me ${Date.now()}`;
@@ -14,7 +15,7 @@ test('only staff see the delete button, and it removes the message for everyone'
   await expect(fan.getByRole('button', { name: /^Remove message/ })).toHaveCount(0);
 
   const admin = await (await browser.newContext()).newPage();
-  await admin.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(admin)).post('/api/auth/login', { data: ADMIN });
   await admin.goto('/');
   await admin.getByRole('tab', { name: 'Chat' }).click();
   await admin.getByRole('button', { name: `Remove message from Kiran: ${text}` }).click();

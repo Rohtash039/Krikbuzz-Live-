@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
 import { everyPage } from './all-pages.js';
+import { keptSignedIn } from './signed-in.js';
 
 let pages;
 test.beforeAll(async ({ request }) => {
@@ -50,7 +51,7 @@ test('no page shows interface text that is not translated', async ({ page }) => 
   await page.getByRole('banner').getByRole('button', { name: /Log in/ }).click();
   await note('login dialog');
   await page.keyboard.press('Escape');
-  await page.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
   for (const path of pages) {
     await ready(page, path);
     await note(path);
@@ -88,7 +89,7 @@ test('Hindi: the switch works, is remembered, and every page fits a phone', asyn
   expect(await page.evaluate(() => document.documentElement.lang)).toBe('hi');
   await page.reload();
   await expect(page.getByRole('tab', { name: 'स्कोरकार्ड' })).toBeVisible();
-  await page.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
   for (const path of pages) {
     await ready(page, path);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
 import { everyPage } from './all-pages.js';
+import { keptSignedIn } from './signed-in.js';
 
 const WIDTHS = [375, 768, 1440];
 let pages;
@@ -16,7 +17,7 @@ for (const width of WIDTHS) {
     const errors = [];
     page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
     await page.setViewportSize({ width, height: 800 });
-    await page.request.post('/api/auth/login', { data: ADMIN });
+    await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
     for (const path of pages) {
       await page.goto(path);
       await expect(page.locator('main')).toBeVisible();

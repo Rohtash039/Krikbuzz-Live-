@@ -1,6 +1,7 @@
 import { statSync, readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 test.beforeAll(async ({ request }) => {
   const { token } = await (await request.post('/api/auth/login', { data: ADMIN })).json();
@@ -47,10 +48,10 @@ test('the scorecard can be saved as a picture', async ({ page }) => {
 });
 
 test('a finished demo match shows who predicted it best', async ({ page }) => {
-  await page.request.post('/api/auth/signup', { data: { email: `board-${Date.now()}@krik.dev`, password: 'secret123', name: 'Gauri' } });
-  const { token } = await (await page.request.post('/api/auth/login', { data: ADMIN })).json();
+  await (await keptSignedIn(page)).post('/api/auth/signup', { data: { email: `board-${Date.now()}@krik.dev`, password: 'secret123', name: 'Gauri' } });
+  const { token } = await (await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN })).json();
   const headers = { authorization: `Bearer ${token}` };
-  const fan = await (await page.request.post('/api/auth/signup', { data: { email: `b2-${Date.now()}@krik.dev`, password: 'secret123', name: 'Harini' } })).json();
+  const fan = await (await (await keptSignedIn(page)).post('/api/auth/signup', { data: { email: `b2-${Date.now()}@krik.dev`, password: 'secret123', name: 'Harini' } })).json();
   const { match } = await (await page.request.get('/api/matches/demo')).json();
   const { run, innings, over } = match.openPrediction;
   await page.request.post('/api/matches/demo/predictions', { headers: { authorization: `Bearer ${fan.token}` }, data: { run, innings, over, bucket: '6-10' } });

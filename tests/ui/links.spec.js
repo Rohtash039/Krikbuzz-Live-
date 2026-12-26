@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { sql, urlFor } from '../helpers/db.js';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 const db = urlFor('it_ui_test'); // the database tests/ui/server.js serves
 let n = 0;
@@ -25,7 +26,7 @@ async function linkFor(userId, purpose) {
 }
 
 test('opening a verification link confirms the email', async ({ page }) => {
-  const account = await signup(page.request, 'Vani');
+  const account = await signup(await keptSignedIn(page), 'Vani');
   await page.goto(await linkFor(account.id, 'verify'));
   await expect(page.getByText('Email confirmed.')).toBeVisible();
   await page.getByRole('button', { name: 'Account: Vani' }).click();
@@ -52,7 +53,7 @@ test('a reset link sets a new password that then works', async ({ page, request 
 
 test('the console commands for bans and roles work from the admin tab', async ({ page, request }) => {
   const fan = await signup(request, 'Tara');
-  await page.request.post('/api/auth/login', { data: ADMIN });
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
   await page.goto('/');
   await expect(page.getByRole('button', { name: /^Account:/ })).toBeVisible();
   const out = await page.evaluate(async (email) => {

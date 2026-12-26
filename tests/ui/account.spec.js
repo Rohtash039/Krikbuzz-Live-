@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { keptSignedIn } from './signed-in.js';
 
 const unique = () => `acct-${Date.now()}-${Math.floor(Math.random() * 1e6)}@krik.dev`;
 
 async function signedIn(page, name) {
   const account = { email: unique(), password: 'secret123', name };
-  await page.request.post('/api/auth/signup', { data: account });
+  await (await keptSignedIn(page)).post('/api/auth/signup', { data: account });
   await page.goto('/');
   await page.getByRole('button', { name: `Account: ${name}` }).click();
   await page.getByRole('button', { name: 'Account settings' }).click();

@@ -1,5 +1,6 @@
 // The refresh cookie: unreadable by scripts, never sent from other sites, and only to the
-// account routes. The Origin check is a second lock for the same door.
+// account routes. The Origin check is a second lock for the same door. It has no expiry of its
+// own, so the browser drops it on closing; the session on the server still has one.
 import { config } from './config.js';
 
 const NAME = 'krik_rt';
@@ -15,7 +16,7 @@ export function refreshCookie(req) {
 }
 
 export const setRefreshCookie = (res, token) =>
-  res.append('Set-Cookie', `${NAME}=${token}; Max-Age=${config.refreshDays * 86_400}; ${attributes()}`);
+  res.append('Set-Cookie', `${NAME}=${token}; ${attributes()}`);
 
 export const clearRefreshCookie = (res) => res.append('Set-Cookie', `${NAME}=; Max-Age=0; ${attributes()}`);
 

@@ -35,7 +35,6 @@ platform can be explored without a real fixture. All teams and players are ficti
 - [Known limitations](#known-limitations)
 - [Future improvements](#future-improvements)
 - [Contributing](#contributing)
-- [License](#license)
 
 ## Overview
 
@@ -69,8 +68,10 @@ Beyond showing a score, the platform:
 | Accounts | Sign-up, sign-in, profile, password change, data export and deletion; email verification and password reset when an email provider is configured |
 | Interface | Responsive from a 375 px phone upwards, English and Hindi, installable, shows the latest score when offline |
 
-A sign-in lasts while the site is open. Reloading a page or opening another tab keeps it; closing
-the last tab ends it.
+A sign-in lasts while the site is open. Refreshing, moving between pages and opening another tab
+keep it. Closing the last tab, closing the browser or restoring a closed one ends it, and someone
+who has signed in before is then shown the login page, with the choice to carry on without signing
+in. Signing out in one tab signs out the others. First-time visitors go straight to the match.
 
 **Optional features** need configuration: AI text (an LLM API key), account email (a Brevo key and
 sender), error tracking (Sentry), alerts to a chat channel (a Discord or Slack webhook) and metrics
@@ -641,8 +642,10 @@ At much larger audiences, these give way first:
 - Reduced-over matches use the target the scorer enters; there is no DLS calculation.
 - Background jobs that have been given up on, and AI usage, are available through the API only.
 - Moderation accuracy has been measured on small message sets written by the project's author.
-- A browser's "reopen closed tab" or session restore can bring back a sign-in. Over plain HTTP on a
-  network address, a second tab asks you to sign in again.
+- Leaving for another site in the only open tab and pressing Back also ends the sign-in. Restored
+  tabs have been tested in Edge and Chrome only. Over plain HTTP on a network address, a second tab
+  asks you to sign in again.
+- A session ended from another device is noticed at the next action or reload, not instantly.
 
 ## Future improvements
 
@@ -666,6 +669,3 @@ At much larger audiences, these give way first:
 
 To rename the product, edit `shared/brand.js`, run `npm run icons` and rebuild.
 
-## License
-
-No license has been specified for this repository.

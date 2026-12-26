@@ -17,7 +17,7 @@ export const PRIVACY = [
   ], 'A chat message that is removed, by you or a moderator, is hidden from everyone but stays stored so that reports can be looked at. Deleting your account deletes it.'],
   ['Alerts', 'If you turn on notifications we keep the address and keys your browser gives for them, the matches, teams and events you chose, your quiet hours, time zone and language. Turning alerts off deletes this.'],
   ['Watching without an account', 'You can watch without signing up. Your network address is used for a short while to stop abuse (rate limits) and is not stored in the database or written to logs.'],
-  ['On your device', 'A cookie that keeps you signed in while the site is open (it cannot be read by scripts), your language, whether you dismissed the install prompt, and a copy of the latest score so the page works without a connection. There are no advertising or tracking cookies and no analytics.'],
+  ['On your device', 'A cookie that keeps you signed in while the site is open (it cannot be read by scripts), your language, a note that you have signed in here before, whether you dismissed the install prompt, and a copy of the latest score so the page works without a connection. There are no advertising or tracking cookies and no analytics.'],
   ['Who else receives data', [
     'An AI provider (Groq, or a second provider if one is configured) receives chat messages to check them for abuse, and questions typed into “Ask the match” that the app cannot read itself. It does not receive your email or name.',
     'An email provider (Brevo), if configured, receives your email address to send confirmation and password reset links.',

@@ -8,6 +8,8 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 ![WebSocket](https://img.shields.io/badge/Live_updates-WebSocket-blueviolet)
 
+**Live Demo:** <https://krikbuzz-live-4hyv.onrender.com> · **Repository:** <https://github.com/Rohtash039/Krikbuzz-Live-.git>
+
 Krikbuzz Live is a cricket match centre that delivers every ball to every viewer as it happens,
 and gives them something to do between deliveries: predict the next over, climb a leaderboard,
 chat with other fans and ask questions about the match.
@@ -194,7 +196,7 @@ flowchart LR
 ### 1. Clone and install
 
 ```bash
-git clone <your-repository-url> krikbuzz-live
+git clone https://github.com/Rohtash039/Krikbuzz-Live-.git krikbuzz-live
 cd krikbuzz-live
 npm ci
 ```
@@ -534,8 +536,8 @@ To use Chromium in place of Edge, install it with `npx playwright install chromi
 To test a deployed server:
 
 ```bash
-BASE_URL=https://your-app.example.com npm run test:load                 # macOS, Linux
-$env:BASE_URL = "https://your-app.example.com"; npm run test:load       # PowerShell
+BASE_URL=https://krikbuzz-live-4hyv.onrender.com npm run test:load                 # macOS, Linux
+$env:BASE_URL = "https://krikbuzz-live-4hyv.onrender.com"; npm run test:load       # PowerShell
 ```
 
 > **Note:** `test:contract` and `test:load` create accounts and chat messages on the server they
@@ -554,7 +556,7 @@ has not yet been deployed to Render or tested against a hosted database.
 ### 1. Push to GitHub
 
 ```bash
-git remote add origin <your-repository-url>
+git remote add origin https://github.com/Rohtash039/Krikbuzz-Live-.git
 git push -u origin production
 ```
 

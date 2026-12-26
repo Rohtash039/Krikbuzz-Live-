@@ -28,7 +28,6 @@ const Ball = memo(function Ball(/** @type {{ ball: any, fresh: boolean }} */ { b
         <p translate="no" lang="en">{ball.commentary}</p>
         <small>
           <span translate="no">{t('feed.to', { bowler: ball.bowler, striker: ball.striker })}</span>
-          {ball.commentarySource?.startsWith('ai') && <span className="ai"><Sparkles size={11} aria-hidden="true" /> {t('common.ai')}</span>}
         </small>
       </div>
     </li>

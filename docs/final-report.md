@@ -1,47 +1,44 @@
-# Final report
+# Implementation and verification
 
-26 December 2026. All six phases are committed on the local branch `production`. Nothing has been
-pushed or deployed. The commits for Phases 4 to 6 were made afterwards, from a copy saved at each
-step, so they all carry the same date. Each passes its own unit tests and builds.
-
-**The one thing that matters most before grading:** there is no live link yet. Push and
-deploy, then run `BASE_URL=<your link> npm run test:load` and `npm run test:contract`.
+What has been built and how each part was checked, as of 26 December 2026. The application has not
+been deployed yet. After deploying, run `BASE_URL=<address> npm run test:load` and
+`npm run test:contract` against it.
 
 **Done** means built and checked by the named test. **Partly** says what is missing. Test files are
 under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 
-## The original assignment
+## Core requirements
 
 | Item | State | Proof |
 |---|---|---|
-| Contract endpoints and WebSocket | Done | `contract/api.test.js` via `npm run test:regression` |
-| M1 Auth and roles | Done | `i/sessions`, `i/roles` |
-| M2 Sequenced balls and scorecard | Done | `u/scorecard`, `u/cricket` |
-| M3 Fan-out within 1 s, replay | Done locally | `tests/load/fifty-clients.js`, `i/sockets`; not run against a live link |
-| M4 Predictions and leaderboard | Done | `i/social`, `i/leaderboard`, contract |
-| M5 Chat, limit, moderation | Done | `i/chat`, `i/moderation`, contract |
-| M6 Commentary and Ask | Done | `u/commentary`, `u/ask`, `i/ask-llm` |
-| M7 Mobile UI, states, accessibility | Done | `ui/layout`, `ui/accessibility` |
-| G1 Two instances with Redis | Done | `npm run test:regression` (last part) |
-| G2 Innings summary | Done | `i/summaries` |
-| Bonus: wicket push | Partly: delivery by a real push service never tried | `i/notify`, `ui/alerts` |
-| Bonus: offline PWA | Done | `ui/pwa` |
-| Bonus: voice Ask | Partly: no automated test, needs a browser with speech recognition | `client/src/components/Ask.jsx` |
-| Live link | **Skipped so far** (you chose to deploy at the end) | — |
+| Public API and WebSocket | Done | `contract/api.test.js` via `npm run test:regression` |
+| Auth and roles | Done | `i/sessions`, `i/roles` |
+| Sequenced balls and scorecard | Done | `u/scorecard`, `u/cricket` |
+| Fan-out within 1 s, replay | Done locally | `tests/load/fifty-clients.js`, `i/sockets`; not run against a live link |
+| Predictions and leaderboard | Done | `i/social`, `i/leaderboard`, contract |
+| Chat, limit, moderation | Done | `i/chat`, `i/moderation`, contract |
+| Commentary and Ask | Done | `u/commentary`, `u/ask`, `i/ask-llm` |
+| Mobile UI, states, accessibility | Done | `ui/layout`, `ui/accessibility` |
+| Two instances with Redis | Done | `npm run test:regression` (last part) |
+| Innings summary | Done | `i/summaries` |
+| Wicket push | Partly: delivery by a real push service never tried | `i/notify`, `ui/alerts` |
+| Offline PWA | Done | `ui/pwa` |
+| Voice Ask | Partly: no automated test, needs a browser with speech recognition | `client/src/components/Ask.jsx` |
+| Public deployment | **Not done yet** | — |
 
-## Phase 1: the known defects
+## Fairness, grounding and moderation
 
 | Item | State | Proof |
 |---|---|---|
-| 1.1 Predictions could be cheated | Done | `i/seeds`, `u/scorecard` "only its own secret reproduces it" |
-| 1.2 Commentary cache after that fix | Done | `u/commentary`, `i/commentary` |
-| 1.3 Moderation failed open | Done | `u/moderation`, `u/rules`, `i/moderation` |
-| 1.3 Labelled set, precision and recall | Done: local rules 100% precision, 100% recall (held-out, 40) and 81% (probe, 29) | `npm test`; `tests/eval/moderation.js` with a model |
-| 1.4 Commentary naming outsiders | Done | `u/commentary` "hostile lines are all rejected" |
-| 1.5 Ask gaps and 60+ questions | Done | `u/ask`, `u/fan` |
-| 1.6 UI fixes | Done | `ui/fixes` |
+| Predictions cannot be computed in advance | Done | `i/seeds`, `u/scorecard` "only its own secret reproduces it" |
+| Commentary templates with secret seeds | Done | `u/commentary`, `i/commentary` |
+| Moderation when the model is slow or absent | Done | `u/moderation`, `u/rules`, `i/moderation` |
+| Moderation precision and recall | Done: local rules 100% precision, 100% recall (held-out, 40) and 81% (probe, 29) | `npm test`; `tests/eval/moderation.js` with a model |
+| Commentary cannot name outsiders | Done | `u/commentary` "hostile lines are all rejected" |
+| Ask coverage, 60+ questions | Done | `u/ask`, `u/fan` |
+| Interface fixes | Done | `ui/fixes` |
 
-## Phase 2: security and accounts
+## Security and accounts
 
 | Item | State | Proof |
 |---|---|---|
@@ -53,19 +50,19 @@ under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 | Verified database TLS | Done | `i/tls` |
 | Audit log | Done | `i/roles`, `i/scorer` |
 
-## Phase 3: many matches
+## Matches and scoring
 
 | Item | State | Proof |
 |---|---|---|
 | Data model and migrations | Done | `i/migrations`, `i/registry` |
 | History and retention | Done | `i/archive` |
-| Three ball sources | Done (provider is a stub, as asked) | `i/scorer`, `i/registry` |
+| Three ball sources | Done (the provider adapter is a stub) | `i/scorer`, `i/registry` |
 | Scorer console | Done | `ui/scorer`, `ui/flows` |
 | Corrections | Done | `u/corrections`, `i/scorer`, `i/aftermath` |
 | Extra rules, super overs | Done; reduced overs take a typed target, no DLS | `u/cricket`, `i/superover` |
 | Pages with real URLs | Done | `ui/pages`, `ui/catalogue` |
 
-## Phase 4: bringing fans back
+## Engagement
 
 | Item | State | Proof |
 |---|---|---|
@@ -76,7 +73,7 @@ under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 | English and Hindi | Partly: Hindi not reviewed; commentary, AI text and emails stay English | `u/i18n`, `ui/language` |
 | Install, update and offline | Partly: iPhone install steps never tried on a phone | `ui/pwa` |
 
-## Phase 5: scale and reliability
+## Scale and reliability
 
 | Item | State | Proof |
 |---|---|---|
@@ -90,7 +87,7 @@ under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 | AI budgets, breaker, counts | Done | `i/ai-control`, `u/reliability` |
 | Load tests at 50, 1,000, 5,000 | Done | `docs/load-test.md` |
 
-## Phase 6: quality and operations
+## Quality and operations
 
 | Item | State | Proof |
 |---|---|---|
@@ -108,36 +105,25 @@ under `tests/` (`u/` unit, `i/` integration, `ui/` browser).
 | Legal pages | Done as **drafts with blanks** | `/terms`, `/privacy` |
 | One brand file | Done | `i/brand` |
 
-## The brief's working rules
-
-| Rule | State |
-|---|---|
-| Plan and approval before each phase | Done |
-| Small logical commits | Mostly: Phases 4–6 were committed at the end, one per step; the main Phase 5 change is one 53-file commit |
-| Failing test first for bug fixes | Mostly; new features had tests written with them |
-| No paid service without asking | Done: none used |
-| Secrets never committed; variables in `.env.example` | Done |
-| New dependencies explained | `compression`, `zod`, `prom-client`, `@sentry/node`; dev: TypeScript, ESLint, axe |
-
 ## Load and speed
 
 Intel i5-11400H, 16 GB, Docker Desktop. Full tables: [load-test.md](load-test.md). Only the first row
-was rerun on the finished code; the others were measured on Phase 5 code.
+was rerun after observability and request schemas were added; the others were measured before.
 
 | Server | Result |
 |---|---|
-| 0.1 CPU, your 50-client test | Passes; worst ball 0.2–0.5 s over ten runs, all signups succeed |
+| 0.1 CPU, the 50-client test | Passes; worst ball 0.2–0.5 s over ten runs, all signups succeed |
 | 1 CPU, 5,000 fans | Ball p99 193 ms; after a mass drop all back, slowest 1% in 10 s |
 | 1 CPU, 10,000 fans | Ball p99 273 ms; recovery poor (71 not back in 40 s) |
 | 0.1 CPU | About 500 watching; past 1,000 balls take over a second |
 
 First visit, lab profile (4× slower CPU, 1.6 Mbps, 150 ms): largest paint **1.9 to 2.1 s** on a quiet
 machine and **2.3 to 2.5 s** while another program was using 11 of 12 cores (budget 2.5), layout
-shift **0.03** (0.1), script **106 KB** gzipped (120). Before Phase 6: 2.2 s, 0.12, 124 KB.
+shift **0.03** (0.1), script **106 KB** gzipped (120). Before the first-load work: 2.2 s, 0.12, 124 KB.
 
 ## Known limits, and what next
 
-1. **Deploy and test the real thing.** Nothing has met a real network or a hosted database, where
+1. **Deploy and test the real thing.** Nothing has been tested on a real network or against a hosted database, where
    each ball's several round trips add delay.
 2. **Signups faster than about 2 a second time out on a free server** (password hashing). Balls
    stay on time.
@@ -148,7 +134,7 @@ shift **0.03** (0.1), script **106 KB** gzipped (120). Before Phase 6: 2.2 s, 0.
 5. **Next:** real-phone and screen-reader pass; a fluent Hindi reader; a lawyer for the drafts and
    the product name; batched prediction writes and a CDN before any large audience.
 
-## Ten hard questions
+## Design questions
 
 **1. A fan loses signal for a minute. How do they miss nothing?**
 The page keeps the last `seq` and reconnects with `since=`. In `realtime/hub.js` (the upgrade

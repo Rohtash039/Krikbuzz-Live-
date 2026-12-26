@@ -1,5 +1,5 @@
-// First-visit measurements of the home page in a throttled browser, against the budget in the
-// brief: largest contentful paint under 2.5 s, layout shift under 0.1, scripts under 120 KB
+// First-visit measurements of the home page in a throttled browser, against the first-load
+// budget: largest contentful paint under 2.5 s, layout shift under 0.1, scripts under 120 KB
 // gzipped. A lab figure with a stated profile, not a measurement of real phones.
 //   npm run perf        (needs the compose Postgres and Microsoft Edge, or PW_CHANNEL)
 import { execFileSync } from 'node:child_process';

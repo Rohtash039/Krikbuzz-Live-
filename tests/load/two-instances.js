@@ -1,4 +1,4 @@
-// G1: a fan on each instance sees the same balls and chat. Start them with
+// A fan on each instance sees the same balls and chat. Start them with
 //   docker compose --profile scale up --build -d
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';

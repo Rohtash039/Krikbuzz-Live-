@@ -16,7 +16,7 @@ const RAMP = Number(env.RAMP || 100); // new fans per second
 const STEADY = Number(env.STEADY || 40); // seconds in each measured stretch
 const CHAT_RATE = Number(env.CHAT_RATE ?? 2); // messages per second, over all senders
 const SIGNUP_RATE = Number(env.SIGNUP_RATE ?? 1); // signups per second from this one address
-// 'new' behaves as the page does now; 'old' as it did before Phase 5 (and as any other client may).
+// 'new' behaves as the page does now; 'old' as a client without snapshots or catch-up does.
 const OLD = env.CLIENT === 'old';
 const BEHIND = Number(env.BEHIND_SHARE ?? 0.1); // share that returns having missed everything
 // How long the page waits to reconnect: `attempt` counts the failures in a row.

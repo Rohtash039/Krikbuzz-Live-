@@ -1,5 +1,5 @@
 # `docker compose up -d postgres redis` for development.
-# `docker compose --profile scale up --build` runs two app instances behind nginx (G1).
+# `docker compose --profile scale up --build` runs two app instances behind nginx.
 x-app: &app
   build: .
   profiles: [scale]

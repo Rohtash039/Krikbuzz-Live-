@@ -2,27 +2,27 @@
 
 Measured on 25 and 26 December 2026.
 
-## Your contract, on a server the size of Render's free plan
+## The 50-client test on a server the size of Render's free plan
 
 `tests/load/fifty-clients.js` (50 clients from one address, half dropping and coming back, signups
 throughout) against a container held to 0.1 CPU and 512 MB, 60 s a run:
 
 | Code | Runs | Worst ball delivery | Signups | Result |
 |---|---|---|---|---|
-| Phase 5 | 3 | 101, 196, 298 ms | all 200 | pass |
-| Phase 4 | 2 | 190, 492 ms | all 200 | pass |
+| With the scaling work | 3 | 101, 196, 298 ms | all 200 | pass |
+| Before it | 2 | 190, 492 ms | all 200 | pass |
 
 That script sends five signups and waits for them, which works out at about 1.5 a second. Fired
 at a fixed **5 a second** instead, balls still arrived on time (worst 180 ms over three runs) but
 **70 to 75% of signups timed out after 30 s**: a password hash costs 41 ms of a full core, so a
 tenth of a core manages about two a second. The hash is left that strong on purpose.
 
-### Again after Phase 6
+### After adding observability and request schemas
 
 Logging, metrics and schemas add work to every request, so the same test was repeated
 (`sh tests/load/contract.sh krik-load:after`). It passed every time, with the worst ball at
 0.2–0.5 s and all signups succeeding. Signups completed in the minute ranged from 60 to 90;
-the Phase 4 image, run alternately on the same machine, gave 65, 65 and 70, so the spread is the
+the image from before the scaling work, run alternately on the same machine, gave 65, 65 and 70, so the spread is the
 machine's, not the code's.
 
 ## How the larger runs were made
@@ -37,7 +37,8 @@ machine's, not the code's.
 - **Stages:** fans arrive at 100 a second; 40 s steady; then every socket is dropped at once, and
   10% of fans come back having missed everything; 40 s more.
 
-"Before" is the Phase 4 code with a fan that behaves as the old page did; "after" is Phase 5.
+"Before" is the code before the scaling work, with a fan that behaves as the old page did; "after"
+includes that work.
 Each figure is **one run** unless it says otherwise. A few small later fixes (job expiry, one
 cache header) are not in the measured image and are not on these paths.
 

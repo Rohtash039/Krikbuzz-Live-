@@ -1,8 +1,8 @@
-# README corrections to make when asked
+# Documentation change notes
 
-**All applied:** README.md was rewritten on 26 December 2026. Kept for the history; safe to delete.
+**All applied:** README.md was rewritten on 26 December 2026.
 
-Things the current README says that are no longer true (branch `production`, Phase 1).
+Things the current README says that are no longer true (branch `production`).
 
 - **Database:** `schema.sql` is now versioned migrations in `server/src/db/migrations`.
 - **Commentary / "AI quota and failure":** lines are no longer generated in batches and cached
@@ -18,7 +18,7 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **Commands:** `test:integration`, `test:ui`, `coverage`, `llm:limits`, `admin:reset`.
 - **Ask:** new queries (highest partnership, economy, overs, powerplay, score after N, ...).
 
-## Phase 2
+## Security and accounts
 - **Auth:** 2-hour access tokens backed by server sessions, rotating `HttpOnly` refresh cookie;
   the UI no longer keeps tokens in storage. New: `/api/auth/refresh`, `/logout`, `/logout-all`.
 - **Database TLS:** verified for hosted databases; `DATABASE_CA` or `DATABASE_TLS_INSECURE`.
@@ -32,7 +32,7 @@ Things the current README says that are no longer true (branch `production`, Pha
   ban and unban, and read the audit log: `/api/admin/*`. No screens for those yet.
 - **Push:** removing or replacing a subscription now needs its `keys.auth`.
 
-## Phase 3
+## Matches and scoring
 - **Matches:** teams, players, tournaments and match history; the demo plays a 15-match round
   robin, keeps every scorecard and keeps raw balls for `DEMO_BALL_RETENTION_HOURS`.
 - **Scoring by hand:** admin API to create and start matches, `POST /api/matches/:id/events` and
@@ -41,7 +41,7 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **Pages:** real URLs (`/matches`, `/matches/:id`, teams, players, tournaments, profile, admin,
   scorer console). `shared/site.js` sets what `/` shows. New: `npm run test:regression`.
 
-## Phase 4
+## Engagement
 - **Language:** English and Hindi interface (`client/src/i18n`). The Hindi needs review by a fluent reader.
 - **Predictions:** leaderboards by match, week and all time (first 50 picks a day on the last two),
   accuracy, streaks, badges, private leagues (`/leagues`).
@@ -52,7 +52,7 @@ Things the current README says that are no longer true (branch `production`, Pha
 - **App:** install prompt, update notice, last-updated time when offline.
 - New settings: `LIMIT_LEAGUE_JOIN_PER_USER`, `PUSH_WORKER`.
 
-## Phase 5
+## Scale and reliability
 - **Scale:** connection cap, slow clients dropped, snapshots and batched chat for `v=2` clients,
   spread-out reconnects, shared one-second reads, compression, ETags. Numbers: `docs/load-test.md`.
 - **Processes:** `ROLE=web|worker|all` (split roles need Redis); clean shutdown.

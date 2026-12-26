@@ -46,6 +46,13 @@ export const config = {
   refreshDays: Number(env.REFRESH_TOKEN_DAYS || 30),
   adminEmail: env.ADMIN_EMAIL?.toLowerCase() || null,
   adminPassword: env.ADMIN_PASSWORD || null,
+  google: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+    ? {
+        clientId: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        redirectUri: env.GOOGLE_REDIRECT_URI || null,
+      }
+    : null,
   tickMs: Math.min(Number(env.TICK_MS || 2000), 2900),
   simEnabled: env.SIM_ENABLED !== 'false',
   // The header your proxy sets with the caller's address, e.g. cf-connecting-ip on Render.

@@ -16,6 +16,7 @@ const ROUTES = [
   ['leagues', /^\/leagues$/],
   ['league', new RegExp(`^/leagues/${ID}$`)],
   ['moderate', /^\/moderate$/],
+  ['login', /^\/login$/],
   ['privacy', /^\/privacy$/],
   ['terms', /^\/terms$/],
   ['admin', /^\/admin$/],

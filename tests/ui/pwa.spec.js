@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import { ADMIN } from '../helpers/server.js';
+import { keptSignedIn } from './signed-in.js';
 
 const WORKER = 'client/dist-test/sw.js';
 
@@ -60,6 +61,7 @@ test('a page whose code cannot be fetched says so and offers a reload', async ({
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   await page.route(/\/assets\/AdminPage-.*\.js$/, (route) => route.fulfill({ status: 404, body: 'gone' }));
+  await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
   await page.goto('/admin');
   await expect(page.getByText('This page could not be loaded')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();

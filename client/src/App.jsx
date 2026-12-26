@@ -1,11 +1,11 @@
 // The shell: picks the page for the address, and holds what all pages share.
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { canonicalPath, routeFor } from '../../shared/site.js';
-import { api, confirmEmail, signOut } from './api.js';
+import { api, confirmEmail, isReturning, session as sessions, signOut } from './api.js';
 import { registerTeams } from './lib/teams.js';
 import { AppContext } from './lib/app.js';
 import { MatchId } from './lib/match.js';
-import { usePath } from './lib/router.jsx';
+import { navigate, usePath } from './lib/router.jsx';
 import { useEmailLink } from './lib/emailLink.js';
 import { t, useLanguage } from './i18n/index.js';
 import { useSession, useToasts } from './lib/hooks.js';
@@ -16,9 +16,9 @@ import { MatchPage } from './pages/MatchPage.jsx';
 import { NotFound } from './pages/NotFound.jsx';
 
 // The match page is what most visits are for. Everything else is fetched when it is opened.
-const AuthDialog = lazy(() => import('./components/AuthDialog.jsx').then((m) => ({ default: m.AuthDialog })));
 const AccountDialog = lazy(() => import('./components/AccountDialog.jsx').then((m) => ({ default: m.AccountDialog })));
 const MatchesPage = lazy(() => import('./pages/MatchesPage.jsx').then((m) => ({ default: m.MatchesPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage.jsx').then((m) => ({ default: m.LoginPage })));
 const TeamPage = lazy(() => import('./pages/TeamPage.jsx').then((m) => ({ default: m.TeamPage })));
 const PlayerPage = lazy(() => import('./pages/PlayerPage.jsx').then((m) => ({ default: m.PlayerPage })));
 const TournamentsPage = lazy(() => import('./pages/TournamentsPage.jsx').then((m) => ({ default: m.TournamentsPage })));
@@ -35,17 +35,26 @@ const ScorePage = lazy(() => import('./pages/ScorePage.jsx').then((m) => ({ defa
 
 const PAGES = {
   match: MatchPage, matches: MatchesPage, team: TeamPage, player: PlayerPage, tournaments: TournamentsPage,
-  tournament: TournamentPage, privacy: PrivacyPage, terms: TermsPage, profile: ProfilePage, leagues: LeaguesPage, league: LeaguePage, admin: AdminPage, score: ScorePage, moderate: ModeratePage,
+  tournament: TournamentPage, privacy: PrivacyPage, terms: TermsPage, profile: ProfilePage, leagues: LeaguesPage, league: LeaguePage, admin: AdminPage, score: ScorePage, moderate: ModeratePage, login: LoginPage,
 };
+
+// Pages that are about the person signed in, and pages that never send anyone to log in.
+const PRIVATE = new Set(['profile', 'leagues', 'league', 'admin', 'score', 'moderate']);
+const OPEN_TO_ALL = new Set(['login', 'privacy', 'terms']);
+
+const skeleton = () => <div className="page skeleton" role="status" aria-label={t('common.loading')}><div className="bone" /></div>;
 
 export function App() {
   const path = usePath();
   const route = routeFor(path);
   const session = useSession();
   const [toasts, notify] = useToasts();
-  const [authOpen, setAuthOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const link = useEmailLink();
+  const status = useSyncExternalStore(sessions.subscribe, sessions.status);
+  const before = useRef(status);
+  const exempt = Boolean(link) || OPEN_TO_ALL.has(route.page); // an emailed link must be able to work
+  const isPrivate = PRIVATE.has(route.page);
   useLanguage(); // every page is drawn again in the chosen language
   const [, setTeams] = useState(0);
 
@@ -58,11 +67,26 @@ export function App() {
   }, [path]);
 
   useEffect(() => {
-    if (link?.kind === 'reset') setAuthOpen(true);
+    if (link?.kind === 'reset') navigate('/login', { replace: true, state: { resetToken: link.token } });
     if (link?.kind === 'verify') {
       confirmEmail(link.token).then(() => notify(t('toast.confirmed'), 'good'), (e) => notify(e.message, 'bad'));
     }
   }, [link, notify]);
+
+  // To the login page: for a protected page without a session, when a session ends, and when
+  // somebody who signed in here before opens the site without one.
+  useEffect(() => {
+    const was = before.current;
+    before.current = status;
+    if (status === 'checking') return;
+    const ended = status === 'out' && (was === 'in' || ((was === 'checking' || was === 'offline') && isReturning()));
+    if (exempt || !(ended || (isPrivate && status !== 'in'))) return;
+    setAccountOpen(false);
+    navigate('/login', { replace: true, state: { next: path } });
+  }, [status, path, exempt, isPrivate]);
+
+  // Nothing is drawn that the answer about the session could take away again.
+  const holdBack = !exempt && (isPrivate ? status !== 'in' : status === 'checking' && isReturning());
 
   // The server wrote this for the first page; keep it right as the address changes.
   useEffect(() => {
@@ -79,10 +103,13 @@ export function App() {
   const app = useMemo(() => ({
     session,
     notify,
-    login: () => setAuthOpen(true),
+    // Always use the full /login page (no old popup modal).
+    login: () => (route.page === 'login'
+      ? document.querySelector('main input')?.['focus']()
+      : navigate('/login', { state: { next: path } })),
     openAccount: () => setAccountOpen(true),
     logout: (options) => signOut(options).catch((e) => notify(e.message, 'bad')),
-  }), [session, notify]);
+  }), [session, notify, route.page, path]);
 
   const Page = PAGES[route.page] ?? NotFound;
 
@@ -91,16 +118,14 @@ export function App() {
       <MatchId.Provider value={route.page === 'match' ? route.id : 'demo'}>
         {/* A new key starts a page afresh, so nothing of one match shows on another. */}
         <LoadError key={path}>
-          <Suspense fallback={<div className="page skeleton" role="status" aria-label={t('common.loading')}><div className="bone" /></div>}>
-            <Page key={`${route.page}/${route.id ?? ''}`} id={route.id} />
-          </Suspense>
+          {holdBack ? skeleton() : (
+            <Suspense fallback={skeleton()}>
+              <Page key={`${route.page}/${route.id ?? ''}`} id={route.id} />
+            </Suspense>
+          )}
         </LoadError>
       </MatchId.Provider>
       <Toasts toasts={toasts} />
-      <LazyDialog open={authOpen} onFail={(message) => notify(message, 'bad')}>
-        <AuthDialog open={authOpen} resetToken={link?.kind === 'reset' ? link.token : null} onClose={() => setAuthOpen(false)}
-          onSession={(s) => notify(t('toast.welcome', { name: s.user.name }), 'good')} />
-      </LazyDialog>
       <LazyDialog open={accountOpen} onFail={(message) => notify(message, 'bad')}>
         <AccountDialog open={accountOpen} session={session} onClose={() => setAccountOpen(false)} notify={notify} />
       </LazyDialog>

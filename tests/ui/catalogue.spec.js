@@ -33,7 +33,7 @@ test('from the points table to a team to a player, with working addresses', asyn
 
 test('the profile shows a fan their predictions, and asks a visitor to log in', async ({ page }) => {
   await page.goto('/profile');
-  await expect(page.getByRole('main').getByRole('button', { name: 'Log in' })).toBeVisible();
+  await expect(page).toHaveURL(/\/login$/);
   await (await keptSignedIn(page)).post('/api/auth/login', { data: fan });
   await page.goto('/profile');
   await expect(page.getByRole('heading', { level: 1, name: 'Ila' })).toBeVisible();

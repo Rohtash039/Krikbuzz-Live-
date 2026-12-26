@@ -12,8 +12,10 @@ function subscribe(listener) {
   };
 }
 
-export function navigate(to) {
-  if (to !== location.pathname) history.pushState(null, '', to);
+/** `replace` leaves no way back to the address being left, as a redirect should. */
+export function navigate(to, { replace = false, state = null } = {}) {
+  if (replace) history.replaceState(state, '', to);
+  else if (to !== location.pathname) history.pushState(state, '', to);
   scrollTo(0, 0);
   listeners.forEach((listener) => listener());
 }

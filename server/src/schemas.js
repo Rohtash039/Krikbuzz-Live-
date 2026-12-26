@@ -73,7 +73,7 @@ export const Reset = z.object({ password: newPassword, token: anything('string',
 export const ChangePassword = z.object({ newPassword, currentPassword: anything('string') });
 export const Verify = z.object({ token: anything('string', 'from the emailed link') });
 export const Rename = z.object({ name });
-export const DeleteAccount = z.object({ password: anything('string') });
+export const DeleteAccount = z.object({ password: anything('string'), confirmEmail: anything('string') });
 export const Block = z.object({ userId: anything('integer') });
 
 // ---------------------------------------------------------------- playing along

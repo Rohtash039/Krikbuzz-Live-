@@ -5,6 +5,12 @@ import {
   hashPassword, checkPassword, publicUser, requireAuth, bearerSession, displayName, confirmPassword,
 } from '../auth.js';
 import { mailAvailable, queueEmail, tokenIsGood, useToken } from '../core/mail.js';
+import {
+  OAUTH_COOKIE, googleConfigured, safeNext, callbackUrl, createOAuthState,
+  encodeOAuthCookie, decodeOAuthCookie, setOAuthCookie, clearOAuthCookie,
+  readCookie, buildGoogleAuthUrl, exchangeGoogleCode, verifyGoogleIdToken,
+} from '../core/google.js';
+import { blocklisted } from '../ai/moderation.js';
 import { limit, perAddress, limits } from '../limits.js';
 import { clientIp } from '../client-ip.js';
 import {
@@ -35,13 +41,76 @@ async function signIn(req, res, user) {
   res.json({ token: accessToken(user.id, sessionId), user: publicUser(user) });
 }
 
+authRoutes.get('/providers', (_req, res) => {
+  res.json({ google: googleConfigured() });
+});
+
+authRoutes.get('/google', (req, res) => {
+  if (!googleConfigured()) return res.redirect(302, '/login?google_error=not_configured');
+  const next = safeNext(req.query.next);
+  const { state, nonce, verifier, challenge } = createOAuthState();
+  setOAuthCookie(res, encodeOAuthCookie({ state, nonce, verifier, next }));
+  return res.redirect(302, buildGoogleAuthUrl({ redirectUri: callbackUrl(req), state, nonce, challenge }));
+});
+
+authRoutes.get('/google/callback', async (req, res) => {
+  const saved = decodeOAuthCookie(readCookie(req, OAUTH_COOKIE));
+  clearOAuthCookie(res);
+  if (!googleConfigured()) return res.redirect(302, '/login?google_error=not_configured');
+  if (req.query.error) return res.redirect(302, '/login?google_error=cancelled');
+  const code = typeof req.query.code === 'string' ? req.query.code : '';
+  const state = typeof req.query.state === 'string' ? req.query.state : '';
+  if (!saved || !code || !state || state !== saved.state) {
+    return res.redirect(302, '/login?google_error=failed');
+  }
+  try {
+    const idToken = await exchangeGoogleCode({
+      code,
+      redirectUri: callbackUrl(req),
+      verifier: saved.verifier,
+    });
+    const profile = await verifyGoogleIdToken(idToken, { expectedNonce: saved.nonce });
+    const cleanName = (() => {
+      const candidate = profile.name.trim().slice(0, 40) || profile.email.split('@')[0].slice(0, 40) || 'Fan';
+      return blocklisted(candidate) ? 'Fan' : candidate;
+    })();
+
+    let { rows: [user] } = await query(
+      'SELECT *, (banned_until > now()) IS TRUE AS banned FROM users WHERE google_sub = $1',
+      [profile.sub]);
+    if (!user) {
+      ({ rows: [user] } = await query(
+        `UPDATE users
+            SET google_sub = $2, email_verified_at = COALESCE(email_verified_at, now())
+          WHERE email = $1
+          RETURNING *, (banned_until > now()) IS TRUE AS banned`,
+        [profile.email, profile.sub]));
+    }
+    if (!user) {
+      ({ rows: [user] } = await query(
+        `INSERT INTO users (email, name, password_hash, google_sub, email_verified_at)
+         VALUES ($1, $2, NULL, $3, now())
+         RETURNING *, false AS banned`,
+        [profile.email, cleanName, profile.sub]));
+    }
+    if (user.banned) return res.redirect(302, '/login?google_error=banned');
+
+    const { refreshToken } = await startSession(user.id, req.headers['user-agent']);
+    setRefreshCookie(res, refreshToken);
+    return res.redirect(302, `${safeNext(saved.next)}#google=ok`);
+  } catch (err) {
+    log.error('google sign-in failed', safeError(err));
+    return res.redirect(302, '/login?google_error=failed');
+  }
+});
+
 authRoutes.post('/signup', signupByAddress, async (req, res) => {
   const { email, password, name: given } = check(Signup, req.body);
   const name = displayName(given);
   // The role is never read from the request: everyone who signs up is a fan.
   const { rows } = await query(
     `INSERT INTO users (email, name, password_hash) VALUES ($1, $2, $3)
-     ON CONFLICT (email) DO NOTHING RETURNING id, email, name, role`,
+     ON CONFLICT (email) DO NOTHING RETURNING id, email, name, role, (password_hash IS NOT NULL) AS "hasPassword"`,
     [email, name, await hashPassword(password)],
   );
   if (!rows.length) throw new HttpError(409, 'That email is already registered');
@@ -53,7 +122,7 @@ authRoutes.post('/login', loginByAddress, async (req, res) => {
   const { email, password } = check(Login, req.body);
   await loginByUser(`${email}|${clientIp(req)}`);
   const { rows: [user] } = await query(
-    'SELECT *, (banned_until > now()) IS TRUE AS banned FROM users WHERE email = $1', [email]);
+    'SELECT *, (banned_until > now()) IS TRUE AS banned, (password_hash IS NOT NULL) AS "hasPassword" FROM users WHERE email = $1', [email]);
   // The same work and the same answer whether or not the email exists.
   const matches = await checkPassword(password, user?.password_hash);
   if (!user || !matches) throw new HttpError(401, 'Wrong email or password');
@@ -142,9 +211,10 @@ authRoutes.post('/reset', mailByAddress, async (req, res) => {
 
 authRoutes.post('/change-password', requireAuth, async (req, res) => {
   const { newPassword: password, currentPassword } = check(ChangePassword, req.body);
-  await confirmPassword(req.user.id, currentPassword);
+  if (req.user.hasPassword) await confirmPassword(req.user.id, currentPassword);
   await query('UPDATE users SET password_hash = $2 WHERE id = $1', [req.user.id, await hashPassword(password)]);
   await query(`DELETE FROM email_tokens WHERE user_id = $1 AND purpose = 'reset'`, [req.user.id]);
   await endUserSessions(req.user.id, 'password-change', { except: req.sessionId });
+  await changed({ userId: req.user.id });
   res.json({ ok: true });
 });

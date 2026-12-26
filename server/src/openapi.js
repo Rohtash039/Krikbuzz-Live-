@@ -17,6 +17,9 @@ export const ROUTES = [
   ['get', '/api/ready', anyone, 'The database answers and the demo is bowling (503 if not)'],
   ['get', '/api/openapi.json', anyone, 'This description'],
 
+  ['get', '/api/auth/providers', anyone, 'Which sign-in methods are enabled'],
+  ['get', '/api/auth/google', anyone, 'Start Google sign-in'],
+  ['get', '/api/auth/google/callback', anyone, 'Complete Google sign-in'],
   ['post', '/api/auth/signup', anyone, 'Create an account; returns a token at once', { body: S.Signup }],
   ['post', '/api/auth/login', anyone, 'Sign in', { body: S.Login }],
   ['post', '/api/auth/refresh', anyone, 'Trade the refresh cookie for a new token'],

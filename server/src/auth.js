@@ -37,6 +37,7 @@ export async function hashPassword(password) {
 }
 
 export async function verifyPassword(password, stored) {
+  if (typeof stored !== 'string' || !stored.includes(':')) return false;
   const [salt, key] = stored.split(':');
   const actual = await scrypt(password, Buffer.from(salt, 'hex'), 32);
   return crypto.timingSafeEqual(actual, Buffer.from(key, 'hex'));
@@ -45,6 +46,7 @@ export async function verifyPassword(password, stored) {
 export const publicUser = (u) => ({
   id: u.id, email: u.email, name: u.name, role: u.role,
   emailVerified: Boolean(u.emailVerified ?? u.email_verified_at),
+  hasPassword: u.hasPassword ?? (typeof u.password_hash === 'string' ? true : u.password_hash === null ? false : true),
 });
 
 export function displayName(name) {
@@ -59,7 +61,9 @@ const confirmLimit = limit('confirm-password', config.limits.loginPerUser, 'Too 
 export async function confirmPassword(userId, password) {
   await confirmLimit(String(userId));
   const { rows: [row] } = await query('SELECT password_hash FROM users WHERE id = $1', [userId]);
-  if (typeof password !== 'string' || !row || !(await verifyPassword(password, row.password_hash))) {
+  if (!row) throw new HttpError(403, 'That password is not right');
+  if (!row.password_hash) throw new HttpError(400, 'This account signs in with Google');
+  if (typeof password !== 'string' || !(await verifyPassword(password, row.password_hash))) {
     throw new HttpError(403, 'That password is not right');
   }
 }

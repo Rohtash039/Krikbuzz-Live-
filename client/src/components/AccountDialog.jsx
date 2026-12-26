@@ -87,11 +87,16 @@ export function AccountDialog({ open, session, onClose, notify }) {
         <button type="submit" className="btn" disabled={busy}>{t('account.saveName')}</button>
       </form>
 
-      <form className="account-part" onSubmit={submit('password', (body) => api('/auth/change-password', { body }), t('account.passwordDone'))}>
-        <PasswordField name="currentPassword" label={t('auth.currentPassword')} />
+      <form className="account-part" onSubmit={submit('password', async (body) => {
+        await api('/auth/change-password', { body });
+        if (user.hasPassword === false) updateUser({ ...user, hasPassword: true });
+      }, user.hasPassword === false ? t('account.passwordSet') : t('account.passwordDone'))}>
+        {user.hasPassword !== false && <PasswordField name="currentPassword" label={t('auth.currentPassword')} />}
         <PasswordField name="newPassword" label={t('auth.newPassword')} fresh />
         {say('password')}
-        <button type="submit" className="btn" disabled={busy}>{t('account.changePassword')}</button>
+        <button type="submit" className="btn" disabled={busy}>
+          {user.hasPassword === false ? t('account.setPassword') : t('account.changePassword')}
+        </button>
       </form>
 
       <Blocked open={open} />
@@ -104,13 +109,17 @@ export function AccountDialog({ open, session, onClose, notify }) {
       </div>
 
       {deleting ? (
-        <form className="account-part" onSubmit={submit('delete', async ({ password }) => {
-          await deleteAccount(password);
+        <form className="account-part" onSubmit={submit('delete', async (body) => {
+          await deleteAccount(user.hasPassword === false ? { confirmEmail: body.confirmEmail } : body.password);
           onClose();
           notify(t('account.deleted'), 'good');
         })}>
           <p>{t('account.deleteWarning')}</p>
-          <PasswordField label={t('auth.password')} />
+          {user.hasPassword === false ? (
+            <label>{t('account.confirmEmail')}<input translate="no" name="confirmEmail" type="email" required placeholder={user.email} /></label>
+          ) : (
+            <PasswordField label={t('auth.password')} />
+          )}
           {say('delete')}
           <button type="submit" className="btn btn-danger" disabled={busy}>{t('account.deleteConfirm')}</button>
           <button type="button" className="link" onClick={() => setDeleting(false)}>{t('account.keep')}</button>

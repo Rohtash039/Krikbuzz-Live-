@@ -107,7 +107,11 @@ meRoutes.get('/export', async (req, res) => {
 });
 
 meRoutes.delete('/', async (req, res) => {
-  await confirmPassword(req.user.id, req.body?.password);
+  if (req.user.hasPassword) {
+    await confirmPassword(req.user.id, req.body?.password);
+  } else if (String(req.body?.confirmEmail ?? '').trim().toLowerCase() !== req.user.email) {
+    throw new HttpError(403, 'Type your email to confirm deletion');
+  }
   const { id } = req.user;
   const { messages, matches } = await transaction(async (client) => {
     if (req.user.role === 'admin') {

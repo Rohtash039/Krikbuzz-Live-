@@ -7,6 +7,8 @@ export const ERRORS = {
   nameNeeded: 'Name is required (up to 40 characters)',
   nameRefused: 'Please choose a different name',
   passwordWrong: 'That password is not right',
+  googleAccount: 'This account signs in with Google',
+  confirmEmailMismatch: 'Type your email to confirm deletion',
   authNeeded: 'Authentication required',
   tokenBad: 'Invalid or expired token',
   sessionEnded: 'Your session has ended, please log in again',

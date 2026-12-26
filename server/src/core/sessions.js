@@ -74,7 +74,8 @@ export async function sessionUser(sessionId) {
   if (hit && hit.expires > Date.now()) return hit.user;
   const { rows: [user = null] } = await query(
     `SELECT u.id, u.email, u.name, u.role, (u.banned_until > now()) IS TRUE AS banned,
-            u.email_verified_at IS NOT NULL AS "emailVerified"
+            u.email_verified_at IS NOT NULL AS "emailVerified",
+            u.password_hash IS NOT NULL AS "hasPassword"
        FROM sessions s JOIN users u ON u.id = s.user_id
       WHERE s.id = $1 AND s.revoked_at IS NULL AND s.expires_at > now()`,
     [sessionId]);

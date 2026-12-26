@@ -43,6 +43,8 @@ for (const [language, width] of [['en', 375], ['hi', 375], ['en', 1440]]) {
     await check(page, 'signup dialog', found);
     await page.keyboard.press('Escape');
 
+    await page.goto('/login');
+    await check(page, 'login page', found);
     await (await keptSignedIn(page)).post('/api/auth/login', { data: ADMIN });
     for (const path of pages) {
       await page.goto(path);

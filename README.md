@@ -669,5 +669,4 @@ At much larger audiences, these give way first:
    `.env.example`.
 6. Keep secrets and `.env` out of commits.
 
-To rename the product, edit `shared/brand.js`, run `npm run icons` and rebuild.
 
